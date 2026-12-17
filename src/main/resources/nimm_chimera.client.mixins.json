@@ -1,0 +1,23 @@
+{
+	"required": true,
+	"package": "de.nimmerland.chimera.client.mixin",
+	"plugin": "de.nimmerland.chimera.client.ChimeraClientMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"ClientboundSeatAssignmentPacketHandlerMixin",
+		"InfoWidgetMixin",
+		"PokemonOnShoulderRendererMixin",
+		"PokemonRendererMixin",
+		"PosableModelMixin",
+		"StatWidgetMixin",
+		"SummaryMixin",
+		"VaryingModelRepositoryMixin",
+		"VaryingRenderableResolverMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

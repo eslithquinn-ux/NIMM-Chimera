@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "  M",
+    " L ",
+    "R  "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "L": {
+      "item": "minecraft:lapis_lazuli"
+    },
+    "M": {
+      "tag": "nimm_chimera:fusion_injector_materials"
+    }
+  },
+  "result": {
+    "id": "nimm_chimera:fusion_injector",
+    "count": 1
+  }
+}
