@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "nimm_chimera:item/fusion_injector"
+  }
+}

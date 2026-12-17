@@ -1,0 +1,26 @@
+{
+	"required": true,
+	"package": "de.nimmerland.chimera.mixin",
+	"plugin": "de.nimmerland.chimera.CommonMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"BattleRegistryMixin",
+		"BenchedMovesUpdatePacketMixin",
+		"MegaShowdownAspectUtilsMixin",
+		"MegaShowdownInteractionWheelMixin",
+		"MegaShowdownMegaGimmickMixin",
+		"MegaShowdownUltraGimmickMixin",
+		"PlayerPartyStoreMixin",
+		"PokemonEntityMixin",
+		"PokemonMixin",
+		"PokemonP2Mixin",
+		"RidingControllerMixin",
+		"ServerEvolutionControllerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

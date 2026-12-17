@@ -1,0 +1,43 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MPL-2.0"
+issueTrackerURL = "https://github.com/eslithquinn-ux/Nimm-Chimera/issues"
+
+[[mods]]
+modId = "nimm_chimera"
+version = "${version}"
+displayName = "NIMM Chimera"
+authors = "Es (Nimmerland SMP); based on Fusionmon by Rupikola (arnime99)"
+credits = "Fork of Fusionmon (https://github.com/arnime99/fusionmon), MPL-2.0"
+description = '''
+Procedural Pokémon fusion and genetics for Cobblemon on Nimmerland SMP.
+Based on Fusionmon by Rupikola, licensed under MPL-2.0. Source: https://github.com/arnime99/fusionmon
+'''
+logoFile = "assets/nimm_chimera/icon.png"
+
+[[mixins]]
+config = "nimm_chimera.mixins.json"
+
+[[mixins]]
+config = "nimm_chimera.client.mixins.json"
+
+[[dependencies.nimm_chimera]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.200,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.nimm_chimera]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.nimm_chimera]]
+modId = "cobblemon"
+type = "required"
+versionRange = "[1.8.4,1.9)"
+ordering = "AFTER"
+side = "BOTH"
