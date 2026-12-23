@@ -201,6 +201,12 @@ public final class FusionCommands {
                     pokemon.getDisplayName(false)), false);
         }
 
+        // Chimera: genome (seed + rarity)
+        de.nimmerland.chimera.genetics.ChimeraGenome genome = de.nimmerland.chimera.genetics.ChimeraGenomeStorage.read(pokemon);
+        if (genome != null) {
+            context.getSource().sendSuccess(() -> Component.literal("Genome: " + genome.rarity().id()
+                    + " (seed " + Long.toHexString(genome.seed()) + ")"), false);
+        }
         // Los aspects son lo que usa el cliente para elegir modelo y textura (ver FusionAspects).
         // También en los que no son fusión, para comprobar que al separar no se quedan los de Chimera.
         String aspects = String.join(", ", new TreeSet<>(pokemon.getAspects()));

@@ -196,6 +196,8 @@ public class ChimeraClient {
 		modBus.addListener(RegisterClientReloadListenersEvent.class, event -> event.registerReloadListener(
 				(ResourceManagerReloadListener) (ResourceManager resourceManager) -> {
 					FusionTextures.clear();
+					// Chimera: per-species fix files from resource packs
+					de.nimmerland.chimera.client.model.ChimeraAnatomy.reload(resourceManager);
 					// Con los modelos nuevos (otro resource pack...) una pareja que falló puede ir bien
 					FusionGraft.clearFailures();
 				}));

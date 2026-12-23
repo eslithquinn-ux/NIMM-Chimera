@@ -1,0 +1,77 @@
+package de.nimmerland.chimera.genetics;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ChimeraGenomeTest {
+
+    private static final List<String> FITTING = List.of("wing", "tail", "fin", "limbs");
+
+    @Test
+    void aspectsRoundTrip() {
+        ChimeraGenome genome = new ChimeraGenome(-123456789012345L, ChimeraGenome.Rarity.EPIC);
+        Set<String> aspects = new HashSet<>(Set.of("fusionmon-fusion", "shiny"));
+        genome.addAspects(aspects);
+        assertEquals(genome, ChimeraGenome.fromAspects(aspects));
+    }
+
+    @Test
+    void noGenomeWithoutAspects() {
+        assertEquals(null, ChimeraGenome.fromAspects(Set.of("fusionmon-fusion")));
+    }
+
+    @Test
+    void sameGenomeAlwaysExpressesTheSame() {
+        ChimeraGenome genome = new ChimeraGenome(42L, ChimeraGenome.Rarity.RARE);
+        assertEquals(genome.expression(FITTING), genome.expression(List.of("limbs", "fin", "tail", "wing")));
+    }
+
+    @Test
+    void rarityGatesParts() {
+        assertTrue(new ChimeraGenome(1L, ChimeraGenome.Rarity.COMMON).expression(FITTING).majors().isEmpty());
+        assertFalse(new ChimeraGenome(1L, ChimeraGenome.Rarity.COMMON).expression(FITTING).neck());
+        assertTrue(new ChimeraGenome(1L, ChimeraGenome.Rarity.UNCOMMON).expression(FITTING).neck());
+        assertEquals(1, new ChimeraGenome(1L, ChimeraGenome.Rarity.RARE).expression(FITTING).majors().size());
+        assertEquals(2, new ChimeraGenome(1L, ChimeraGenome.Rarity.EPIC).expression(FITTING).majors().size());
+        assertEquals(4, new ChimeraGenome(1L, ChimeraGenome.Rarity.LEGENDARY).expression(FITTING).majors().size());
+    }
+
+    @Test
+    void onlyPartsThatFitAreChosen() {
+        for (long seed = 0; seed < 200; seed++) {
+            Set<String> chosen = new ChimeraGenome(seed, ChimeraGenome.Rarity.LEGENDARY).expression(List.of("tail")).majors();
+            assertEquals(Set.of("tail"), chosen);
+        }
+    }
+
+    @Test
+    void differentSeedsGiveDifferentResults() {
+        Set<Set<String>> seen = new HashSet<>();
+        for (long seed = 0; seed < 50; seed++) {
+            seen.add(new ChimeraGenome(seed, ChimeraGenome.Rarity.RARE).expression(FITTING).majors());
+        }
+        assertTrue(seen.size() > 1, "the same pair should not always inherit the same part");
+    }
+
+    @Test
+    void rarityDistributionRoughlyMatchesWeights() {
+        Random random = new Random(7);
+        int legendary = 0;
+        int common = 0;
+        for (int i = 0; i < 20000; i++) {
+            ChimeraGenome.Rarity rarity = ChimeraGenome.random(random).rarity();
+            if (rarity == ChimeraGenome.Rarity.LEGENDARY) legendary++;
+            if (rarity == ChimeraGenome.Rarity.COMMON) common++;
+        }
+        assertTrue(legendary > 100 && legendary < 320, "legendary ~1%: " + legendary);
+        assertTrue(common > 9000 && common < 11000, "common ~50%: " + common);
+    }
+}

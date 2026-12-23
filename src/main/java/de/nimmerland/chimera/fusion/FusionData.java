@@ -5,6 +5,9 @@
  */
 package de.nimmerland.chimera.fusion;
 
+import de.nimmerland.chimera.genetics.ChimeraGenome;
+import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
+
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.cobblemon.mod.common.pokemon.FormData;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -81,6 +84,8 @@ public final class FusionData {
         putPart(data, FusionPart.BODY, body, registryAccess);
 
         visible.getPersistentData().put(KEY, data);
+        // Chimera: every new fusion gets its permanent genome (kept if it already has one)
+        ChimeraGenomeStorage.ensure(visible, java.util.concurrent.ThreadLocalRandom.current());
         // Avisa a Cobblemon de que el Pokémon ha cambiado para que lo guarde
         visible.onChange(null);
         visible.updateAspects();
@@ -287,6 +292,7 @@ public final class FusionData {
 
     public static void clear(Pokemon visible) {
         visible.getPersistentData().remove(KEY);
+        ChimeraGenomeStorage.clear(visible);
         visible.onChange(null);
         visible.updateAspects();
     }

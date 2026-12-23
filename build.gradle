@@ -23,7 +23,11 @@ dependencies {
     // Cobblemon is provided by the server/client at runtime
     compileOnly 'com.cobblemon:neoforge:1.8.4+1.21.1'
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+test { useJUnitPlatform() }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
 

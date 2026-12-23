@@ -9,10 +9,43 @@ Every Chimera is built from a **host** (body, skeleton, animations) and a **dono
 colours). A permanent genetic seed decides which traits get inherited, so the same two Pokémon can give
 different Chimeras.
 
+## What's new in v0.2
+
+- **Genome:** every new Chimera gets a permanent seed and a genetic rarity (Common 50%, Uncommon 28%, Rare 15%,
+  Epic 6%, Legendary 1%). The rarity decides how many of the donor's parts show:
+  Common = head + colours, Uncommon = + horns/ears/manes, Rare = + one part group (wings, tail, fins, limbs...),
+  Epic = + two, Legendary = everything that fits. Only parts that fit the host are ever picked.
+  Same two Pokémon, different seed, different Chimera. `/fusionmon info <slot>` shows the genome.
+- **Fit checks:** inherited parts can't grow far past the grafted head's size (no more giant fins and shells on
+  bulky hosts), and head accessories on round "body-is-head" hosts are capped.
+- **Animations follow the host:** donor parts play the donor's walk/fly/swim/sleep animation when the host does,
+  instead of always the standing idle.
+- **Colour fix:** big white areas (Voltorb, Togekiss...) now carry over to the fusion.
+- **Per-species fix files:** see below.
+
+## Per-species fix files
+
+Resource packs can tune any species with `assets/<namespace>/chimera_anatomy/<species>.json`:
+
+```json
+{
+  "head_scale": 0.8,
+  "part_scale": 0.7,
+  "tail_scale": 1.0,
+  "gives_tail": true,
+  "gives_parts": true,
+  "never_give": ["tongue"],
+  "keeps": ["wing"]
+}
+```
+
+`head_scale`, `part_scale`, `tail_scale`, `gives_*` and `never_give` apply when the species is the **donor**;
+`keeps` (part groups such as `wing`, `tail`, `fin`, `limbs`) applies when it is the **host**. All fields are optional.
+
 ## Roadmap
 
-1. **v0.1 Engine on NeoForge** (this version): fusion engine running on NeoForge with Cobblemon 1.8.4.
-2. **v0.2 Genome:** genetic seeds, rarity, trait rolls, `/chimera inspect`.
+1. **v0.1 Engine on NeoForge:** fusion engine running on NeoForge with Cobblemon 1.8.4.
+2. **v0.2 Genome + "make it better"** (this version): see above.
 3. **v0.3 Visual genetics:** markings, emissives, particles, auras.
 4. **v0.4 Machines:** Chimera Fuser, Genetic Stabilizer, reroll, trait locking.
 5. **v0.5 Wild Chimeras:** spawning, biome donors, notifications.

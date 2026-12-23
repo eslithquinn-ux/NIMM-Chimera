@@ -5,6 +5,9 @@
  */
 package de.nimmerland.chimera.fusion;
 
+import de.nimmerland.chimera.genetics.ChimeraGenome;
+import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
+
 import de.nimmerland.chimera.FusionSafety;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.api.pokemon.aspect.AspectProvider;
@@ -45,7 +48,14 @@ public final class FusionAspects implements AspectProvider {
                 return new HashSet<>();
             }
             FormData bodyForm = FusionData.bodyForm(pokemon);
-            return fusionAspects(bodyForm == null ? null : bodyForm.getSpecies(), FusionData.bodyAspects(pokemon));
+            Set<String> aspects = fusionAspects(bodyForm == null ? null : bodyForm.getSpecies(),
+                    FusionData.bodyAspects(pokemon));
+            // Chimera: the genome travels to clients as aspects (read only here: created in FusionData.write)
+            ChimeraGenome genome = ChimeraGenomeStorage.read(pokemon);
+            if (genome != null) {
+                genome.addAspects(aspects);
+            }
+            return aspects;
         } catch (RuntimeException e) {
             // Se calcula al cargar cualquier Pokémon: un fallo aquí impediría cargar el equipo o el PC. Sin estos
             // aspects la fusión solo se ve como su cabeza

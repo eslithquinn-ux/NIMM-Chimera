@@ -45,6 +45,14 @@ public final class FusionPalette {
      * así la fusión sale de sus tonos en vez de quedarse con los cuatro píxeles de color que tenga.
      */
     private static final double MIN_COLORED_FRACTION = 0.1;
+    /**
+     * Chimera fix: light neutrals (whites and pale greys) that cover at least this share of the PALETTE texture are
+     * part of the Pokémon's colours, not small details. Voltorb is half red, half white: before, only its red was
+     * used and the white never showed up on the fusion. Small white details (eye shines, teeth) stay below this.
+     */
+    private static final double LIGHT_BODY_FRACTION = 0.2;
+    /** Lightness from which a neutral counts as "light" for LIGHT_BODY_FRACTION. */
+    private static final double LIGHT_NEUTRAL = 0.7;
 
     /** Qué es cada color para el cambio de paleta. */
     private enum Kind {
@@ -99,6 +107,8 @@ public final class FusionPalette {
     private static List<Shade> shades(int[] pixels, boolean fallbackToAll) {
         Map<Integer, Integer> colored = new HashMap<>();
         Map<Integer, Integer> neutral = new HashMap<>();
+        Map<Integer, Integer> light = new HashMap<>();
+        int lightCount = 0;
         Map<Integer, Integer> all = new HashMap<>();
         int coloredCount = 0;
         int neutralCount = 0;
@@ -111,6 +121,10 @@ public final class FusionPalette {
             int rgb = pixel & 0xFFFFFF;
             all.merge(rgb, 1, Integer::sum);
             opaqueCount++;
+            if (fallbackToAll && isLightNeutral(rgb)) {
+                light.merge(rgb, 1, Integer::sum);
+                lightCount++;
+            }
             switch (kind(rgb)) {
                 case COLORED -> {
                     colored.merge(rgb, 1, Integer::sum);
@@ -132,6 +146,17 @@ public final class FusionPalette {
             counts = new HashMap<>(colored);
             counts.putAll(neutral);
             total = coloredCount + neutralCount;
+        }
+        if (fallbackToAll && lightCount >= opaqueCount * LIGHT_BODY_FRACTION && counts != all) {
+            // Big white/pale areas are this Pokémon's colour (Voltorb, Togekiss, Reshiram...)
+            if (counts == colored) {
+                counts = new HashMap<>(colored);
+            }
+            for (Map.Entry<Integer, Integer> entry : light.entrySet()) {
+                if (counts.putIfAbsent(entry.getKey(), entry.getValue()) == null) {
+                    total += entry.getValue();
+                }
+            }
         }
         if (fallbackToAll && total < opaqueCount * MIN_COLORED_FRACTION) {
             counts = all;
@@ -162,6 +187,24 @@ public final class FusionPalette {
             }
         }
         return shades.get(shades.size() - 1).rgb;
+    }
+
+    /** A white or pale grey: low saturation (or near white) and light. */
+    private static boolean isLightNeutral(int rgb) {
+        double r = ((rgb >> 16) & 0xFF) / 255.0;
+        double g = ((rgb >> 8) & 0xFF) / 255.0;
+        double b = (rgb & 0xFF) / 255.0;
+        double max = Math.max(r, Math.max(g, b));
+        double min = Math.min(r, Math.min(g, b));
+        double lightness = (max + min) / 2;
+        if (lightness < LIGHT_NEUTRAL) {
+            return false;
+        }
+        if (lightness >= 1) {
+            return true;
+        }
+        double saturation = (max - min) / (1 - Math.abs(2 * lightness - 1));
+        return lightness > MAX_LIGHTNESS || saturation < MIN_SATURATION;
     }
 
     private static Kind kind(int rgb) {

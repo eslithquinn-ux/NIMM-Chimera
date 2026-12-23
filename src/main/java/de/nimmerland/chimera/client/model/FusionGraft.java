@@ -5,6 +5,8 @@
  */
 package de.nimmerland.chimera.client.model;
 
+import de.nimmerland.chimera.genetics.ChimeraGenome;
+
 import de.nimmerland.chimera.Chimera;
 import de.nimmerland.chimera.client.CobblemonCompat;
 import de.nimmerland.chimera.client.texture.FusionBody;
@@ -47,6 +49,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import com.cobblemon.mod.common.client.render.models.blockbench.pose.Pose;
 import java.util.regex.Pattern;
 import java.util.WeakHashMap;
 import java.util.function.IntPredicate;
@@ -92,7 +95,16 @@ public final class FusionGraft {
      * Groudon y Deoxys hace falta bajar a 0,35 (con el mínimo de las cabezas la cola de Groudon salía enorme).
      */
     private static final float MIN_PIECE_SCALE = 0.1F;
-    private static final float MAX_PIECE_SCALE = 4F;
+    private static final float MAX_PIECE_SCALE = 3F;
+    /**
+     * Chimera: inherited parts may be at most this many times the grafted head's own scale. Stops thin donors
+     * (Carvanha, Gardevoir) from getting x3-4 parts on bulky hosts (Emboar, Darkrai).
+     */
+    private static final float PIECE_VS_HEAD = 1.75F;
+    /** Chimera: head accessories on a body-is-head host (Eevee's mane on a big round body) stay this size at most. */
+    private static final float MAX_ACCESSORY_SCALE = 2F;
+    /** Chimera: part group name for inherited arms and legs (genetics and fix files). */
+    static final String LIMBS_GROUP = "limbs";
     /**
      * Topes de largo de una cola pegada: como mucho TAIL_GROWTH veces la que sustituye o, si el cuerpo no tiene cola,
      * lo que mide su tronco. La de Groudon es tan larga como todo su cuerpo: en proporción salía gigante.
@@ -332,7 +344,7 @@ public final class FusionGraft {
                          List<Decoration> trunkDecorations, List<Decoration> neckDecorations, HeadBone headTrunk,
                          HeadBone bodyTrunk, HeadBone headSpine, HeadBone bodySpine, List<ModelPart> hidden,
                          List<HeadBone> chains, List<HeadBone> companions, HeadBone top, HeadBone headTop,
-                         List<Limb> attachedLimbs, float[] lift) {
+                         List<Limb> attachedLimbs, float[] lift, ChimeraAnatomy.Rules donorRules) {
     }
 
     /**
@@ -688,6 +700,56 @@ public final class FusionGraft {
             trunkDecorations.clear();
         }
 
+        // ---- Chimera: per-species fix files, then genetics ----
+        ChimeraAnatomy.Rules donorRules = ChimeraAnatomy.of(name);
+        ChimeraAnatomy.Rules hostRules = ChimeraAnatomy.of(body.species());
+        if (!donorRules.givesTail() || hostRules.keeps().contains(TAIL)) {
+            swapTail = false;
+            trunkDecorations.removeIf(decoration -> decoration.category.equals(TAIL));
+        }
+        if (!donorRules.givesParts()) {
+            trunkDecorations.removeIf(decoration -> !decoration.category.equals(TAIL));
+            limbs.clear();
+            replacedLimbs.clear();
+        }
+        if (!donorRules.neverGive().isEmpty()) {
+            trunkDecorations.removeIf(decoration -> donorRules.neverGive().contains(name(decoration.bone)));
+            neckDecorations.removeIf(decoration -> donorRules.neverGive().contains(name(decoration.bone)));
+        }
+        trunkDecorations.removeIf(decoration -> hostRules.keeps().contains(decoration.category));
+        neckDecorations.removeIf(decoration -> hostRules.keeps().contains(decoration.category));
+        if (hostRules.keeps().contains(LIMBS_GROUP) || hostRules.keeps().contains(ARM)) {
+            limbs.clear();
+            replacedLimbs.clear();
+        }
+        // Genetics: only part groups the engine found a place for are offered, so the genome can never pick a
+        // part that doesn't fit. Without a genome (fusion screen preview, old fusions) everything that fits shows.
+        ChimeraGenome genome = ChimeraGenome.fromAspects(state.getCurrentAspects());
+        if (genome != null) {
+            Set<String> majors = new TreeSet<>();
+            for (Decoration decoration : trunkDecorations) {
+                majors.add(decoration.category);
+            }
+            if (swapTail) {
+                majors.add(TAIL);
+            }
+            if (!limbs.isEmpty()) {
+                majors.add(LIMBS_GROUP);
+            }
+            ChimeraGenome.Expression expression = genome.expression(majors);
+            if (!expression.neck()) {
+                neckDecorations.clear();
+            }
+            trunkDecorations.removeIf(decoration -> !expression.majors().contains(decoration.category));
+            if (!expression.majors().contains(TAIL)) {
+                swapTail = false;
+            }
+            if (!expression.majors().contains(LIMBS_GROUP)) {
+                limbs.clear();
+                replacedLimbs.clear();
+            }
+        }
+
         List<ModelPart> hidden = new ArrayList<>(replacedLimbs);
         for (HeadBone bodyHead : bodies) {
             hidden.add(bodyHead.part);
@@ -718,7 +780,7 @@ public final class FusionGraft {
                 swapTail ? heads.tail() : null, swapTail ? bodyHeads.tail() : null, trunkDecorations,
                 neckDecorations, heads.trunk(), bodyHeads.trunk(), heads.spineEnd(), bodyHeads.spineEnd(), hidden,
                 allHeads ? heads.chains() : List.of(), companions, top, headTop, limbs,
-                limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null);
+                limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules);
     }
 
     /** El modelo entero como si fuera una cabeza (su raíz, con todos sus huesos). */
@@ -1205,7 +1267,7 @@ public final class FusionGraft {
         float bodyCluster = clusterBody ? CLUSTER_BODY_SCALE : 1F;
         for (HeadBone bodyHead : graft.chains.isEmpty() ? graft.bodies : List.<HeadBone>of()) {
             float scale = Math.clamp(soften(bodyCluster * size(bodyHead.part) / pastedSize(graft)), MIN_SCALE, MAX_SCALE)
-                    * INFLATE;
+                    * INFLATE * graft.donorRules.headScale();
             // Quitamos el giro que traía la cabeza del cuerpo y ponemos el de la cabeza en su modelo:
             // así mira hacia donde mira en su modelo (y hacia el jugador, con su animación de mirar)
             Quaternionf correction = rotationAlong(bodyHead.path).conjugate().mul(headRotation);
@@ -1277,6 +1339,7 @@ public final class FusionGraft {
         if (scale <= 0) {
             scale = Math.clamp(soften(size(graft.bodies.get(0).part) / size(graft.head.part)), MIN_SCALE, MAX_SCALE);
         }
+        scale *= graft.donorRules.headScale();
         Vector3f anchor = matrixAlong(graft.bodySpine.path).getTranslation(new Vector3f());
         List<Matrix4f> matrices = new ArrayList<>();
         Vector3f center = new Vector3f();
@@ -1431,7 +1494,7 @@ public final class FusionGraft {
         Vector3f pivot = matrixAlong(graft.top.path).getTranslation(new Vector3f());
         Quaternionf turn = withoutRoll(rotationAlong(graft.top.path));
         float scale = Math.clamp(ACCESSORY_SCALE * size(graft.top.part) / size(graft.head.part), MIN_PIECE_SCALE,
-                MAX_PIECE_SCALE);
+                MAX_ACCESSORY_SCALE) * graft.donorRules.partScale();
 
         for (HeadBone piece : pieces) {
             ModelPart part = piece.part;
@@ -1581,7 +1644,8 @@ public final class FusionGraft {
         if (head == null || body == null || head.box[0] > head.box[3] || body.box[0] > body.box[3]) {
             return;
         }
-        float trunkScale = trunkScale(head, body);
+        // Chimera: never much bigger than the grafted head (Carvanha's fin and Wartortle's shell on Emboar were x3-4)
+        float trunkScale = Math.min(trunkScale(head, body), pieceCap(graft));
         float bodyTrunkLength = longestSide(body.box);
         // De los ejes del Pokémon de la cabeza a los del cuerpo (un giro a lo ancho: el eje X es el mismo)
         Quaternionf frameChange = new Quaternionf().setFromNormalized(
@@ -1618,7 +1682,8 @@ public final class FusionGraft {
             }
 
             // Escala de cada eje del cuerpo (a lo ancho, columna, espalda-barriga)
-            Vector3f axes = new Vector3f(trunkScale);
+            Vector3f axes = new Vector3f(trunkScale)
+                    .mul(tail ? graft.donorRules.tailScale() : graft.donorRules.partScale());
             if (tail) {
                 // Una cola puesta en un cuerpo que no tenía: como mucho tan larga como su tronco
                 float tailLength = length(part);
@@ -1690,7 +1755,8 @@ public final class FusionGraft {
             // que Gengar
             float length = length(part);
             float cap = length > 0 ? (limb.leg ? LEG_SIZE : ARM_SIZE) * longest / length : Float.MAX_VALUE;
-            float scale = trunkScale > 0 ? Math.min(trunkScale, cap) : Math.min(1F, cap);
+            float scale = (trunkScale > 0 ? Math.min(trunkScale, cap) : Math.min(1F, cap))
+                    * graft.donorRules.partScale();
 
             PartPose saved = part.storePose();
             poseStack.pushPose();
@@ -1985,6 +2051,18 @@ public final class FusionGraft {
                 MAX_PIECE_SCALE);
     }
 
+    /**
+     * Chimera: the biggest scale an inherited part may get, relative to the grafted head's scale (PIECE_VS_HEAD).
+     * Without a head to compare with (body-is-head hosts), the global MAX_PIECE_SCALE.
+     */
+    private static float pieceCap(Graft graft) {
+        if (graft.bodies.isEmpty()) {
+            return MAX_PIECE_SCALE;
+        }
+        float headScale = Math.clamp(soften(size(graft.bodies.get(0).part) / pastedSize(graft)), MIN_SCALE, MAX_SCALE);
+        return Math.clamp(headScale * PIECE_VS_HEAD, 1F, MAX_PIECE_SCALE);
+    }
+
     /** trunkScale de una fusión, o 0 si a algún modelo le falta tronco o cuello con los que medirlo. */
     private static float trunkScale(Graft graft) {
         TrunkSpace head = headSpace(graft);
@@ -2051,6 +2129,7 @@ public final class FusionGraft {
             // ni tan corta que no se note (ver TAIL_MIN)
             scale = Math.clamp(scale, Math.min(TAIL_MIN * fit, TAIL_BOOST * scale), TAIL_GROWTH * fit);
         }
+        scale = Math.min(scale, pieceCap(graft) * TAIL_GROWTH) * graft.donorRules.tailScale();
         scale *= INFLATE;
         Quaternionf correction = rotationAlong(bodyAnchor.path).conjugate().mul(rotationAlong(headAnchor.path));
         // Del marco de la pieza principal al del hueso del que cuelgan todas las piezas: así cada una se pinta tal
@@ -2423,11 +2502,34 @@ public final class FusionGraft {
      * Aplica al modelo de la cabeza sus animaciones de reposo, con un estado propio por fusión (lo mismo que hace
      * Cobblemon para pintar un Pokémon en un menú). Si la fusión es una entidad, la cabeza mira hacia donde mira.
      */
+    /**
+     * Chimera: the host's current pose type, if the donor model has a pose for it; STAND otherwise. Cobblemon picks
+     * poses by type, so mapping type to type works across any two models.
+     */
+    private static PoseType hostPoseType(Graft graft, PosableState state) {
+        try {
+            String poseName = state.getCurrentPose();
+            Pose hostPose = poseName == null ? null : graft.bodyModel.getPose(poseName);
+            if (hostPose != null) {
+                for (PoseType type : hostPose.getPoseTypes()) {
+                    if (type != PoseType.NONE && graft.headModel.getPose(type) != null) {
+                        return type;
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            // Missing pose data only costs the matching animation
+        }
+        return PoseType.STAND;
+    }
+
     private static FloatingState animateHead(Graft graft, PosableState state) {
         FloatingState headState = HEAD_STATES.computeIfAbsent(state, key -> new FloatingState());
         headState.setCurrentAspects(state.getCurrentAspects());
         headState.setCurrentModel(graft.headModel);
-        headState.setPoseToFirstSuitable(PoseType.STAND);
+        // Chimera: the donor's parts move the way the host is moving right now (walking, flying, swimming,
+        // sleeping...), so grafted wings flap in flight instead of always playing the standing idle
+        headState.setPoseToFirstSuitable(hostPoseType(graft, state));
         headState.updatePartialTicks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
 
         float headYaw = 0;
