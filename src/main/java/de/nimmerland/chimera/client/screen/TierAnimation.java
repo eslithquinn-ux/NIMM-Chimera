@@ -29,7 +29,7 @@ import net.minecraft.util.Mth;
  * rises in god rays with motes floating up.</li>
  * <li><b>Chaos Fusion</b>, chaotic and breaking the fourth wall (about 4.4 s): the screen shakes and glitches, the two
  * slam together and crack the player's screen like glass, the fusion punches a second crack into it, shards fall
- * out into a red void, and the cracks stay until the screen closes.</li>
+ * out into a red void, and then the whole broken pane falls off the screen so the fusion stands clear.</li>
  * </ul>
  * Client only, drawn with the Lab screen's vector kit. Every shape count is fixed (cracks and particles are made once
  * when the screen opens); nothing runs after the screen closes.
@@ -70,6 +70,12 @@ final class TierAnimation {
     private record Shard(Web web, int ray, int from, int to, long fall, float spin, float drift) {
     }
 
+    /** A piece of the whole broken pane: between two neighbouring rays, from one ring to the next. */
+    private record Cell(Web web, int ray, int from, int to, long delay, float spin) {
+    }
+
+    private final List<Cell> cells = new ArrayList<>();
+
     TierAnimation(FusionMode tier) {
         this.tier = tier;
         for (int i = 0; i < orbs.length; i++) {
@@ -90,6 +96,12 @@ final class TierAnimation {
             webs[1] = web(random.nextBoolean() ? 0.72F : 0.28F, 0.3F + random.nextFloat() * 0.15F, 7, CHAOS_PUNCH);
             for (Web w : webs) {
                 for (int k = 0; k < w.rays.length; k++) {
+                    int[] bands = {0, 2, 5, 39};
+                    for (int b = 0; b < 3; b++) {
+                        // the outer pieces go first, the ones round the impact last
+                        cells.add(new Cell(w, k, bands[b], bands[b + 1], (2 - b) * 90L + random.nextInt(260),
+                                (random.nextFloat() - 0.5F) * 0.004F));
+                    }
                     if (random.nextFloat() < 0.4F) {
                         int from = 2 + random.nextInt(2);
                         shards.add(new Shard(w, k, from, from + 2 + random.nextInt(2),
@@ -109,6 +121,8 @@ final class TierAnimation {
     private static final long CHIMERA_RISE = 2400;
     private static final long CHAOS_IMPACT = 1400;
     private static final long CHAOS_PUNCH = 2400;
+    /** Es (2026-12-25): the broken screen falls off afterwards, so the fusion can be seen clearly. */
+    private static final long CHAOS_COLLAPSE = 3400;
 
     long reveal() {
         return switch (tier) {
@@ -122,7 +136,7 @@ final class TierAnimation {
         return switch (tier) {
             case BASE -> 3300;
             case CHIMERA -> 4800;
-            case CHAOS -> 4400;
+            case CHAOS -> 4900;
         };
     }
 
@@ -299,8 +313,9 @@ final class TierAnimation {
             float p = t / (float) CHAOS_IMPACT;
             return p * p * 0.35F;
         }
-        float hit = Math.max(decay(t - CHAOS_IMPACT, 600), decay(t - CHAOS_PUNCH, 600));
-        return Math.max(0.06F, hit);
+        float hit = Math.max(Math.max(decay(t - CHAOS_IMPACT, 600), decay(t - CHAOS_PUNCH, 600)),
+                decay(t - CHAOS_COLLAPSE, 300) * 0.4F);
+        return Math.max(t < CHAOS_COLLAPSE ? 0.06F : 0, hit);
     }
 
     private void chaos(GuiGraphics g, long t, float cx, float cy, float big, int width, int height, Stage stage) {
@@ -331,8 +346,9 @@ final class TierAnimation {
                 hole[i * 2] = cx + Mth.cos(a) * rr;
                 hole[i * 2 + 1] = cy + Mth.sin(a) * rr * 0.9F;
             }
-            Holo.fill(g, hole, 0xF0050002);
-            Holo.stroke(g, hole, true, 1F, Holo.alpha(RED, 0.9F), 3F);
+            float clear = 1 - 0.75F * clamp((t - CHAOS_COLLAPSE) / 800F);
+            Holo.fill(g, hole, Holo.alpha(0xFF050002, 0.94F * clear));
+            Holo.stroke(g, hole, true, 1F, Holo.alpha(RED, 0.9F * clear), 3F);
             float settle = clamp((t - CHAOS_IMPACT) / 1000F);
             int which = 2;
             if (settle < 1 && random.nextFloat() < 0.45F * (1 - settle)) {
@@ -375,6 +391,10 @@ final class TierAnimation {
 
     /** The cracked "screen": drawn over everything, including the text, as if the player's monitor broke. */
     private void cracks(GuiGraphics g, long t, int width, int height) {
+        if (t >= CHAOS_COLLAPSE) {
+            collapse(g, t, width, height);
+            return;
+        }
         // shards that fell out leave a red void behind
         for (Shard s : shards) {
             if (t < s.web.at) {
@@ -456,6 +476,76 @@ final class TierAnimation {
         }
     }
 
+    /** The whole cracked pane breaks into its pieces, which tumble down and out of the screen. */
+    private void collapse(GuiGraphics g, long t, int width, int height) {
+        float px = Holo.px();
+        for (Cell c : cells) {
+            float age = (t - CHAOS_COLLAPSE - c.delay) / 1000F;
+            float[] a = c.web.rays[c.ray];
+            float[] b = c.web.rays[(c.ray + 1) % c.web.rays.length];
+            int to = Math.min(c.to, a.length / 2 - 1);
+            // the outer pieces end where both rays have left the screen
+            for (int j = c.from + 1; j <= to; j++) {
+                if (!onScreen(c.web, a, j, width, height) && !onScreen(c.web, b, j, width, height)) {
+                    to = j;
+                    break;
+                }
+            }
+            int mid = (c.from + to) / 2;
+            float mx = (wx(c.web, a, mid, width, height) + wx(c.web, b, mid, width, height)) / 2;
+            float my = (wy(c.web, a, mid, width, height) + wy(c.web, b, mid, width, height)) / 2;
+            float dx = 0;
+            float dy = 0;
+            float rot = 0;
+            if (age > 0) {
+                dy = 0.5F * 1100 * age * age;
+                dx = (mx - c.web.ix * width) * 0.5F * age;
+                rot = c.spin * age * 1000;
+            }
+            float cos = Mth.cos(rot);
+            float sin = Mth.sin(rot);
+            int n = to - c.from + 1;
+            float[] ra = new float[n * 2];
+            float[] rb = new float[n * 2];
+            for (int j = 0; j < n; j++) {
+                place(ra, j, wx(c.web, a, c.from + j, width, height), wy(c.web, a, c.from + j, width, height), mx, my,
+                        dx, dy, cos, sin);
+                place(rb, j, wx(c.web, b, c.from + j, width, height), wy(c.web, b, c.from + j, width, height), mx, my,
+                        dx, dy, cos, sin);
+            }
+            float top = Float.MAX_VALUE;
+            for (int j = 0; j < n; j++) {
+                top = Math.min(top, Math.min(ra[j * 2 + 1], rb[j * 2 + 1]));
+            }
+            if (top > height + 4) {
+                continue;
+            }
+            int glass = age > 0 ? 0x1CC8E8FF : 0x0AC8E8FF;
+            for (int j = 0; j + 1 < n; j++) {
+                Holo.fill(g, new float[] {ra[j * 2], ra[j * 2 + 1], ra[j * 2 + 2], ra[j * 2 + 3], rb[j * 2 + 2],
+                        rb[j * 2 + 3], rb[j * 2], rb[j * 2 + 1]}, glass);
+            }
+            Holo.stroke(g, ra, false, px * 1.4F, 0xE8FFFFFF, 0);
+            Holo.stroke(g, rb, false, px * 1.4F, 0xE8FFFFFF, 0);
+            Holo.line(g, ra[(n - 1) * 2], ra[(n - 1) * 2 + 1], rb[(n - 1) * 2], rb[(n - 1) * 2 + 1], px * 1.1F,
+                    0xB0FFFFFF, 0);
+        }
+    }
+
+    private static boolean onScreen(Web w, float[] ray, int j, int width, int height) {
+        float x = wx(w, ray, j, width, height);
+        float y = wy(w, ray, j, width, height);
+        return x >= 0 && x <= width && y >= 0 && y <= height;
+    }
+
+    private static void place(float[] out, int j, float x, float y, float mx, float my, float dx, float dy, float cos,
+                              float sin) {
+        float px = x - mx;
+        float py = y - my;
+        out[j * 2] = mx + px * cos - py * sin + dx;
+        out[j * 2 + 1] = my + px * sin + py * cos + dy;
+    }
+
     private float[] shard(Shard s, int width, int height) {
         float[] a = s.web.rays[s.ray];
         float[] b = s.web.rays[(s.ray + 1) % s.web.rays.length];
@@ -467,6 +557,9 @@ final class TierAnimation {
 
     /** Glitch bars: horizontal slices in red and cyan, more and more often until the impact, then now and then. */
     private void glitch(GuiGraphics g, long t, int width, int height) {
+        if (t > CHAOS_COLLAPSE + 200) {
+            return;
+        }
         float rate = t < CHAOS_IMPACT ? t / (float) CHAOS_IMPACT : 0.25F + decay(t - CHAOS_PUNCH, 500) * 0.75F;
         Random r = new Random(t / 60);
         if (r.nextFloat() > 0.25F + rate) {
@@ -526,6 +619,7 @@ final class TierAnimation {
                 play(1, t >= CHAOS_IMPACT + 60, SoundEvents.WARDEN_SONIC_BOOM, 1.4F);
                 play(2, t >= CHAOS_PUNCH, SoundEvents.GLASS_BREAK, 0.6F);
                 play(3, t >= CHAOS_PUNCH + 200, CobblemonSounds.EVOLUTION_UI, 0.7F);
+                play(4, t >= CHAOS_COLLAPSE, SoundEvents.GLASS_BREAK, 1.1F);
             }
         }
     }

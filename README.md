@@ -31,9 +31,9 @@ prettiest, Base basic but still a wow). Client only, click or press a key to ski
 - **Chimera Fusion** (about 5 s): a transmutation circle draws itself (Roman numerals, hexagram), the two souls
   spiral inwards trailing violet and blue ribbons, petals of light bloom open, and the fusion rises in god rays with
   motes floating up.
-- **Chaos Fusion** (about 4.5 s): the screen shakes and glitches, the two slam together and **crack your screen like
-  glass**; the fusion punches a second crack into it, shards fall out into a red void, and the cracks stay until you
-  close the screen.
+- **Chaos Fusion** (about 5 s): the screen shakes and glitches, the two slam together and **crack your screen like
+  glass**; the fusion punches a second crack into it and shards fall out into a red void, then the whole broken
+  screen falls off in pieces so you see the fusion clearly.
 
 ## Chimera Lab (v0.4.0)
 
@@ -319,7 +319,7 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   animations frame by frame (Nidoking > Charmander): FPS during the animations the same as on the Lab screen (9-13 in
   the software-rendered test client). Evolving inside a fusion in every tier: Base Nidoking > Charmander became
   Nidoeleon (body Charmeleon), Chimera Absol > Squirtle became Absortle (Wartortle), Chaos Scizor > Pikachu became
-  Scichu (Raichu); each kept its tier. Lag: the animations, fonts and screen are client only; server tick 6.1 ms
+  Scichu (Raichu); each kept its tier. The Chaos animation's falling pane recorded as a GIF: every piece leaves the screen, the fusion stands clear. Lag: the animations, fonts and screen are client only; server tick 6.1 ms
   average with three fusions made and evolved.
 - **Not tested yet:** the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
