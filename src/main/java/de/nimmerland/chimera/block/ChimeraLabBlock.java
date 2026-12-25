@@ -34,10 +34,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * no injector.
  *
  * PART: 0..5 = (side + 1) + 3 * up, side -1 = left, 0 = centre, 1 = right (as seen from the front). Part 1 is the
- * core: it draws the whole machine and drops the item. No block entity and no ticking: the hologram helix is an
- * animated texture, so a Lab costs the server nothing while nobody uses it.
+ * core: it draws the whole machine and drops the item. Only the core has a block entity, an empty one with no ticking,
+ * so the client can draw the floating crystal and its spinning rings (LabRenderer); a Lab costs the server nothing.
  */
-public class ChimeraLabBlock extends HorizontalDirectionalBlock {
+public class ChimeraLabBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
 
     public static final MapCodec<ChimeraLabBlock> CODEC = simpleCodec(ChimeraLabBlock::new);
     public static final IntegerProperty PART = IntegerProperty.create("part", 0, 5);
@@ -49,6 +49,11 @@ public class ChimeraLabBlock extends HorizontalDirectionalBlock {
     public ChimeraLabBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, CORE));
+    }
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return state.getValue(PART) == CORE ? new ChimeraLabBlockEntity(pos, state) : null;
     }
 
     @Override

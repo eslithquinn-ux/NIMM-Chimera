@@ -9,7 +9,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ModBlocks {
@@ -26,10 +29,19 @@ public final class ModBlocks {
                     .lightLevel(state -> state.getValue(ChimeraLabBlock.PART) == ChimeraLabBlock.CORE ? 9 : 0)
                     .pushReaction(PushReaction.BLOCK)));
 
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Chimera.MOD_ID);
+
+    /** Core part only: the client draws the crystal and rings from it. No data, no ticking. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChimeraLabBlockEntity>> CHIMERA_LAB_ENTITY =
+            BLOCK_ENTITIES.register("chimera_lab",
+                    () -> BlockEntityType.Builder.of(ChimeraLabBlockEntity::new, CHIMERA_LAB.get()).build(null));
+
     private ModBlocks() {
     }
 
     public static void initialize(IEventBus modBus) {
         BLOCKS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
     }
 }

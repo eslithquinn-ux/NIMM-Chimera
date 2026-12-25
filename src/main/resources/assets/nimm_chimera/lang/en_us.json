@@ -219,5 +219,10 @@
   "message.nimm_chimera.not_enough_money": "This costs %s Poké dollars, you have %s.",
   "message.nimm_chimera.station_gone": "You walked away from the Chimera Lab (or put the injector away).",
   "message.nimm_chimera.pf_fuser_returned": "Your old Project Fusion fuser is now a Chimera Lab. The Pokémon inside are in your PC.",
-  "message.nimm_chimera.pf_converted": "%s of your Project Fusion fusions are now Chimera fusions."
+  "message.nimm_chimera.pf_converted": "%s of your Project Fusion fusions are now Chimera fusions.",
+  "gui.nimm_chimera.station.subtitle": "Transmute two souls into one",
+  "gui.nimm_chimera.station.essence": "Essence",
+  "gui.nimm_chimera.station.pick_head_short": "?",
+  "gui.nimm_chimera.station.pick_body_short": "?",
+  "gui.nimm_chimera.station.split_title": "%s was split into %s and %s!"
 }

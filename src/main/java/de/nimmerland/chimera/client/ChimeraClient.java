@@ -79,9 +79,18 @@ public class ChimeraClient {
 				Minecraft client = Minecraft.getInstance();
 				if (client.screen instanceof FusionStationScreen station) {
 					station.accept(payload);
+				} else if (client.screen instanceof FusionAnimationScreen animation
+						&& animation.returnTo() instanceof FusionStationScreen station) {
+					// separating: the split animation is showing, the Lab screen behind it gets the new party
+					station.accept(payload);
 				} else if (!payload.refresh()) {
 					client.setScreen(new FusionStationScreen(payload));
 				}
+			}
+
+			@Override
+			public void labFx(de.nimmerland.chimera.network.LabFxPayload payload) {
+				LabRenderer.play(payload);
 			}
 
 			@Override
@@ -115,6 +124,16 @@ public class ChimeraClient {
 		// Enganches de cliente que no se han podido aplicar (ver MixinHealth): al log, al arrancar y al entrar en un
 		// mundo (algunas clases de Cobblemon se cargan solo entonces)
 		modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(MixinHealth::check));
+		// Chimera Lab: crystal, rings and the fusion animation (client only, only while on screen)
+		modBus.addListener(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers.class, event ->
+				event.registerBlockEntityRenderer(de.nimmerland.chimera.block.ModBlocks.CHIMERA_LAB_ENTITY.get(),
+						LabRenderer::new));
+		modBus.addListener(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional.class, event -> {
+			event.register(LabRenderer.CRYSTAL);
+			event.register(LabRenderer.RING_OUTER);
+			event.register(LabRenderer.RING_INNER);
+			event.register(LabRenderer.RING_GLOW);
+		});
 		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingIn.class, event -> MixinHealth.check());
 
 		// Herramientas para afinar los visuales (ajustes finos de /fusionvisual, /fusioninspect): solo en desarrollo

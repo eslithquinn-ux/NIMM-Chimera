@@ -23,11 +23,29 @@ tag `#nimm_chimera:fusion`).
 | **Fusion Injector** | echo shard on top, amethyst / diamond / amethyst, netherite ingot handle at the bottom (reusable, not used up) |
 | **Chimera Ball** x4 | 4 Ultra Balls around 1 echo shard |
 
-**The screen** is a fixed, centred window in the NIMM Mail look (night sky, Wish colours), mirror-symmetrical:
+**Look (v0.5.0, "dark alchemy", Es's pick):** the Lab is an alchemist's altar: two round glass flasks (head =
+lavender, body = blue) held by gold claws, glass tubes into a gothic gold arch, and a floating crystal on a
+transmutation circle with three rings turning around it. Round parts are built from 16-sided pieces. The screen,
+the injector (32 px), the Chimera Ball and the mod icon match it (gold filigree on a night sky).
 
-- **Party (left):** press **H** or **B** on any Pokémon to make it the head or the body; **Edit** opens a fusion.
-- **Fusion (centre):** head → fusion ← body in 3D, joined by a DNA helix (drag to turn, scroll to zoom); names,
-  typing, base stats and the **price**. Fusions you never made show as a silhouette.
+**Animations (v0.5.0):**
+
+- **At the Lab, for everyone nearby:** fusing makes both flasks pour beams of light into the crystal while the rings
+  speed up, then a flash and sparkles (3.2 s). Separating makes the crystal shake and the rings spin backwards, then
+  a crack, a flash, and beams back into both flasks (2.8 s). Drawn only on players' PCs; the server sends one tiny
+  message per fusion.
+- **In the screen:** fusing plays the fusion animation (both souls spiral into the transmutation circle, gold
+  flash, the fusion grows in its ring). Separating plays the reverse (the fusion shakes, cracks, and head and body
+  fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
+
+**The screen** is a centred window in the dark alchemy look (gold double frame, cut corners, night sky),
+mirror-symmetrical:
+
+- **Party (left):** press the **H** or **B** diamond on any Pokémon to make it the head or the body; **Edit** opens
+  a fusion.
+- **Transmutation (centre):** the fusion big in the middle of a turning transmutation circle, head and body in round
+  frames on its edge (drag to turn, scroll to zoom); the **price** on a banner, then name, typing and base stats.
+  Fusions you never made show as a silhouette.
 - **Options (right):**
   - **Head/Body:** like Project Fusion's colour fusions. The fusion has the **body's model and animations,
     painted in the head's colours** (palette matching). Nothing is grafted, so it works with every model.
@@ -181,8 +199,9 @@ Performance is the top priority for Chimera, as for every Nimmerland mod. The se
 Pokémon: genetics only run when something is fused, spawned or inspected, and normal Pokémon cost nothing. Visuals
 are built once per Chimera on the client and cached. The Fusion Station sends nothing while you look at it: one
 small preview request per pair you pick (cached, and capped at 8 per second per player on the server), and nothing
-ticks while it is open. The Chimera Lab has no block entity and never ticks: its hologram helix is an animated
-texture. Prices are only worked out when you pick a pair or press a button. The Project Fusion switch-over works
+ticks while it is open. The Chimera Lab never ticks: its core has an empty block entity only so players' PCs can
+draw the crystal, rings and animations (only while the Lab is on screen, up to 48 blocks away); the server sends
+one small message per fusion or defusion to players near that Lab, nothing else. Prices are only worked out when you pick a pair or press a button. The Project Fusion switch-over works
 as chunks and players load (one scheduled tick per old machine, one look through a player's party and PCs at login),
 never by scanning the world. Every version is tested for server lag (spark) before it goes
 on the live server, and anything that lags gets reworked until it runs smooth.
@@ -212,6 +231,12 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   to the PC; an old chamber became a barrel with its (converted) item; a PF fusion in the party became a Chimera
   Head/Body fusion keeping nickname and level. Server tick during the whole test: 7.3 ms average, 49 ms worst
   (world creation), no lag from Chimera. Screen checked at 1280x720 and 1920x1080.
+- **0.5.0-alpha, 2026-12-25 (same cloud test client):** new alchemy Lab model loads and renders (all 16-sided
+  parts, crystal and rings turning), the fusion and defusion animations play at the Lab (beams, flash, particles,
+  sounds), the alchemy screen in both modes at 1280x720 and 1920x1080 (bigger result preview), the screen's fusion
+  and split animations, new injector/ball/Lab icons in the hotbar. Server tick during the test 11.8 ms average on
+  the integrated server with world creation (the Lab adds no server work); the test client renders in software,
+  so its FPS (25) says nothing about real PCs.
 - **Not tested yet:** the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 

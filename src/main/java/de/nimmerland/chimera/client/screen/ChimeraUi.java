@@ -1,79 +1,54 @@
 /*
- * NIMM Chimera - Nimmerland UI look (same family as NIMM Mail). Licensed under the MIT license (see LICENSE).
+ * NIMM Chimera - "dark alchemy" UI look for the Chimera Lab. Licensed under the MIT license (see LICENSE).
  */
 package de.nimmerland.chimera.client.screen;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.math.Axis;
+import de.nimmerland.chimera.Chimera;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * The Nimmerland "night sky" look shared with NIMM Mail: indigo glass, a soft starfield, the Wish colours as accents
- * (Gacha blue, Lunar lavender, Verdant mint), plus Chimera's own DNA helix. Only fills, no textures, nothing cached
- * per frame beyond a few ints.
+ * Dark alchemy on a Nimmerland night sky: ink-blue glass, faint stars, thin gold filigree (double frames, cut corners,
+ * diamonds), a turning transmutation circle; the Wish colours stay as accents (head = Lunar lavender, body = Gacha
+ * blue, success = Verdant mint). Fills plus five small textures of our own (gui/lab/*), nothing cached per frame.
  */
 final class ChimeraUi {
 
-    static final int SKY_TOP = 0xF2121430;
-    static final int SKY_BOTTOM = 0xF2231A48;
-    static final int EDGE = 0xFF3B3473;
-    static final int EDGE_GLOW = 0x55B79BFA;
+    static final int INK_TOP = 0xF40B0C1A;
+    static final int INK_BOTTOM = 0xF41E1A3E;
+
+    static final int GOLD_HI = 0xFFFFE296;
+    static final int GOLD = 0xFFDEAA5C;
+    static final int GOLD_LO = 0xFF96642C;
+    static final int GOLD_DK = 0xFF5A3C1E;
 
     static final int BLUE = 0xFF60A5FA;
     static final int LAVENDER = 0xFFB79BFA;
     static final int MINT = 0xFF86D9A0;
     static final int ROSE = 0xFFF08A9B;
-    static final int GOLD = 0xFFF5C96B;
 
     static final int TEXT = 0xFFEDE9FE;
     static final int TEXT_SOFT = 0xFFB3ADD6;
     static final int TEXT_DIM = 0xFF7C76A6;
+    static final int INK = 0xFF100E20;
 
-    static final int CARD = 0x1FFFFFFF;
-    static final int CARD_HOVER = 0x33FFFFFF;
-    static final int CARD_SELECTED = 0x40B79BFA;
-    static final int FIELD = 0x80090A1E;
-    static final int FIELD_EDGE = 0x55B79BFA;
+    static final int CARD = 0x0EFFFFFF;
+    static final int CARD_HOVER = 0x1CFFFFFF;
+
+    private static final ResourceLocation CIRCLE = Chimera.id("textures/gui/lab/circle.png");
+    private static final ResourceLocation RING = Chimera.id("textures/gui/lab/ring.png");
+    private static final ResourceLocation DISC = Chimera.id("textures/gui/lab/disc.png");
+    private static final ResourceLocation GLOW = Chimera.id("textures/gui/lab/glow.png");
+    private static final ResourceLocation CORNERS = Chimera.id("textures/gui/lab/corners.png");
 
     private ChimeraUi() {
     }
 
-    /** Filled rectangle with 2px rounded corners (no overlapping fills, so translucent colours stay even). */
-    static void round(GuiGraphics g, int x, int y, int w, int h, int color) {
-        g.fill(x + 2, y, x + w - 2, y + 1, color);
-        g.fill(x + 1, y + 1, x + w - 1, y + 2, color);
-        g.fill(x, y + 2, x + w, y + h - 2, color);
-        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color);
-        g.fill(x + 2, y + h - 1, x + w - 2, y + h, color);
-    }
-
-    static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
-        g.fill(x + 2, y, x + w - 2, y + 1, color);
-        g.fill(x + 2, y + h - 1, x + w - 2, y + h, color);
-        g.fill(x, y + 2, x + 1, y + h - 2, color);
-        g.fill(x + w - 1, y + 2, x + w, y + h - 2, color);
-        g.fill(x + 1, y + 1, x + 2, y + 2, color);
-        g.fill(x + w - 2, y + 1, x + w - 1, y + 2, color);
-        g.fill(x + 1, y + h - 2, x + 2, y + h - 1, color);
-        g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color);
-    }
-
-    static void circle(GuiGraphics g, int cx, int cy, int r, int color) {
-        for (int dy = -r; dy < r; dy++) {
-            double fy = dy + 0.5;
-            int half = (int) Math.round(Math.sqrt(r * r - fy * fy));
-            g.fill(cx - half, cy + dy, cx + half, cy + dy + 1, color);
-        }
-    }
-
-    /** Horizontal Gacha -> Lunar -> Verdant gradient line. */
-    static void wishLine(GuiGraphics g, int x, int y, int w, int alpha) {
-        for (int i = 0; i < w; i += 2) {
-            float t = i / (float) Math.max(1, w - 1);
-            int c = t < 0.5F ? lerp(BLUE, LAVENDER, t * 2) : lerp(LAVENDER, MINT, (t - 0.5F) * 2);
-            g.fill(x + i, y, x + Math.min(i + 2, w), y + 1, (alpha << 24) | (c & 0xFFFFFF));
-        }
-    }
+    // ---- colours ----
 
     static int lerp(int a, int b, float t) {
         int r = (int) (((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
@@ -83,92 +58,209 @@ final class ChimeraUi {
     }
 
     static int alpha(int color, float a) {
-        return ((int) (((color >>> 24) & 255) * a) << 24) | (color & 0xFFFFFF);
+        return ((int) (((color >>> 24) & 255) * Math.max(0, Math.min(1, a))) << 24) | (color & 0xFFFFFF);
     }
 
-    /** The main window: night gradient, starfield, aurora glow, soft lavender rim and a drop shadow. */
+    // ---- shapes ----
+
+    /** Filled plate with cut corners (c px), row by row so translucent fills stay even. */
+    static void plate(GuiGraphics g, int x, int y, int w, int h, int c, int color) {
+        for (int i = 0; i < c; i++) {
+            int in = c - i;
+            g.fill(x + in, y + i, x + w - in, y + i + 1, color);
+            g.fill(x + in, y + h - 1 - i, x + w - in, y + h - i, color);
+        }
+        g.fill(x, y + c, x + w, y + h - c, color);
+    }
+
+    /** 1 px outline of a cut-corner plate. */
+    static void plateOutline(GuiGraphics g, int x, int y, int w, int h, int c, int color) {
+        g.fill(x + c, y, x + w - c, y + 1, color);
+        g.fill(x + c, y + h - 1, x + w - c, y + h, color);
+        g.fill(x, y + c, x + 1, y + h - c, color);
+        g.fill(x + w - 1, y + c, x + w, y + h - c, color);
+        for (int i = 1; i < c; i++) {
+            g.fill(x + c - i, y + i, x + c - i + 1, y + i + 1, color);
+            g.fill(x + w - c + i - 1, y + i, x + w - c + i, y + i + 1, color);
+            g.fill(x + c - i, y + h - 1 - i, x + c - i + 1, y + h - i, color);
+            g.fill(x + w - c + i - 1, y + h - 1 - i, x + w - c + i, y + h - i, color);
+        }
+    }
+
+    /** A filled diamond (rhombus) with radius r, centred on cx, cy. */
+    static void diamond(GuiGraphics g, int cx, int cy, int r, int color) {
+        for (int i = -r; i <= r; i++) {
+            int half = r - Math.abs(i);
+            g.fill(cx - half, cy + i, cx + half + 1, cy + i + 1, color);
+        }
+    }
+
+    static void diamondOutline(GuiGraphics g, int cx, int cy, int r, int color) {
+        for (int i = -r; i <= r; i++) {
+            int half = r - Math.abs(i);
+            g.fill(cx - half, cy + i, cx - half + 1, cy + i + 1, color);
+            g.fill(cx + half, cy + i, cx + half + 1, cy + i + 1, color);
+        }
+    }
+
+    /** Old helpers, kept for small bits (rows, bars): 2 px rounded rectangle and its outline. */
+    static void round(GuiGraphics g, int x, int y, int w, int h, int color) {
+        plate(g, x, y, w, h, Math.min(2, Math.min(w, h) / 2), color);
+    }
+
+    static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
+        plateOutline(g, x, y, w, h, 2, color);
+    }
+
+    /** Divider  ──•─◇─•──  centred on cx. */
+    static void divider(GuiGraphics g, int cx, int y, int half) {
+        g.fill(cx - half, y, cx - 7, y + 1, alpha(GOLD_LO, 0.9F));
+        g.fill(cx + 8, y, cx + half + 1, y + 1, alpha(GOLD_LO, 0.9F));
+        diamondOutline(g, cx, y, 3, GOLD);
+        diamond(g, cx - 9, y, 1, GOLD);
+        diamond(g, cx + 9, y, 1, GOLD);
+    }
+
+    // ---- textures ----
+
+    private static void blit(GuiGraphics g, ResourceLocation tex, float x, float y, float w, float h, int color,
+                             int texSize) {
+        RenderSystem.enableBlend();
+        RenderSystem.setShaderColor(((color >> 16) & 255) / 255F, ((color >> 8) & 255) / 255F, (color & 255) / 255F,
+                ((color >>> 24) & 255) / 255F);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(w / texSize, h / texSize, 1);
+        g.blit(tex, 0, 0, 0, 0, texSize, texSize, texSize, texSize);
+        g.pose().popPose();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+    }
+
+    /** The transmutation circle (radius r), turning slowly; strength fades it. */
+    static void transmutation(GuiGraphics g, float cx, float cy, float r, float degrees, float strength) {
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0);
+        g.pose().mulPose(Axis.ZP.rotationDegrees(degrees));
+        blit(g, CIRCLE, -r, -r, r * 2, r * 2, alpha(0xFFFFFFFF, strength), 256);
+        g.pose().popPose();
+    }
+
+    /** A round soul frame: dark disc + coloured ring with a gold inner line and a diamond on top. */
+    static void soul(GuiGraphics g, int cx, int cy, int r, int accent, boolean lit) {
+        blit(g, DISC, cx - r, cy - r, r * 2, r * 2, 0xEE080814, 64);
+        blit(g, RING, cx - r, cy - r, r * 2, r * 2, alpha(accent, lit ? 1F : 0.45F), 64);
+        diamond(g, cx, cy - r, 2, lit ? accent : alpha(accent, 0.5F));
+    }
+
+    /** Soft round glow (additive look on the dark window). */
+    static void glow(GuiGraphics g, float cx, float cy, float r, int color) {
+        blit(g, GLOW, cx - r, cy - r, r * 2, r * 2, color, 64);
+    }
+
+    // ---- window parts ----
+
+    /** The main window: ink night gradient, stars, a double gold frame with cut corners and corner flourishes. */
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        round(g, x - 2, y + 2, w + 4, h + 4, 0x40000000);
-        g.fillGradient(x, y + 2, x + w, y + h - 2, SKY_TOP, SKY_BOTTOM);
-        g.fill(x + 2, y, x + w - 2, y + 1, SKY_TOP);
-        g.fill(x + 1, y + 1, x + w - 1, y + 2, SKY_TOP);
-        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, SKY_BOTTOM);
-        g.fill(x + 2, y + h - 1, x + w - 2, y + h, SKY_BOTTOM);
+        plate(g, x - 2, y + 2, w + 4, h + 2, 7, 0x50000000);
+        // gradient inside the cut-corner shape: the straight middle as a gradient, the corner rows plain
+        plate(g, x, y, w, 6, 6, INK_TOP);
+        g.fillGradient(x, y + 6, x + w, y + h - 6, INK_TOP, INK_BOTTOM);
+        g.fill(x, y + h - 6, x + w, y + h - 6, INK_BOTTOM);
+        for (int i = 0; i < 6; i++) {
+            g.fill(x + 6 - i, y + h - 1 - i, x + w - 6 + i, y + h - i, INK_BOTTOM);
+        }
+        glow(g, x + w * 0.2F, y + h * 0.85F, h * 0.55F, 0x223C46A0);
+        glow(g, x + w * 0.85F, y + h * 0.1F, h * 0.5F, 0x1E503CAA);
         stars(g, x, y, w, h);
-        g.fillGradient(x + 1, y + 1, x + w - 1, y + 28, 0x22B79BFA, 0x00B79BFA);
-        outline(g, x, y, w, h, EDGE);
-        g.fill(x + 3, y + 1, x + w - 3, y + 2, EDGE_GLOW);
+        plateOutline(g, x, y, w, h, 6, GOLD_LO);
+        plateOutline(g, x + 2, y + 2, w - 4, h - 4, 5, alpha(GOLD, 0.65F));
+        int s = 14;
+        RenderSystem.enableBlend();
+        g.blit(CORNERS, x + 1, y + 1, s, s, 0, 0, 32, 32, 64, 64);
+        g.blit(CORNERS, x + w - 1 - s, y + 1, s, s, 32, 0, 32, 32, 64, 64);
+        g.blit(CORNERS, x + 1, y + h - 1 - s, s, s, 0, 32, 32, 32, 64, 64);
+        g.blit(CORNERS, x + w - 1 - s, y + h - 1 - s, s, s, 32, 32, 32, 32, 64, 64);
+    }
+
+    /** Title crest hanging from the top edge, with the title in gold and lines running out to the corners. */
+    static void crest(GuiGraphics g, Font font, int x, int y, int w, Component title) {
+        int cx = x + w / 2;
+        int tw = font.width(title) + 24;
+        int half = tw / 2;
+        for (int i = 0; i < 14; i++) {
+            int in = i * 6 / 14;
+            g.fill(cx - half + in, y + i, cx + half - in, y + i + 1, 0xFF100E22);
+        }
+        for (int i = 0; i < 14; i++) {
+            int in = i * 6 / 14;
+            g.fill(cx - half + in, y + i, cx - half + in + 1, y + i + 1, GOLD);
+            g.fill(cx + half - in - 1, y + i, cx + half - in, y + i + 1, GOLD);
+        }
+        g.fill(cx - half + 6, y + 13, cx + half - 6, y + 14, GOLD);
+        g.drawString(font, title, cx - font.width(title) / 2, y + 3, GOLD_HI, true);
+        g.fill(x + 18, y + 6, cx - half - 6, y + 7, alpha(GOLD_LO, 0.9F));
+        g.fill(cx + half + 6, y + 6, x + w - 18, y + 7, alpha(GOLD_LO, 0.9F));
+        diamond(g, cx - half - 4, y + 6, 2, GOLD);
+        diamond(g, cx + half + 3, y + 6, 2, GOLD);
     }
 
     private static void stars(GuiGraphics g, int x, int y, int w, int h) {
         long now = System.currentTimeMillis();
-        int n = w * h / 900;
+        int n = w * h / 700;
         long seed = 0x5EEDL;
         for (int i = 0; i < n; i++) {
             seed = seed * 6364136223846793005L + 1442695040888963407L;
-            int sx = (int) ((seed >>> 33) % (w - 6)) + 3;
-            int sy = (int) ((seed >>> 13) % (h - 6)) + 3;
+            int sx = (int) ((seed >>> 33) % (w - 12)) + 6;
+            int sy = (int) ((seed >>> 13) % (h - 12)) + 6;
             int kind = (int) ((seed >>> 50) & 7);
             float tw = 0.45F + 0.55F * (float) Math.abs(Math.sin(now / 900.0 + i * 1.7));
-            int base = kind == 0 ? LAVENDER : kind == 1 ? BLUE : 0xFFFFFFFF;
-            g.fill(x + sx, y + sy, x + sx + 1, y + sy + 1, alpha(base, (kind < 2 ? 0.55F : 0.35F) * tw));
+            int base = kind == 0 ? LAVENDER : kind == 1 ? GOLD_HI : 0xFFFFFFFF;
+            g.fill(x + sx, y + sy, x + sx + 1, y + sy + 1, alpha(base, (kind < 2 ? 0.5F : 0.35F) * tw));
         }
     }
 
-    /** Glass card (a section of the window). */
-    static void card(GuiGraphics g, int x, int y, int w, int h) {
-        round(g, x, y, w, h, 0x14FFFFFF);
-        outline(g, x, y, w, h, 0x26B79BFA);
+    /** A section of the window: faint glass, gold outline with cut corners, gold title and a divider under it. */
+    static void card(GuiGraphics g, Font font, int x, int y, int w, int h, Component title) {
+        plate(g, x, y, w, h, 5, CARD);
+        plateOutline(g, x, y, w, h, 5, alpha(GOLD_LO, 0.85F));
+        if (title != null) {
+            label(g, font, title, x + w / 2, y + 4, GOLD);
+            divider(g, x + w / 2, y + 15, w / 2 - 10);
+        }
     }
 
-    /** Small caps section label, centred on centerX (keeps the columns symmetrical). */
+    /** Small caps label, centred on centerX (keeps the columns symmetrical). */
     static void label(GuiGraphics g, Font font, Component text, int centerX, int y, int color) {
         String s = text.getString().toUpperCase(java.util.Locale.ROOT);
         g.drawString(font, s, centerX - font.width(s) / 2, y, color, false);
     }
 
-    /** Rounded pill centred on centerX; returns its width. */
+    /** A gold-edged banner centred on centerX; returns its width. */
     static int pill(GuiGraphics g, Font font, int centerX, int y, String text, int color) {
-        int w = font.width(text) + 10;
+        int w = font.width(text) + 14;
         int x = centerX - w / 2;
-        round(g, x, y, w, 12, alpha(color, 0.22F));
-        outline(g, x, y, w, 12, alpha(color, 0.75F));
-        g.drawString(font, text, x + 5, y + 2, color, false);
+        plate(g, x, y, w, 13, 4, 0xF0181208);
+        plateOutline(g, x, y, w, 13, 4, alpha(color, 0.95F));
+        g.drawString(font, text, x + 7, y + 3, color, false);
         return w;
     }
 
     /** A Poke dollar coin (drawn, no glyph: the font may lack currency symbols). */
     static void coin(GuiGraphics g, int cx, int cy) {
-        circle(g, cx, cy, 4, 0xFFB8862F);
-        circle(g, cx, cy, 3, GOLD);
-        g.fill(cx - 1, cy - 2, cx + 1, cy + 2, 0xFFB8862F);
-    }
-
-    /**
-     * A DNA double helix between two points (horizontal), the strands in the Wish colours, with rungs. Phase moves
-     * with time, so it gently turns; cost is a few dozen 1px fills.
-     */
-    static void helix(GuiGraphics g, int x1, int x2, int cy, int amplitude, float alphaScale) {
-        double phase = (System.currentTimeMillis() % 4000L) / 4000.0 * Math.PI * 2;
-        int length = Math.max(1, x2 - x1);
-        for (int x = x1; x <= x2; x++) {
-            double t = (x - x1) / 11.0 + phase;
-            int y1 = cy + (int) Math.round(Math.sin(t) * amplitude);
-            int y2 = cy - (int) Math.round(Math.sin(t) * amplitude);
-            boolean front = Math.cos(t) > 0;
-            float fade = Math.min(1F, Math.min(x - x1, x2 - x) / 8F + 0.25F) * alphaScale;
-            int a = lerp(BLUE, LAVENDER, (x - x1) / (float) length);
-            int b = lerp(MINT, LAVENDER, (x - x1) / (float) length);
-            g.fill(x, y1, x + 1, y1 + 1, alpha(a, (front ? 1F : 0.45F) * fade));
-            g.fill(x, y2, x + 1, y2 + 1, alpha(b, (front ? 0.45F : 1F) * fade));
-            if ((x - x1) % 6 == 0 && Math.abs(y1 - y2) > 1) {
-                g.fill(x, Math.min(y1, y2) + 1, x + 1, Math.max(y1, y2), alpha(TEXT_SOFT, 0.22F * fade));
-            }
+        for (int dy = -4; dy < 4; dy++) {
+            int half = (int) Math.round(Math.sqrt(16 - (dy + 0.5) * (dy + 0.5)));
+            g.fill(cx - half, cy + dy, cx + half, cy + dy + 1, GOLD_DK);
         }
+        for (int dy = -3; dy < 3; dy++) {
+            int half = (int) Math.round(Math.sqrt(9 - (dy + 0.5) * (dy + 0.5)));
+            g.fill(cx - half, cy + dy, cx + half, cy + dy + 1, GOLD);
+        }
+        diamond(g, cx - 1, cy - 1, 1, GOLD_HI);
     }
 
     static void motto(GuiGraphics g, Font font, int centerX, int y) {
         String m = "One World. One Community. Endless Stories.";
-        g.drawString(font, m, centerX - font.width(m) / 2, y, 0x99B3ADD6, false);
+        divider(g, centerX, y - 4, font.width(m) / 2 + 12);
+        g.drawString(font, m, centerX - font.width(m) / 2, y, 0xB0A0784C, false);
     }
 }

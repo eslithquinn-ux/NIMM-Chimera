@@ -42,6 +42,7 @@ public final class ModNetworking {
         default void rules(FusionRulesPayload payload) { }
         default void openStation(OpenStationPayload payload) { }
         default void stationPreview(StationPreviewPayload payload) { }
+        default void labFx(LabFxPayload payload) { }
     }
 
     private ModNetworking() {
@@ -65,6 +66,8 @@ public final class ModNetworking {
                     (payload, context) -> clientHandlers.openStation(payload));
             registrar.playToClient(StationPreviewPayload.TYPE, StationPreviewPayload.CODEC,
                     (payload, context) -> clientHandlers.stationPreview(payload));
+            registrar.playToClient(LabFxPayload.TYPE, LabFxPayload.CODEC,
+                    (payload, context) -> clientHandlers.labFx(payload));
             registrar.playToServer(StationPreviewRequestPayload.TYPE, StationPreviewRequestPayload.CODEC,
                     (payload, context) -> withPlayer(context, player -> FusionStation.handlePreview(player, payload)));
             registrar.playToServer(StationActionPayload.TYPE, StationActionPayload.CODEC,
@@ -105,6 +108,15 @@ public final class ModNetworking {
     private static void withPlayer(IPayloadContext context, Consumer<ServerPlayer> action) {
         if (context.player() instanceof ServerPlayer player) {
             action.accept(player);
+        }
+    }
+
+    /** To every player (with Chimera) who has this chunk loaded, e.g. the Lab's animation. */
+    public static void sendNear(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos,
+                                CustomPacketPayload payload) {
+        for (ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(pos),
+                false)) {
+            send(player, payload);
         }
     }
 

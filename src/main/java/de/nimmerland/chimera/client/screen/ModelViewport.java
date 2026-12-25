@@ -54,6 +54,8 @@ final class ModelViewport {
     // Cámara: giro (grados), zoom y desplazamiento (píxeles)
     /** Chimera Lab screen: it draws its own rounded glass box, so no grey frame here. */
     private boolean frame = true;
+    /** How much of the box the model's bounding sphere fills (the Lab's round frames use more: the sphere is loose). */
+    private float fit = FIT;
     private float yaw = 30;
     private float pitch = 13;
     private float zoom = 1;
@@ -79,6 +81,11 @@ final class ModelViewport {
         return this;
     }
 
+    ModelViewport withFit(float value) {
+        fit = value;
+        return this;
+    }
+
     void render(GuiGraphics graphics, RenderablePokemon model, FloatingState state, String fitExtra, int x, int y,
                 int box, float partialTick, Runnable before, Runnable after) {
         render(graphics, model, state, fitExtra, x, y, box, partialTick, before, after, false);
@@ -99,7 +106,7 @@ final class ModelViewport {
 
         Quaternionf rotation = cameraRotation();
         // Píxeles por bloque para que el modelo quepa; drawProfilePokemon escala además x20 (el "20F" de abajo)
-        float pixels = box * FIT / (2 * fitRadius) * zoom;
+        float pixels = box * fit / (2 * fitRadius) * zoom;
         // El centro del modelo, ya girado, en el centro de la caja
         Vector3f center = rotation.transform(new Vector3f(fitCenter));
 

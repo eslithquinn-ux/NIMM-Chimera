@@ -96,6 +96,15 @@ public final class FusionStation {
         ModNetworking.send(player, payload(player, false));
     }
 
+    /** The Lab this player is using plays its fusion or defusion animation for everyone around (not the injector). */
+    private static void labFx(ServerPlayer player, byte kind) {
+        Source source = OPEN.get(player.getUUID());
+        if (source != null && source.lab() != null && player.level() instanceof net.minecraft.server.level.ServerLevel level
+                && level.dimension().equals(source.dimension())) {
+            ModNetworking.sendNear(level, source.lab(), new de.nimmerland.chimera.network.LabFxPayload(source.lab(), kind));
+        }
+    }
+
     public static void forget(ServerPlayer player) {
         OPEN.remove(player.getUUID());
         PREVIEW_WINDOW.remove(player.getUUID());
@@ -337,6 +346,7 @@ public final class FusionStation {
         }
         options = options.withPaid(price);
         FusionService.Options paidOptions = options;
+        labFx(player, de.nimmerland.chimera.network.LabFxPayload.FUSE);
         // The screen closes for the animation: the station is done until the injector is used again
         forget(player);
         boolean natureFromBody = action.natureFromBody();
@@ -367,6 +377,7 @@ public final class FusionStation {
         if (!pay(player, FusionPrice.refuse(price(player, pair.head, pair.body, options.mode(), options.genome())))) {
             return;
         }
+        labFx(player, de.nimmerland.chimera.network.LabFxPayload.FUSE);
         forget(player);
         Component headName = pair.head.getDisplayName(false);
         Component bodyName = pair.body.getDisplayName(false);
@@ -397,6 +408,7 @@ public final class FusionStation {
             return;
         }
         Component fusedName = fused.getDisplayName(false);
+        labFx(player, de.nimmerland.chimera.network.LabFxPayload.SEPARATE);
         FusionService.unfuse(player, fused, parts);
         player.sendSystemMessage(Component.translatable("message.fusionmon.unfused", fusedName));
         // The station stays open with the new party

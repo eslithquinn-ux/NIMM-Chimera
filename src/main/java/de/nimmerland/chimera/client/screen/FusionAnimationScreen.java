@@ -30,6 +30,10 @@ import java.util.Random;
  *     despacio y con destellos alrededor; debajo, quién se ha fusionado en qué.
  * Es solo del cliente: la fusión ya la ha hecho el servidor al aceptar. Los modelos son los de la pantalla de confirmar
  * (FusionPartView), así que la fusión sale igual que en la vista previa.
+ *
+ * NIMM Chimera: dark alchemy look (a big transmutation circle that spins up, souls in gold rings, a gold flash), and
+ * a second, reverse animation for separating (split): the fusion shakes in the circle, cracks with a flash, and head
+ * and body fly out into their own rings; closing it goes back to the Lab screen.
  */
 public class FusionAnimationScreen extends Screen {
 
@@ -49,7 +53,13 @@ public class FusionAnimationScreen extends Screen {
     private static final long SPARK_LIFE = 1700;
     private static final int TWINKLES = 10;
     private static final long TWINKLE_PERIOD = 1100;
-    private static final int[] SPARK_COLORS = {0xFFFFFF, 0xFFF4A0, 0xA0E8FF, 0xFFD0F0};
+    private static final int[] SPARK_COLORS = {0xFFFFFF, 0xFFE296, 0xB79BFA, 0x60A5FA};
+    // Separating: shake, flash, the parts fly out
+    private static final long SPLIT_SHAKE = 1000;
+    private static final long SPLIT_FLASH_PEAK = 1150;
+    private static final long SPLIT_OUT = 1350;
+    private static final long SPLIT_FLASH_END = 1800;
+    private static final long SPLIT_SETTLED = 2300;
 
     private final FusionPartView head;
     private final FusionPartView body;
@@ -65,6 +75,9 @@ public class FusionAnimationScreen extends Screen {
     /** Cuándo empezó (al pintarse la primera vez); -1 hasta entonces. */
     private long start = -1;
     private boolean revealSoundPlayed;
+    /** Separating instead of fusing; then closing goes back to this screen (the Lab). */
+    private boolean split;
+    private Screen returnTo;
 
     /**
      * Una chispa del choque: sale del centro en una dirección y se apaga.
@@ -105,12 +118,38 @@ public class FusionAnimationScreen extends Screen {
         }
     }
 
+    /** The reverse animation: fusion -> head + body. Shown at once (separating never waits for the world). */
+    public static FusionAnimationScreen split(FusionPartView head, FusionPartView body, FusionPartView fusion,
+                                              Screen returnTo) {
+        FusionAnimationScreen screen = new FusionAnimationScreen(head, body, fusion);
+        screen.split = true;
+        screen.returnTo = returnTo;
+        return screen;
+    }
+
+    public Screen returnTo() {
+        return returnTo;
+    }
+
     @Override
     protected void init() {
         if (start < 0) {
             start = System.currentTimeMillis();
-            play(CobblemonSounds.FOSSIL_MACHINE_ASSEMBLE);
+            play(split ? CobblemonSounds.PC_OFF : CobblemonSounds.FOSSIL_MACHINE_ASSEMBLE);
         }
+    }
+
+    @Override
+    public void onClose() {
+        if (returnTo != null && minecraft != null) {
+            minecraft.setScreen(returnTo);
+        } else {
+            super.onClose();
+        }
+    }
+
+    private long done() {
+        return split ? SPLIT_SETTLED + 900 : DONE;
     }
 
     private long elapsed() {
@@ -120,9 +159,10 @@ public class FusionAnimationScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         long t = elapsed();
-        if (t >= REVEAL && !revealSoundPlayed) {
+        long reveal = split ? SPLIT_OUT : REVEAL;
+        if (t >= reveal && !revealSoundPlayed) {
             revealSoundPlayed = true;
-            play(CobblemonSounds.EVOLUTION_UI);
+            play(split ? CobblemonSounds.PC_GRAB : CobblemonSounds.EVOLUTION_UI);
         }
 
         graphics.fill(0, 0, width, height, BACKGROUND);
@@ -131,39 +171,80 @@ public class FusionAnimationScreen extends Screen {
         // Lo que mide la fusión ya revelada
         float big = Math.min(width, height) * 0.5F;
 
-        if (t < REVEAL) {
-            // 1. Se acercan acelerando (y girando cada vez más rápido) hasta juntarse en el centro
-            float approach = Mth.clamp(t / (float) APPROACH, 0F, 1F);
-            float eased = approach * approach;
-            float offset = width * 0.3F * (1F - eased);
-            float size = big * (0.8F - 0.5F * eased);
-            float spin = 900F * eased;
-            glow(graphics, centerX - offset, centerY, size * (0.35F + 0.4F * eased), eased);
-            glow(graphics, centerX + offset, centerY, size * (0.35F + 0.4F * eased), eased);
-            headView.renderAt(graphics, head.model(), headState, centerX - offset, centerY, size, 30F + spin,
-                    partialTick);
-            bodyView.renderAt(graphics, body.model(), bodyState, centerX + offset, centerY, size, 30F - spin,
-                    partialTick);
+        // The transmutation circle behind everything spins up towards the flash and calms down after it
+        float charge = Mth.clamp(t / (float) (split ? SPLIT_SHAKE : APPROACH), 0F, 1F);
+        float calm = Mth.clamp((t - reveal) / 1200F, 0F, 1F);
+        float circleSpeed = t < reveal ? 20F + 340F * charge * charge : 20F + 340F * (1F - calm) * (1F - calm);
+        circleAngle += (split ? -1 : 1) * circleSpeed * Math.min(0.1F, (t - lastFrame) / 1000F);
+        lastFrame = t;
+        float circleR = big * 0.95F;
+        ChimeraUi.glow(graphics, centerX, centerY, circleR * 1.2F, ChimeraUi.alpha(0xFFB79BFA, 0.15F + 0.25F * charge));
+        ChimeraUi.transmutation(graphics, centerX, centerY, circleR, circleAngle, 0.5F + 0.5F * charge);
+
+        if (!split) {
+            if (t < REVEAL) {
+                // 1. Se acercan en espiral, acelerando, hasta juntarse en el centro
+                float approach = Mth.clamp(t / (float) APPROACH, 0F, 1F);
+                float eased = approach * approach;
+                float offset = width * 0.3F * (1F - eased);
+                float size = big * (0.8F - 0.5F * eased);
+                float spin = 900F * eased;
+                float swirl = eased * Mth.PI;
+                float hx = centerX - offset * Mth.cos(swirl);
+                float hy = centerY - offset * Mth.sin(swirl) * 0.35F;
+                float bx = centerX + offset * Mth.cos(swirl);
+                float by = centerY + offset * Mth.sin(swirl) * 0.35F;
+                ChimeraUi.soul(graphics, Math.round(hx), Math.round(hy), Math.round(size * 0.55F), ChimeraUi.LAVENDER, true);
+                ChimeraUi.soul(graphics, Math.round(bx), Math.round(by), Math.round(size * 0.55F), ChimeraUi.BLUE, true);
+                headView.renderAt(graphics, head.model(), headState, hx, hy, size, 30F + spin, partialTick);
+                bodyView.renderAt(graphics, body.model(), bodyState, bx, by, size, 30F - spin, partialTick);
+            } else {
+                // 3. La fusión crece con un pequeño rebote y gira despacio, en su anillo
+                float grow = Mth.clamp((t - REVEAL) / (float) (GROWN - REVEAL), 0F, 1F);
+                float size = big * (0.4F + 0.6F * easeOutBack(grow));
+                ChimeraUi.soul(graphics, Math.round(centerX), Math.round(centerY), Math.round(size * 0.58F),
+                        ChimeraUi.MINT, true);
+                fusionView.renderAt(graphics, fusion.model(), fusionState, centerX, centerY, size,
+                        30F + (t - REVEAL) * 0.03F, partialTick);
+            }
+        } else if (t < SPLIT_OUT) {
+            // Separating 1: the fusion shakes harder and harder in its ring
+            float shake = charge * charge * big * 0.04F;
+            float jx = (float) (Math.random() - 0.5) * shake;
+            float jy = (float) (Math.random() - 0.5) * shake;
+            ChimeraUi.soul(graphics, Math.round(centerX), Math.round(centerY), Math.round(big * 0.58F), ChimeraUi.MINT,
+                    true);
+            fusionView.renderAt(graphics, fusion.model(), fusionState, centerX + jx, centerY + jy, big,
+                    30F + t * 0.2F * charge, partialTick);
         } else {
-            // 3. La fusión crece con un pequeño rebote y gira despacio
-            float grow = Mth.clamp((t - REVEAL) / (float) (GROWN - REVEAL), 0F, 1F);
-            float size = big * (0.4F + 0.6F * easeOutBack(grow));
-            glow(graphics, centerX, centerY, size * 0.6F, 0.5F);
-            fusionView.renderAt(graphics, fusion.model(), fusionState, centerX, centerY, size,
-                    30F + (t - REVEAL) * 0.03F, partialTick);
+            // Separating 2: head and body fly out to the sides and settle in their own rings
+            float out = easeOutBack(Mth.clamp((t - SPLIT_OUT) / (float) (SPLIT_SETTLED - SPLIT_OUT), 0F, 1F));
+            float offset = width * 0.24F * out;
+            float size = big * (0.35F + 0.3F * out);
+            ChimeraUi.soul(graphics, Math.round(centerX - offset), Math.round(centerY), Math.round(size * 0.58F),
+                    ChimeraUi.LAVENDER, true);
+            ChimeraUi.soul(graphics, Math.round(centerX + offset), Math.round(centerY), Math.round(size * 0.58F),
+                    ChimeraUi.BLUE, true);
+            headView.renderAt(graphics, head.model(), headState, centerX - offset, centerY, size,
+                    30F + (t - SPLIT_OUT) * 0.03F, partialTick);
+            bodyView.renderAt(graphics, body.model(), bodyState, centerX + offset, centerY, size,
+                    30F - (t - SPLIT_OUT) * 0.03F, partialTick);
         }
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
         pose.translate(0, 0, OVERLAY_Z);
         renderSparks(graphics, t, centerX, centerY, big);
-        if (t >= REVEAL) {
+        if (t >= reveal) {
             renderTwinkles(graphics, t, centerX, centerY, big);
         }
         renderFlash(graphics, t);
         renderText(graphics, t, centerY + big / 2F + 12);
         pose.popPose();
     }
+
+    private float circleAngle;
+    private long lastFrame;
 
     /** Brillo detrás de un modelo: cuadrados blancos translúcidos, uno dentro de otro (más fuerte en el centro). */
     private static void glow(GuiGraphics graphics, float x, float y, float radius, float strength) {
@@ -180,22 +261,27 @@ public class FusionAnimationScreen extends Screen {
 
     /** 2. Destello: sube deprisa al chocar, tapa el cambio de modelos y se apaga ya con la fusión delante. */
     private void renderFlash(GuiGraphics graphics, long t) {
+        long from = split ? SPLIT_SHAKE : APPROACH;
+        long peak = split ? SPLIT_FLASH_PEAK : FLASH_PEAK;
+        long reveal = split ? SPLIT_OUT : REVEAL;
+        long end = split ? SPLIT_FLASH_END : FLASH_END;
         float strength;
-        if (t < APPROACH || t >= FLASH_END) {
+        if (t < from || t >= end) {
             return;
-        } else if (t < FLASH_PEAK) {
-            strength = (t - APPROACH) / (float) (FLASH_PEAK - APPROACH);
-        } else if (t < REVEAL) {
+        } else if (t < peak) {
+            strength = (t - from) / (float) (peak - from);
+        } else if (t < reveal) {
             strength = 1F;
         } else {
-            strength = 1F - (t - REVEAL) / (float) (FLASH_END - REVEAL);
+            strength = 1F - (t - reveal) / (float) (end - reveal);
         }
-        graphics.fill(0, 0, width, height, Math.round(255 * strength) << 24 | 0xFFFFFF);
+        // a warm gold-white flash
+        graphics.fill(0, 0, width, height, Math.round(255 * strength) << 24 | 0xFFF6DC);
     }
 
     /** Chispas del choque: salen del centro, frenando, y se apagan. */
     private void renderSparks(GuiGraphics graphics, long t, float centerX, float centerY, float big) {
-        long age = t - APPROACH;
+        long age = t - (split ? SPLIT_SHAKE : APPROACH);
         if (age < 0 || age >= SPARK_LIFE) {
             return;
         }
@@ -206,7 +292,8 @@ public class FusionAnimationScreen extends Screen {
         for (Spark spark : sparks) {
             float x = centerX + Mth.cos(spark.angle) * distance * spark.speed;
             float y = centerY + Mth.sin(spark.angle) * distance * spark.speed;
-            square(graphics, x, y, spark.size, alpha << 24 | spark.color);
+            ChimeraUi.diamond(graphics, Math.round(x), Math.round(y), Math.max(1, Math.round(spark.size * 0.7F)),
+                    alpha << 24 | spark.color);
         }
     }
 
@@ -231,15 +318,16 @@ public class FusionAnimationScreen extends Screen {
 
     /** Quién se ha fusionado en qué, apareciendo poco a poco; al final, cómo seguir. */
     private void renderText(GuiGraphics graphics, long t, float y) {
-        long shown = t - GROWN;
+        long shown = t - (split ? SPLIT_SETTLED - 300 : GROWN);
         if (shown < 0) {
             return;
         }
         int alpha = Math.max(5, Math.round(255 * Mth.clamp(shown / (float) TEXT_IN, 0F, 1F)));
-        Component message = Component.translatable("gui.fusionmon.animation.fused", head.name(), body.name(),
-                fusion.name());
-        graphics.drawCenteredString(font, message, width / 2, Math.round(y), alpha << 24 | FusionScreenLayout.WHITE);
-        if (t >= DONE) {
+        Component message = split
+                ? Component.translatable("gui.nimm_chimera.station.split_title", fusion.name(), head.name(), body.name())
+                : Component.translatable("gui.fusionmon.animation.fused", head.name(), body.name(), fusion.name());
+        graphics.drawCenteredString(font, message, width / 2, Math.round(y), alpha << 24 | 0xFFE296);
+        if (t >= done()) {
             // Parpadea despacio
             float blink = 0.6F + 0.4F * Mth.sin((t - DONE) / 300F);
             graphics.drawCenteredString(font, Component.translatable("gui.fusionmon.animation.continue"), width / 2,
@@ -271,8 +359,8 @@ public class FusionAnimationScreen extends Screen {
 
     /** Antes de acabar, un clic o una tecla la llevan al final; después, la cierran. */
     private boolean skipOrClose() {
-        if (elapsed() < DONE) {
-            start = System.currentTimeMillis() - DONE;
+        if (elapsed() < done()) {
+            start = System.currentTimeMillis() - done();
         } else {
             onClose();
         }
