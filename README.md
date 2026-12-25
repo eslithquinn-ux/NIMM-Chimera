@@ -4,6 +4,7 @@
 
 **Version:** 0.7.1-alpha. **Status:** alpha, not for live servers until the tests below pass.
 **Runs on:** Minecraft 1.21.1, NeoForge 21.1.265+, Cobblemon 1.8.4. Needed on **both server and client**.
+For the playable client pack, see the [Nimmerland SMP modpack](https://github.com/eslithquinn-ux/Nimmerland-SMP-Modpack).
 
 Every fusion is built from a **Base** (body, skeleton, animations; called "host" in the older sections and fix files)
 and a **Donor** (colours, features, inheritable parts). You fuse them at the **Chimera Lab** in one of three tiers
