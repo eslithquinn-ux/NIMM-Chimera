@@ -397,7 +397,8 @@ public final class FusionSelection {
         FormData bodyForm = body.getForm();
 
         List<Component> types = new ArrayList<>();
-        for (ElementalType type : FusionCalculator.types(headForm, bodyForm)) {
+        for (ElementalType type : FusionCalculator.withExtraTypes(FusionCalculator.types(headForm, bodyForm),
+                headForm, bodyForm)) {
             types.add(type.getDisplayName());
         }
 

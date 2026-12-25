@@ -180,7 +180,8 @@ public abstract class PokemonMixin {
             }
             // A typing picked in the Fusion Station wins over the calculated one
             List<ElementalType> custom = ChimeraOptions.customTypes(self);
-            return custom != null ? custom : FusionCalculator.types(head, body);
+            return FusionCalculator.withExtraTypes(custom != null ? custom : FusionCalculator.types(head, body),
+                    head, body);
         } catch (RuntimeException e) {
             // Los tipos de la cabeza
             FusionSafety.failed("los tipos de una fusión", e);

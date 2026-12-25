@@ -43,7 +43,9 @@ Right-click the **Fusion Injector** to open the **Fusion Station**: one screen f
   changes the right part: the head transforms in place, or the body gets its Soulbond form under the other head,
   and the fusion gets the Dreambound ability (its old ability comes back when it turns back). In battle it becomes
   its own Soulbond fusion species. Without Nimmermore, or with an older one, nothing changes.
-- Known gap: the extra Soul typing outside battle is only added by Nimmermore when the head is the Soulbond mon.
+- **Exclusive typings stay:** a part with an extra typing (Nimmermore's Soul on Soulbond mons, or any third type
+  a mod adds to a form) passes it on to the fusion, as head or as body, in and out of battle, whatever typing was
+  picked in the Fusion Station.
 
 ## What's new in v0.2
 

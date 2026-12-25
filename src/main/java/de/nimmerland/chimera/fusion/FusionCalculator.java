@@ -62,6 +62,28 @@ public final class FusionCalculator {
     }
 
     /**
+     * Chimera: extra types a part's form carries beyond its normal two (Nimmermore adds Soul as a third type to
+     * Soulbond mons, and other exclusive typings work the same way) stay on the fusion, whichever part they come
+     * from and whatever typing was picked: an exclusive typing always comes with the Pokémon.
+     */
+    public static List<ElementalType> withExtraTypes(List<ElementalType> base, FormData head, FormData body) {
+        List<ElementalType> result = null;
+        for (FormData form : new FormData[]{head, body}) {
+            int index = 0;
+            for (ElementalType type : form.getTypes()) {
+                if (index++ >= 2 && type != null && !base.contains(type)
+                        && (result == null || !result.contains(type))) {
+                    if (result == null) {
+                        result = new java.util.ArrayList<>(base);
+                    }
+                    result.add(type);
+                }
+            }
+        }
+        return result == null ? base : List.copyOf(result);
+    }
+
+    /**
      * Primera mitad del nombre de la cabeza + segunda mitad del del cuerpo.
      * Bulbasaur + Charmander → Bulba + mander → Bulbamander
      */

@@ -218,7 +218,8 @@ public final class FusionShowdown {
         }
 
         JsonArray types = new JsonArray();
-        for (ElementalType type : customTypes != null ? customTypes : FusionCalculator.types(head, body)) {
+        for (ElementalType type : FusionCalculator.withExtraTypes(
+                customTypes != null ? customTypes : FusionCalculator.types(head, body), head, body)) {
             types.add(showdownTypeName(type, head, headJson, body, bodyJson));
         }
         fused.add("types", types);
