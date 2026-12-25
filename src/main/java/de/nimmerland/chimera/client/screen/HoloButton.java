@@ -10,8 +10,9 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * Glass plates with cut corners and a neon edge (Holo). PRIMARY is the violet-to-cyan gradient (the main action, with
- * an optional second line such as the price), DANGER magenta, GHOST cyan; PICK is the party's small Donor/Base (or
+ * Glass plates with cut corners and a glowing edge (Holo), in the Chimera Lab's colours. PRIMARY is the
+ * lavender-to-blue gradient of the Lab's two flasks with a gold edge (the main action, with an optional second line
+ * such as the price), DANGER rose, GHOST gold; PICK is the party's small Donor/Base (or
  * Head/Body) buttons in their accent colour; FIELD shows a small label over its value (typing, nature, ability);
  * CLOSE is the hexagon with an X.
  *
@@ -23,7 +24,7 @@ class HoloButton extends Button {
     enum Style { PRIMARY, GHOST, DANGER, PICK, FIELD, CLOSE }
 
     private final Style style;
-    private int accent = Holo.CYAN;
+    private int accent = Holo.FRAME;
     private boolean selected;
     private String label;
     private String sub;
@@ -107,10 +108,10 @@ class HoloButton extends Button {
                 float[] shape = Holo.cut(x, y, w, h, c * 1.4F, 1 | 4);
                 if (active) {
                     int left = hot ? Holo.lerp(Holo.VIOLET, 0xFFFFFFFF, 0.25F) : Holo.VIOLET;
-                    int right = hot ? Holo.lerp(Holo.CYAN, 0xFFFFFFFF, 0.25F) : Holo.CYAN;
+                    int right = hot ? Holo.lerp(Holo.BLUE, 0xFFFFFFFF, 0.25F) : Holo.BLUE;
                     Holo.glow(g, x + w / 2, y + h / 2, w * 0.62F, h * 1.1F, hot ? 0x66A0B4FF : 0x40A0B4FF);
                     Holo.fill(g, shape, Holo.alpha(left, 0.92F), Holo.alpha(right, 0.92F), x, x + w, true);
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, 0xDDFFFFFF, 1.5F);
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.GOLD, 1.5F);
                 } else {
                     Holo.fill(g, shape, 0x6014183A);
                     Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.DIM, 0.8F), 0);
@@ -129,7 +130,7 @@ class HoloButton extends Button {
             case FIELD -> {
                 float[] shape = Holo.cut(x, y, w, h, c, 1 | 4);
                 Holo.fill(g, shape, hot ? 0xB0182452 : 0x9A0E1430);
-                Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.CYAN, active ? (hot ? 0.9F : 0.45F)
+                Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.FRAME, active ? (hot ? 0.9F : 0.45F)
                         : 0.2F), hot ? 1.2F : 0);
                 float lx = x + 5;
                 float lh = Holo.height(Holo.XS);
@@ -141,7 +142,7 @@ class HoloButton extends Button {
                     // where the value comes from, on the label line so the value keeps the whole width
                     Holo.draw(g, font, tag, Holo.XS, right, top, tagColor, 0.2F, 1);
                 } else if (active) {
-                    Holo.draw(g, font, "›", Holo.M, right, y + (h - Holo.height(Holo.M)) / 2, Holo.CYAN, 0, 1);
+                    Holo.draw(g, font, "›", Holo.M, right, y + (h - Holo.height(Holo.M)) / 2, Holo.GOLD, 0, 1);
                 }
                 Holo.draw(g, font, Holo.fit(font, text, Holo.SB, 0.8F, right - lx), Holo.SB, lx, top + lh + 1,
                         active ? Holo.TEXT : Holo.DIM, 0.8F, -1);

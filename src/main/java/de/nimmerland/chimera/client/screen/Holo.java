@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
+ * Colours come from the Chimera Lab block (gold, ink blue, lavender and blue flasks, mint crystal).
+ *
  * Smooth vector drawing for the GUI: anti-aliased lines (a 1-screen-pixel soft fringe), soft neon glows (a wide fringe
  * fading out), filled convex shapes, cut-corner panels, hexagons and ellipses, all as plain coloured quads in float
  * GUI coordinates; plus the Cinzel fonts (SIL OFL, the same family as CobbleGacha's screens) with letter spacing,
@@ -31,19 +33,23 @@ import java.util.Set;
  */
 final class Holo {
 
-    static final int CYAN = 0xFF4DF3FF;
-    static final int VIOLET = 0xFFD782FF;
-    static final int MAGENTA = 0xFFFF5BD6;
-    static final int GOLD = 0xFFFFD27A;
-    static final int MINT = 0xFF6EFFBE;
-    static final int ROSE = 0xFFFF6B8B;
-    static final int TEXT = 0xFFE8F0FF;
-    static final int SOFT = 0xFF96AAD2;
-    static final int DIM = 0xFF5A6996;
-    static final int INK = 0xFF0C0A1E;
-    static final int GLASS = 0x9A0A0E20;
-    static final int ROW = 0x8C0E142C;
-    static final int EDGE = 0xFF3C5082;
+    // The Chimera Lab block's own palette: gold metal, ink-blue base, lavender (head/donor) and blue (body/base)
+    // flasks, the mint crystal (the fusion)
+    static final int FRAME = 0xFFDEAA5C;
+    static final int GOLD = 0xFFFFE296;
+    static final int GOLD_LO = 0xFF96642C;
+    static final int VIOLET = 0xFFB79BFA;
+    static final int BLUE = 0xFF7EB8FF;
+    static final int MINT = 0xFF86D9A0;
+    static final int MAGENTA = 0xFFF08A9B;
+    static final int ROSE = 0xFFF08A9B;
+    static final int TEXT = 0xFFEDE9FE;
+    static final int SOFT = 0xFFB3ADD6;
+    static final int DIM = 0xFF7C76A6;
+    static final int INK = 0xFF121020;
+    static final int GLASS = 0xA00C0B1C;
+    static final int ROW = 0x8C17152B;
+    static final int EDGE = 0xFF5A4A3A;
 
     static final ResourceLocation XS = Chimera.id("holo_xs");
     static final ResourceLocation S = Chimera.id("holo_s");

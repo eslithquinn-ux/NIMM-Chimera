@@ -39,8 +39,9 @@ holographic look in v0.6.0 (below).
   flash, the fusion grows in its ring). Separating plays the reverse (the fusion shakes, cracks, and head and body
   fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
 
-**The screen (v0.6.0, "cyberpunk alchemy, holographic", Es's pick)** fills the whole game window: a nebula
-background, glass panels with thin neon edges, holograms, and smooth vector shapes instead of pixel art. Text uses
+**The screen (v0.6.0, "cyberpunk alchemy, holographic", Es's pick)** fills the whole game window: a night-sky
+background, glass panels with thin glowing edges, holograms, in the **Chimera Lab block's own colours** (gold
+frames, ink-blue glass, lavender for the donor/head, blue for the base/body, mint for the fusion), and smooth vector shapes instead of pixel art. Text uses
 **Cinzel** and **Cinzel Decorative** (the same fonts as the CobbleGacha screens, SIL Open Font License, shipped in the
 mod), small so the models get the room. It scales to any window size and GUI scale (checked at 1280x720, 1920x1080
 at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
