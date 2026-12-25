@@ -35,7 +35,7 @@ public final class FusionPrice {
         String _comment = "Fusion prices in Poke dollars (CobbleDollars). price = base x level x stats x every bonus"
                 + " that applies, then clamped to min..max. Creative mode is free. Separating is always free."
                 + " refusePercent: share of the fusion's price that re-fusing costs.";
-        long base = 50_000;
+        long base = 5_000;
         /** Multiplier per average level: 1 + level / levelDivisor (level 100 = x5 with 25). */
         double levelDivisor = 25;
         /** Stats multiplier: (fused base stat total / statsReference) ^ statsPower. */
@@ -55,8 +55,8 @@ public final class FusionPrice {
         double chimeraEpic = 4;
         double chimeraLegendary = 8;
         double headBody = 1;
-        long min = 25_000;
-        long max = 10_000_000;
+        long min = 2_500;
+        long max = 1_000_000;
         int refusePercent = 50;
     }
 

@@ -47,11 +47,11 @@ Very expensive on purpose, and every number is in `config/nimm_chimera_prices.js
 ```
 price = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
         x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x Chimera rarity
-clamped to min .. max (default 25,000 .. 10,000,000), rounded
+clamped to min .. max (default 2,500 .. 1,000,000), rounded
 ```
 
-Defaults: base 50,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8. Two
-level 50 commons cost around 100,000; two level 100 legendaries hit the 10 million cap. The server checks and takes
+Defaults (Es: the most expensive fusion costs 1 million): base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8. Two
+level 50 commons cost around 15,000; strong legendary, shiny or Glitch/Soul pairs reach the 1 million cap. The server checks and takes
 the money in one step when you press Fuse, and gives it back if the fusion can't happen after the animation.
 
 ### Chimera Ball
@@ -200,6 +200,20 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 3. **Test server with 2 players:** both see the same look, trading keeps look and seed with no duplication,
    **spark profile shows no extra tick lag** with several Chimeras out.
 4. **Release:** back up the world, then add Chimera to the client pack and the server at the same time.
+
+### Test log
+
+- **0.4.1-alpha, 2026-12-25 (cloud test client, integrated server, Chimera + Cobblemon 1.8.4 + CobbleDollars):**
+  boots with all hooks attached; Lab places (6 parts), renders, breaking one part removes all; screen opens from
+  the Lab in both modes with prices; Head/Body fusion charged 8,800, two level-100 legendaries hit the 1,000,000 cap;
+  not enough money refused with a message; separating free; walking away from the Lab refused; Head/Body fusion
+  renders as the body in the head's colours in the world; Chimera Ball registered with 3x; PF ids load as their
+  replacements (blocks, items, a parsed item stack); an old fuser with two Pokémon became a Lab and both Pokémon went
+  to the PC; an old chamber became a barrel with its (converted) item; a PF fusion in the party became a Chimera
+  Head/Body fusion keeping nickname and level. Server tick during the whole test: 7.3 ms average, 49 ms worst
+  (world creation), no lag from Chimera. Screen checked at 1280x720 and 1920x1080.
+- **Not tested yet:** the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
+  switch-over on Es's real world copy, Iris shaders.
 
 ## Building
 

@@ -41,16 +41,19 @@ import java.util.UUID;
  */
 public final class FusionStationScreen extends Screen {
 
-    /** Window size (fixed, centred) and the mirror-symmetric columns. */
-    private static final int W = 440;
-    private static final int H = 252;
+    /**
+     * Window size (centred; 440 x 252, smaller on small screens or big GUI scales, e.g. 720p at scale 3) and the
+     * mirror-symmetric columns.
+     */
+    private int W = 440;
+    private int H = 252;
     private static final int HEADER = 24;
     private static final int PAD = 8;
-    private static final int SIDE = 104;
+    private int SIDE = 104;
     private static final int GAP = 6;
     private static final int ROW = 24;
-    private static final int SMALL = 48;
-    private static final int BIG = 80;
+    private int SMALL = 48;
+    private int BIG = 80;
     private static final int BUTTON = 16;
 
     private List<StationEntry> entries;
@@ -275,6 +278,11 @@ public final class FusionStationScreen extends Screen {
 
     @Override
     protected void init() {
+        W = Math.min(440, width - 8) & ~1;
+        H = Math.min(252, height - 8) & ~1;
+        SIDE = W >= 430 ? 104 : 92;
+        BIG = H >= 248 ? 80 : 64;
+        SMALL = H >= 248 ? 48 : 40;
         left = (width - W) / 2;
         top = (height - H) / 2;
         bodyTop = top + HEADER + 6;
@@ -328,12 +336,11 @@ public final class FusionStationScreen extends Screen {
     private void initOptions() {
         int x = rightX + 4;
         int w = SIDE - 8;
-        int half = (w - 2) / 2;
         int y = bodyTop + 12;
         boolean ready = headMon() != null && bodyMon() != null;
 
         // Mode: a two-segment switch
-        addRenderableWidget(new ChimeraButton(x, y, half, 14,
+        addRenderableWidget(new ChimeraButton(x, y, w, 14,
                 Component.translatable("gui.nimm_chimera.station.mode.head_body.short_label"), ChimeraButton.Style.GHOST,
                 button -> {
                     mode = FusionMode.HEAD_BODY;
@@ -341,7 +348,7 @@ public final class FusionStationScreen extends Screen {
                 })
                 .selected(mode == FusionMode.HEAD_BODY)
                 .tip(Component.translatable("gui.nimm_chimera.station.mode.head_body.tip")));
-        addRenderableWidget(new ChimeraButton(x + w - half, y, half, 14,
+        addRenderableWidget(new ChimeraButton(x, y + 16, w, 14,
                 Component.translatable("gui.nimm_chimera.station.mode.chimera.short_label"), ChimeraButton.Style.GHOST,
                 button -> {
                     mode = FusionMode.CHIMERA;
@@ -349,7 +356,7 @@ public final class FusionStationScreen extends Screen {
                 })
                 .selected(mode == FusionMode.CHIMERA)
                 .tip(Component.translatable("gui.nimm_chimera.station.mode.chimera.tip")));
-        y += 14 + 18;
+        y += 30 + 18;
 
         // Typing: cycle through the types of both parts ("Auto" = the usual head + body rule)
         StationPreviewPayload preview = preview();
@@ -603,7 +610,7 @@ public final class FusionStationScreen extends Screen {
         int oy = bodyTop + 3;
         ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.mode"), ox, oy,
                 ChimeraUi.LAVENDER);
-        oy += 9 + 14 + 9;
+        oy += 9 + 30 + 9;
         ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.typing"), ox, oy,
                 ChimeraUi.LAVENDER);
         oy += 9 + 30 + 9;
@@ -611,7 +618,7 @@ public final class FusionStationScreen extends Screen {
                 ChimeraUi.LAVENDER);
         oy += 9 + 30 + 8;
         StationPreviewPayload preview = preview();
-        if (mode == FusionMode.CHIMERA && preview != null) {
+        if (mode == FusionMode.CHIMERA && preview != null && oy + 12 <= top + H - 32 - BUTTON) {
             ChimeraUi.pill(graphics, font, ox, oy, Component.translatable("gui.nimm_chimera.station.genome",
                     Component.translatable("gui.nimm_chimera.rarity." + preview.rarity())).getString(),
                     rarityColor(preview.rarity()));
@@ -656,11 +663,15 @@ public final class FusionStationScreen extends Screen {
         for (String id : entry.mon().typeIds()) {
             ElementalType type = ElementalTypes.get(id);
             int color = type != null ? 0xFF000000 | type.getHue() : 0xFF777777;
-            ChimeraUi.round(graphics, barX, y + 14, 12, 4, color);
-            barX += 14;
+            ChimeraUi.round(graphics, barX, y + 14, 8, 4, color);
+            barX += 10;
         }
-        graphics.drawString(font, Component.translatable("gui.fusionmon.level", view.level()), barX + 2, y + 12,
-                ChimeraUi.TEXT_DIM, false);
+        // Level up to the buttons (they take the right 30 px): "Lv. 100", or just "100" if that doesn't fit
+        String level = Component.translatable("gui.fusionmon.level", view.level()).getString();
+        if (barX + 2 + font.width(level) > x + w - 33) {
+            level = String.valueOf(view.level());
+        }
+        graphics.drawString(font, level, barX + 2, y + 12, ChimeraUi.TEXT_DIM, false);
     }
 
     private void renderStage(GuiGraphics graphics, float partialTick) {

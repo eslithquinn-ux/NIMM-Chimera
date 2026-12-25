@@ -205,8 +205,13 @@ public final class PfMigration {
         // The stored copies' items were given back when PF fused them: only the fusion's own item stays
         head.swapHeldItem(ItemStack.EMPTY, false, false);
         body.swapHeldItem(ItemStack.EMPTY, false, false);
-        if (fused.getExperience() > head.getExperience()) {
-            head.setExperienceAndUpdateLevel(fused.getExperience());
+        // The fusion's level is the parts' average: both parts reach the level the fusion has now
+        int level = fused.getLevel();
+        if (head.getLevel() < level) {
+            head.setLevel(level);
+        }
+        if (body.getLevel() < level) {
+            body.setLevel(level);
         }
         FusionService.makeFusion(registries, head, body, false, false);
         ChimeraGenomeStorage.clear(head);
