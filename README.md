@@ -2,12 +2,27 @@
 
 *Procedural Pokémon fusion & genetic mutation for Cobblemon, made for Nimmerland SMP.*
 
-**Status:** early alpha, not for live servers yet.
+**Version:** 0.7.1-alpha. **Status:** alpha, not for live servers until the tests below pass.
 **Runs on:** Minecraft 1.21.1, NeoForge 21.1.265+, Cobblemon 1.8.4. Needed on **both server and client**.
 
-Every Chimera is built from a **host** (body, skeleton, animations) and a **donor** (head, inheritable parts,
-colours). A permanent genetic seed decides which traits get inherited, so the same two Pokémon can give
-different Chimeras.
+Every fusion is built from a **Base** (body, skeleton, animations; called "host" in the older sections and fix files)
+and a **Donor** (colours, features, inheritable parts). You fuse them at the **Chimera Lab** in one of three tiers
+(Base, Chimera, Chaos). A permanent genetic seed decides which traits get inherited, so the same two Pokémon can give
+different fusions. Fusions keep evolving through their parts, can go mega and Soulbond, and keep their tier.
+
+## What's new in v0.7.1
+
+- **No idle work:** Chimera does nothing while nothing happens to a fusion: no timers, no scans. A fusion works out
+  its types, name, forms and evolutions once and remembers them until it changes (see Performance).
+- **Restart check:** after a server restart each player's fusions are checked once, when the player first joins;
+  broken parts (a species from a mod that was removed) go to the server log only, players get no message.
+
+## What's new in v0.7.0
+
+- **Three tiers** (Base, Chimera, Chaos) with their own price bands and their own fusion animations (below).
+- **Both parts go mega**, up to **three types**, evolution inside every tier.
+- **Alchemy look** for every screen (Marcellus font, gold frames, star chart); every screen closes with **Escape**
+  and has an **X**.
 
 ## Three fusion tiers (v0.7.0)
 
@@ -255,11 +270,17 @@ Models graft best with these bone names (Blockbench group names): `head`, `neck`
 1. **v0.1 Engine on NeoForge:** fusion engine running on NeoForge with Cobblemon 1.8.4.
 2. **v0.2 Genome + "make it better"**: see above. v0.2.1 adds `head_bone` / `tail_bone` and `/chimera scan`.
 3. **v0.3 Fusion Station:** all-in-one screen, Chimera / Head-Body modes, custom typing, safe fallback grafts.
-4. **v0.4 Chimera Lab** (this version): Lab machine, Poké dollar prices, PF-style colour fusions, head as a gene,
-   Chimera Ball, Project Fusion switch-over, NIMM Mail style screen.
-5. No wild fusion spawns (Es, 2026-12-25).
-6. **v0.6 Nimmermore:** Astral, Lucid, Fakemon, Alpha, Mega and Dreambond support.
-7. **v1.0:** multiplayer testing and docs.
+4. **v0.4 Chimera Lab:** Lab machine, Poké dollar prices, PF-style colour fusions, head as a gene,
+   Chimera Ball, Project Fusion switch-over.
+5. **v0.5 Dark alchemy Lab:** new Lab model, fusion and defusion animations at the Lab and on screen.
+6. **v0.6 Holographic Lab screen:** full-screen screen, party portraits, Donor/Base words, hover info.
+7. **v0.7 Three tiers:** Base / Chimera / Chaos, tier animations, both parts mega, three types, alchemy look,
+   Escape + X everywhere. **v0.7.1:** no idle work, restart check (this version).
+8. No wild fusion spawns (Es, 2026-12-25).
+9. **Next:** both parts Soulbond (today only one part), the 3-type picker tested with a real Nimmermore Soul/Astral
+   mon, Astral/Lucid/Fakemon/Alpha support checks.
+10. **v1.0:** dedicated server with 2+ players, spark profile, the Project Fusion switch-over on a copy of the live
+    world, then the live server.
 
 ## Performance
 
