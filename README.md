@@ -283,8 +283,9 @@ Cobblemon itself keeps asking every Pokémon for its types, name, stats and evol
 each party member); for a fusion these answers are worked out once and remembered until the fusion changes
 (`FusionFacts`), so asking again costs a few pointer compares. Normal Pokémon cost one lookup. After a server
 restart, each player's fusions are looked at once, the first time the player joins (when Cobblemon loads their party
-and PCs anyway): a fusion with a part from a mod that is no longer installed is reported in the log and to the player
-(the fusion is kept, it works again once the mod is back); the others get their look refreshed. Nothing else until
+and PCs anyway): a fusion with a part from a mod that is no longer installed is reported in the server log only
+(player, fusion and missing species; players get no message, they can't fix it anyway); the fusion is kept and works
+again once the mod is back; the others get their look refreshed. Nothing else until
 the next restart. Every version is tested for server lag (spark) before it goes
 on the live server, and anything that lags gets reworked until it runs smooth.
 
@@ -350,7 +351,7 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   13-16), server tick 10.4-11.7 ms crowd, 8.3-10.0 ms with the Lab screen (noise between runs, as before). All three
   fusions evolved and their names, types and looks followed (Absortle, Scichu, Nidoeleon), so remembered answers are
   renewed on change. Restart check: 3 fusions checked, 0 problems; with one part set to a species that doesn't
-  exist it reported "1 with problems" in the log and sent the player the message, and the fusion was fine again once
+  exist it reported "1 with problems" in the log, and the fusion was fine again once
   the species was back.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the

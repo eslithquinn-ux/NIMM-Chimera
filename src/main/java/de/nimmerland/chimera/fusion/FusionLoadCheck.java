@@ -13,7 +13,6 @@ import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.api.storage.pc.PCStore;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import de.nimmerland.chimera.Chimera;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
@@ -27,7 +26,8 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
  * After a start, the first time a player joins (that is when Cobblemon loads their party and PCs anyway), each of
  * their fusions is looked at once:
  * <ul>
- * <li>a part from a mod that is no longer installed is reported (log + a message to the player); the fusion is kept
+ * <li>a part from a mod that is no longer installed is reported in the server log only (Es: players get no message,
+ * they can't fix it); the fusion is kept
  * as it is, so it works again once the mod is back;</li>
  * <li>the fusion's aspects are worked out again, so clients see it right after an update of Chimera;</li>
  * <li>its remembered answers (FusionFacts) start fresh.</li>
@@ -70,7 +70,6 @@ public final class FusionLoadCheck {
                     broken++;
                     Chimera.LOGGER.warn("Chimera: {}'s fusion {} contains {}, which isn't installed",
                             player.getName().getString(), pokemon.getUuid(), missing);
-                    player.sendSystemMessage(Component.translatable("message.fusionmon.missing_species", missing));
                     continue;
                 }
                 try {
