@@ -105,13 +105,16 @@ class HoloButton extends Button {
                 Holo.line(g, cx + k, cy - k, cx - k, cy + k, 1F, Holo.MAGENTA, 0);
             }
             case PRIMARY -> {
-                float[] shape = Holo.cut(x, y, w, h, c * 1.4F, 1 | 4);
+                // v0.7 alchemy: an engraved gold plate (light top, dark bottom) in a dark outer rim
+                float[] shape = Holo.cut(x, y, w, h, c * 0.8F, 1 | 2 | 4 | 8);
                 if (active) {
-                    int left = hot ? Holo.lerp(Holo.VIOLET, 0xFFFFFFFF, 0.25F) : Holo.VIOLET;
-                    int right = hot ? Holo.lerp(Holo.BLUE, 0xFFFFFFFF, 0.25F) : Holo.BLUE;
-                    Holo.glow(g, x + w / 2, y + h / 2, w * 0.62F, h * 1.1F, hot ? 0x66A0B4FF : 0x40A0B4FF);
-                    Holo.fill(g, shape, Holo.alpha(left, 0.92F), Holo.alpha(right, 0.92F), x, x + w, true);
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.GOLD, 1.5F);
+                    int top = hot ? 0xFFFFF0C0 : Holo.GOLD;
+                    int bottom = hot ? Holo.FRAME : Holo.lerp(Holo.FRAME, Holo.GOLD_LO, 0.55F);
+                    Holo.glow(g, x + w / 2, y + h / 2, w * 0.62F, h * 1.1F, hot ? 0x66FFD890 : 0x40E0B070);
+                    Holo.fill(g, shape, top, bottom, y, y + h, false);
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.GOLD_LO, 0);
+                    Holo.stroke(g, Holo.cut(x + 1.5F, y + 1.5F, w - 3, h - 3, c * 0.6F, 1 | 2 | 4 | 8), true,
+                            Holo.px(), Holo.alpha(0xFFFFF6DA, 0.8F), 0);
                 } else {
                     Holo.fill(g, shape, 0x6014183A);
                     Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.DIM, 0.8F), 0);
@@ -120,7 +123,8 @@ class HoloButton extends Button {
                 float th = Holo.height(Holo.TITLE);
                 if (sub != null) {
                     float sh = Holo.height(Holo.XS);
-                    float top = y + (h - th - sh - 1) / 2;
+                    // Cinzel Decorative's capitals sit high in their line: move the pair down a little
+                    float top = y + (h - th - sh) / 2 + 1.5F * Holo.textScale;
                     Holo.draw(g, font, text, Holo.TITLE, x + w / 2, top, ink, 2F, 0);
                     Holo.draw(g, font, sub, Holo.XS, x + w / 2, top + th + 1, active ? subColor : Holo.DIM, 0.8F, 0);
                 } else {
@@ -128,8 +132,8 @@ class HoloButton extends Button {
                 }
             }
             case FIELD -> {
-                float[] shape = Holo.cut(x, y, w, h, c, 1 | 4);
-                Holo.fill(g, shape, hot ? 0xB0182452 : 0x9A0E1430);
+                float[] shape = Holo.cut(x, y, w, h, Math.min(2, c), 1 | 2 | 4 | 8);
+                Holo.fill(g, shape, hot ? 0xB0221A3A : 0x9A100D22);
                 Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.FRAME, active ? (hot ? 0.9F : 0.45F)
                         : 0.2F), hot ? 1.2F : 0);
                 float lx = x + 5;
@@ -148,7 +152,7 @@ class HoloButton extends Button {
                         active ? Holo.TEXT : Holo.DIM, 0.8F, -1);
             }
             case PICK -> {
-                float[] shape = Holo.cut(x, y, w, h, Math.min(3, h / 3), 1 | 4);
+                float[] shape = Holo.cut(x, y, w, h, Math.min(2, h / 4), 1 | 2 | 4 | 8);
                 if (selected) {
                     Holo.fill(g, shape, Holo.alpha(accent, hot ? 0.95F : 0.85F));
                     Holo.stroke(g, shape, true, Holo.px() * 1.5F, accent, 2F);
@@ -162,7 +166,7 @@ class HoloButton extends Button {
             }
             default -> {
                 int edge = style == Style.DANGER ? Holo.MAGENTA : accent;
-                float[] shape = Holo.cut(x, y, w, h, c, 1 | 4);
+                float[] shape = Holo.cut(x, y, w, h, Math.min(2.5F, c), 1 | 2 | 4 | 8);
                 if (selected) {
                     Holo.fill(g, shape, Holo.alpha(edge, hot ? 0.38F : 0.28F));
                     Holo.stroke(g, shape, true, Holo.px() * 1.5F, edge, 2F);

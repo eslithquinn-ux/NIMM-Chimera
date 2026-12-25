@@ -5,6 +5,7 @@
  */
 package de.nimmerland.chimera.client.screen;
 
+import de.nimmerland.chimera.fusion.FusionAspects;
 import de.nimmerland.chimera.network.FusionPartView;
 import com.cobblemon.mod.common.CobblemonSounds;
 import com.cobblemon.mod.common.client.render.models.blockbench.FloatingState;
@@ -34,6 +35,8 @@ import java.util.Random;
  * NIMM Chimera: dark alchemy look (a big transmutation circle that spins up, souls in gold rings, a gold flash), and
  * a second, reverse animation for separating (split): the fusion shakes in the circle, cracks with a flash, and head
  * and body fly out into their own rings; closing it goes back to the Lab screen.
+ *
+ * NIMM Chimera v0.7: fusing plays the animation of the fusion's tier instead (TierAnimation: Base, Chimera, Chaos).
  */
 public class FusionAnimationScreen extends Screen {
 
@@ -77,6 +80,8 @@ public class FusionAnimationScreen extends Screen {
     private boolean revealSoundPlayed;
     /** Separating instead of fusing; then closing goes back to this screen (the Lab). */
     private boolean split;
+    /** NIMM Chimera v0.7: the fusing animation of the fusion's tier (Base, Chimera or Chaos). */
+    private final TierAnimation tierAnimation;
     private Screen returnTo;
 
     /**
@@ -111,6 +116,7 @@ public class FusionAnimationScreen extends Screen {
         this.head = head;
         this.body = body;
         this.fusion = fusion;
+        this.tierAnimation = new TierAnimation(FusionAspects.modeOf(fusion.model().getAspects()));
         Random random = new Random();
         for (int i = 0; i < SPARK_COUNT; i++) {
             sparks.add(new Spark(random.nextFloat() * Mth.TWO_PI, 0.6F + random.nextFloat() * 1.4F,
@@ -149,7 +155,7 @@ public class FusionAnimationScreen extends Screen {
     }
 
     private long done() {
-        return split ? SPLIT_SETTLED + 900 : DONE;
+        return split ? SPLIT_SETTLED + 900 : tierAnimation.done();
     }
 
     private long elapsed() {
@@ -159,6 +165,15 @@ public class FusionAnimationScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         long t = elapsed();
+        if (!split) {
+            tierAnimation.render(graphics, font, t, width, height, (which, x, y, size, yaw) -> {
+                ModelViewport view = which == 0 ? headView : which == 1 ? bodyView : fusionView;
+                FloatingState state = which == 0 ? headState : which == 1 ? bodyState : fusionState;
+                FusionPartView part = which == 0 ? head : which == 1 ? body : fusion;
+                view.renderAt(graphics, part.model(), state, x, y, size, yaw, partialTick);
+            }, Component.translatable("gui.fusionmon.animation.fused", head.name(), body.name(), fusion.name()));
+            return;
+        }
         long reveal = split ? SPLIT_OUT : REVEAL;
         if (t >= reveal && !revealSoundPlayed) {
             revealSoundPlayed = true;

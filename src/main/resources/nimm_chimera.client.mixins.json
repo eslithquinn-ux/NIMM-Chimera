@@ -5,6 +5,7 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"ClientboundSeatAssignmentPacketHandlerMixin",
+		"FontSetMixin",
 		"InfoWidgetMixin",
 		"PokemonOnShoulderRendererMixin",
 		"PokemonRendererMixin",

@@ -295,5 +295,8 @@
   "gui.nimm_chimera.role.base.tip_chaos": "Base: su esqueleto y animaciones se quedan. Las partes del donante sustituyen a las suyas.",
   "gui.nimm_chimera.part.crown": "%s (cabeza)",
   "gui.nimm_chimera.station.type3.label": "Tipo 3",
-  "gui.nimm_chimera.station.type3.tip": "Un tercer tipo, de las dos partes. Se ofrece cuando entre las dos tienen tres tipos o más. Los tipos exclusivos como Alma siempre vienen y cuentan para los tres."
+  "gui.nimm_chimera.station.type3.tip": "Un tercer tipo, de las dos partes. Se ofrece cuando entre las dos tienen tres tipos o más. Los tipos exclusivos como Alma siempre vienen y cuentan para los tres.",
+  "gui.nimm_chimera.animation.title.base": "Fusión Base",
+  "gui.nimm_chimera.animation.title.chimera": "Fusión Quimera",
+  "gui.nimm_chimera.animation.title.chaos": "Fusión Caos"
 }

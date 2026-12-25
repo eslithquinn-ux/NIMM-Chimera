@@ -402,9 +402,9 @@ public final class FusionStationScreen extends Screen {
         StationMon body = bodyMon();
         StationMon natureSource = natureFromBody ? body : head;
         StationMon abilitySource = abilityFromBody ? body : head;
-        float fh = 14 * u;
-        float r1 = y(283);
-        float r2 = y(299.5F);
+        float fh = 13.5F * u;
+        float r1 = y(281.5F);
+        float r2 = y(297F);
         // Typing: two fields, or three when the parts allow a third type
         boolean three = preview != null && preview.maxTypes() >= 3;
         float tw = three ? third : half;

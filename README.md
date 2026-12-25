@@ -9,7 +9,7 @@ Every Chimera is built from a **host** (body, skeleton, animations) and a **dono
 colours). A permanent genetic seed decides which traits get inherited, so the same two Pokémon can give
 different Chimeras.
 
-## Three fusion tiers (v0.7.0, in progress)
+## Three fusion tiers (v0.7.0)
 
 Es's tiers (2026-12-25). Every tier uses a **Donor** and a **Base** (no more "Head/Body"):
 
@@ -23,8 +23,17 @@ Fusions saved before the tiers keep their look: old Head/Body fusions are Base F
 Chaos Fusions (saved names `BASE`, `MERGE` = Chimera, `CHAOS`). The Lab screen picks the tier with three buttons
 (Base mint, Chimera lavender, Chaos rose); the Gene Analysis lists head features as e.g. "Horns (head)".
 
-Still to come in 0.7: up to 3 typings (Nimmermore), megas and Soul evo on every fusion with both parts going mega,
-the alchemy screen restyle, and one fusion animation per tier.
+**Every tier has its own fusion animation** (v0.7.0, Es: Chaos chaotic and breaking the 4th wall, Chimera the
+prettiest, Base basic but still a wow). Client only, click or press a key to skip:
+
+- **Base Fusion** (about 3 s): donor and base stand on two gold rings, the donor dissolves into streams of light that
+  pour into the base, a gold shockwave pops, the fusion bounces out and a gleam of light sweeps across it.
+- **Chimera Fusion** (about 5 s): a transmutation circle draws itself (Roman numerals, hexagram), the two souls
+  spiral inwards trailing violet and blue ribbons, petals of light bloom open, and the fusion rises in god rays with
+  motes floating up.
+- **Chaos Fusion** (about 4.5 s): the screen shakes and glitches, the two slam together and **crack your screen like
+  glass**; the fusion punches a second crack into it, shards fall out into a red void, and the cracks stay until you
+  close the screen.
 
 ## Chimera Lab (v0.4.0)
 
@@ -52,15 +61,20 @@ holographic look in v0.6.0 (below).
   speed up, then a flash and sparkles (3.2 s). Separating makes the crystal shake and the rings spin backwards, then
   a crack, a flash, and beams back into both flasks (2.8 s). Drawn only on players' PCs; the server sends one tiny
   message per fusion.
-- **In the screen:** fusing plays the fusion animation (both souls spiral into the transmutation circle, gold
-  flash, the fusion grows in its ring). Separating plays the reverse (the fusion shakes, cracks, and head and body
+- **In the screen:** fusing plays the animation of the fusion's tier (see "Three fusion tiers"). Separating plays the reverse (the fusion shakes, cracks, and head and body
   fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
+
+**The alchemy look (v0.7.0, Es: "easy to read but not Minecraft font", "more alchemy style and less modern"):** text
+is **Marcellus** (normal upper and lower case, easy to read) with **Marcellus SC** small caps for labels and panel
+headers, titles stay **Cinzel Decorative** (all SIL Open Font License, shipped in the mod). Panels have a double
+gold frame with a flourish in every corner and a centred header between filigree lines, buttons are engraved plates
+(the Fuse button is gold), and the background is a warm ink night sky with a faint engraved star chart. The mod's
+own fonts are drawn with smooth (linear) filtering so thin letter strokes don't drop out at small sizes.
 
 **The screen (v0.6.0, "cyberpunk alchemy, holographic", Es's pick)** fills the whole game window: a night-sky
 background, glass panels with thin glowing edges, holograms, in the **Chimera Lab block's own colours** (gold
-frames, ink-blue glass, lavender for the donor/head, blue for the base/body, mint for the fusion), and smooth vector shapes instead of pixel art. Text uses
-**Cinzel** and **Cinzel Decorative** (the same fonts as the CobbleGacha screens, SIL Open Font License, shipped in the
-mod), small so the models get the room. It scales to any window size and GUI scale (checked at 1280x720, 1920x1080
+frames, ink-blue glass, lavender for the donor/head, blue for the base/body, mint for the fusion), and smooth vector shapes instead of pixel art. Text
+was **Cinzel** and **Cinzel Decorative** in v0.6 (Marcellus since v0.7.0), small so the models get the room. It scales to any window size and GUI scale (checked at 1280x720, 1920x1080
 at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
 
 - **Party (left):** each Pokémon shows its **head portrait** like Cobblemon's own party. In Chimera mode the buttons
@@ -300,7 +314,15 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   features follow the base's head when it moves. Lag: features are placed once per pair (cached) and drawn as a few
   extra model parts; server tick 6.7 ms average during the test. JUnit tests for price bands, saved tier names and
   head-vs-head-feature genes pass.
-- **Not tested yet:** the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
+- **0.7.0, 2026-12-25 (same cloud test client):** both parts mega (Mega Showdown 1.4 loaded): battle and out of
+  battle, both plans, revert. The alchemy screen at 1280x720 and 1920x1080 (GUI scale auto and 2). The three tier
+  animations frame by frame (Nidoking > Charmander): FPS during the animations the same as on the Lab screen (9-13 in
+  the software-rendered test client). Evolving inside a fusion in every tier: Base Nidoking > Charmander became
+  Nidoeleon (body Charmeleon), Chimera Absol > Squirtle became Absortle (Wartortle), Chaos Scizor > Pikachu became
+  Scichu (Raichu); each kept its tier. Lag: the animations, fonts and screen are client only; server tick 6.1 ms
+  average with three fusions made and evolved.
+- **Not tested yet:** the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
+  mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 
 ## Building

@@ -58,6 +58,11 @@ final class Holo {
     static final ResourceLocation L = Chimera.id("holo_l");
     static final ResourceLocation TITLE = Chimera.id("holo_title");
     static final ResourceLocation HERO = Chimera.id("holo_hero");
+    // v0.7 alchemy look: Marcellus (readable mixed case) for text; its small caps for spaced labels and headers
+    private static final ResourceLocation SC_XS = Chimera.id("holo_sc_xs");
+    private static final ResourceLocation SC_S = Chimera.id("holo_sc_s");
+    private static final ResourceLocation SC_M = Chimera.id("holo_sc_m");
+    private static final ResourceLocation SC_L = Chimera.id("holo_sc_l");
 
     private static final ResourceLocation BACKGROUND = Chimera.id("textures/gui/lab/holo_bg.png");
     private static final ResourceLocation GLOW = Chimera.id("textures/gui/lab/glow.png");
@@ -91,11 +96,45 @@ final class Holo {
 
     // ---- text ----
 
+    /**
+     * The face a text is really drawn in: letter-spaced labels use Marcellus SC (small caps), titles stay in Cinzel
+     * Decorative capitals, everything else is plain Marcellus in normal upper and lower case (Es, 2026-12-25: easy to
+     * read, not the Minecraft font).
+     */
+    private static ResourceLocation face(ResourceLocation face, float spacing) {
+        if (spacing < 1F) {
+            return face;
+        }
+        if (face == XS) {
+            return SC_XS;
+        }
+        if (face == S || face == SB) {
+            return SC_S;
+        }
+        if (face == M) {
+            return SC_M;
+        }
+        return face == L ? SC_L : face;
+    }
+
+    /** Small caps want less letter spacing than the old all-capitals Cinzel. */
+    private static float spacing(ResourceLocation face, float spacing) {
+        return face == TITLE || face == HERO ? spacing : spacing * 0.3F;
+    }
+
+    private static String cased(String s, ResourceLocation face) {
+        return face == TITLE || face == HERO ? s.toUpperCase(Locale.ROOT) : s;
+    }
+
     static Component text(String s, ResourceLocation font) {
         return Component.literal(s).withStyle(style -> style.withFont(font));
     }
 
     static float width(Font font, String s, ResourceLocation face, float spacing) {
+        s = cased(s, face);
+        ResourceLocation real = face(face, spacing);
+        spacing = spacing(face, spacing);
+        face = real;
         if (spacing == 0) {
             return font.width(text(s, face)) * textScale;
         }
@@ -109,8 +148,8 @@ final class Holo {
 
     /** Height of a line of this face, scaled (the ttf sizes in assets/nimm_chimera/font). */
     static float height(ResourceLocation face) {
-        int size = face == XS ? 6 : face == S || face == SB ? 7 : face == M ? 8 : face == L ? 10 : face == TITLE ? 13
-                : 16;
+        int size = face == XS || face == SC_XS ? 6 : face == S || face == SB || face == SC_S ? 7
+                : face == M || face == SC_M ? 8 : face == L || face == SC_L ? 10 : face == TITLE ? 13 : 16;
         return size * textScale;
     }
 
@@ -120,15 +159,21 @@ final class Holo {
      */
     static float draw(GuiGraphics g, Font font, String s, ResourceLocation face, float x, float y, int color,
                       float spacing, int align) {
-        s = s.toUpperCase(Locale.ROOT);
         float w = width(font, s, face, spacing);
+        s = cased(s, face);
+        ResourceLocation real = face(face, spacing);
+        spacing = spacing(face, spacing);
+        face = real;
         if (align == 0) {
             x -= w / 2;
         } else if (align > 0) {
             x -= w;
         }
         g.pose().pushPose();
-        g.pose().translate(x, y, 0);
+        // Marcellus fonts have no "shift" in their json (a shift clips the top and bottom glyph rows in 1.21.1), so
+        // the same lift is done here
+        float lift = face == TITLE || face == HERO ? 0 : face == L || face == SC_L ? 1.5F : 1F;
+        g.pose().translate(x, y - lift * textScale, 0);
         g.pose().scale(textScale, textScale, 1);
         if (spacing == 0) {
             g.drawString(font, text(s, face), 0, 0, color, false);
@@ -149,7 +194,7 @@ final class Holo {
 
     /** s cut with "…" to fit maxWidth (GUI units) in this face. */
     static String fit(Font font, String s, ResourceLocation face, float spacing, float maxWidth) {
-        s = s.toUpperCase(Locale.ROOT);
+        s = cased(s, face);
         if (width(font, s, face, spacing) <= maxWidth) {
             return s;
         }
@@ -341,38 +386,60 @@ final class Holo {
     // ---- window parts ----
 
     /**
-     * A glass panel: dark translucent fill, a sheen fading down from the top, a thin neon edge with a soft glow,
-     * cut corners where cuts says and HUD brackets on the other corners.
+     * An alchemist's panel (v0.7, Es: "more alchemy style and less modern"): dark ink glass with a faint warm sheen, a
+     * double gold frame (dark outer line, bright inner line with a soft glow) and a gold flourish with a diamond in
+     * every corner. cuts is kept for the layout's corner hints; the frame itself is square, like an engraved plate.
      */
     static void panel(GuiGraphics g, float x, float y, float w, float h, float c, int cuts, int edge) {
-        float[] shape = cut(x, y, w, h, c, cuts);
+        float[] shape = cut(x, y, w, h, 0, 0);
         fill(g, shape, GLASS);
-        float sheen = Math.min(h, 14 * c / 6);
-        fill(g, cut(x, y, w, sheen, c, cuts & 3), alpha(edge, 0.10F), alpha(edge, 0F), y, y + sheen, false);
-        stroke(g, shape, true, px(), alpha(edge, 0.6F), 1.2F);
-        float b = Math.min(8, Math.min(w, h) / 4);
-        float t = 0.9F;
-        int k = alpha(edge, 1F);
-        if ((cuts & 1) == 0) {
-            stroke(g, new float[] {x, y + b, x, y, x + b, y}, false, t, k, 1.5F);
-        }
-        if ((cuts & 2) == 0) {
-            stroke(g, new float[] {x + w - b, y, x + w, y, x + w, y + b}, false, t, k, 1.5F);
-        }
-        if ((cuts & 4) == 0) {
-            stroke(g, new float[] {x + w, y + h - b, x + w, y + h, x + w - b, y + h}, false, t, k, 1.5F);
-        }
-        if ((cuts & 8) == 0) {
-            stroke(g, new float[] {x + b, y + h, x, y + h, x, y + h - b}, false, t, k, 1.5F);
-        }
+        float sheen = Math.min(h, 16 * c / 6);
+        fill(g, cut(x, y, w, sheen, 0, 0), alpha(edge, 0.08F), alpha(edge, 0F), y, y + sheen, false);
+        stroke(g, shape, true, px() * 1.5F, alpha(GOLD_LO, 0.95F), 0);
+        float in = Math.min(2.5F, Math.min(w, h) / 12);
+        stroke(g, cut(x + in, y + in, w - 2 * in, h - 2 * in, 0, 0), true, px() * 1.2F, alpha(edge, 0.85F), 1.1F);
+        float r = Math.min(5.5F, Math.min(w, h) / 6);
+        flourish(g, x + in, y + in, 1, 1, r, edge);
+        flourish(g, x + w - in, y + in, -1, 1, r, edge);
+        flourish(g, x + w - in, y + h - in, -1, -1, r, edge);
+        flourish(g, x + in, y + h - in, 1, -1, r, edge);
     }
 
-    /** A panel's header: the title with spacing, a fading line to the right edge and an optional tag at the end. */
+    /** A corner flourish: two quarter arcs curling into the panel and a small gold diamond. */
+    static void flourish(GuiGraphics g, float x, float y, int dx, int dy, float r, int color) {
+        for (int k = 0; k < 2; k++) {
+            float rr = r * (k == 0 ? 0.6F : 1F);
+            float[] arc = new float[2 * 9];
+            for (int i = 0; i <= 8; i++) {
+                double a = Math.PI / 2 * i / 8;
+                arc[2 * i] = x + dx * (float) (rr - rr * Math.cos(a));
+                arc[2 * i + 1] = y + dy * (float) (rr - rr * Math.sin(a));
+            }
+            stroke(g, arc, false, px() * 1.2F, alpha(color, k == 0 ? 0.9F : 0.45F), 0);
+        }
+        fill(g, diamond(x + dx * r * 0.28F, y + dy * r * 0.28F, r * 0.22F), GOLD);
+    }
+
+    /**
+     * A panel's header: the title in gold small caps in the middle, filigree lines with diamonds to both sides, and
+     * an optional tag at the right end. x..x+w is the panel's inner width.
+     */
     static void header(GuiGraphics g, Font font, float x, float y, float w, String title, String tag, int color) {
-        float tw = draw(g, font, title, SB, x, y, color, 1.6F, -1);
-        float tagW = tag != null ? draw(g, font, tag, XS, x + w, y + 1, DIM, 0.8F, 1) + 4 : 0;
-        float ly = y + height(SB) / 2;
-        line(g, x + tw + 4, ly, x + w - tagW, ly, px(), alpha(color, 0.3F), 0);
+        float cx = x + w / 2;
+        float tw = width(font, title, M, 2.4F);
+        draw(g, font, title, M, cx, y - 1, color, 2.4F, 0);
+        float tagW = tag != null ? draw(g, font, tag, XS, x + w, y + 1, DIM, 0.8F, 1) + 3 : 0;
+        float ly = y - 1 + height(M) / 2;
+        float left = x + 6;
+        float right = x + w - tagW;
+        if (cx - tw / 2 - 6 > left) {
+            line(g, left, ly, cx - tw / 2 - 7, ly, px(), alpha(color, 0.45F), 0);
+            fill(g, diamond(cx - tw / 2 - 4, ly, 1.4F), alpha(color, 0.9F));
+        }
+        if (right > cx + tw / 2 + 6) {
+            line(g, cx + tw / 2 + 7, ly, right, ly, px(), alpha(color, 0.45F), 0);
+            fill(g, diamond(cx + tw / 2 + 4, ly, 1.4F), alpha(color, 0.9F));
+        }
     }
 
     /** A thin divider line with a diamond on its left end. */
