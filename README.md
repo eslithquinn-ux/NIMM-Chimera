@@ -1,4 +1,6 @@
-# NIMM Chimera
+<p align="center">
+  <img src="docs/nimm-chimera.png" alt="NIMM Chimera — Nimmerland SMP" width="100%">
+</p>
 
 *Procedural Pokémon fusion & genetic mutation for Cobblemon, made for Nimmerland SMP.*
 
