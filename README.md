@@ -275,7 +275,17 @@ never by scanning the world. The v0.7.0 check (2026-12-25): normal Pokémon leav
 check, a fusion's part forms are looked up once and remembered (cleared on /reload and when leaving a server), the
 tier animations and the screen run only on the player's PC. With 80 Pokémon around (21 of them fusions) plus the
 three tests' fusions and evolutions, a stack sampler put Chimera's code at about 0.4 % of the server thread; on the
-client most of Chimera's time is drawing the grafted parts themselves. Every version is tested for server lag (spark) before it goes
+client most of Chimera's time is drawing the grafted parts themselves.
+
+**Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
+It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
+Cobblemon itself keeps asking every Pokémon for its types, name, stats and evolutions (evolutions once a second for
+each party member); for a fusion these answers are worked out once and remembered until the fusion changes
+(`FusionFacts`), so asking again costs a few pointer compares. Normal Pokémon cost one lookup. After a server
+restart, each player's fusions are looked at once, the first time the player joins (when Cobblemon loads their party
+and PCs anyway): a fusion with a part from a mod that is no longer installed is reported in the log and to the player
+(the fusion is kept, it works again once the mod is back); the others get their look refreshed. Nothing else until
+the next restart. Every version is tested for server lag (spark) before it goes
 on the live server, and anything that lags gets reworked until it runs smooth.
 
 ## Testing before the live server
@@ -335,7 +345,14 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   three tiers, 59 normal), Lab screen opened on top: server tick 8.3-12.4 ms average (the same crowd without
   fusions 7.9-9.9 ms, the difference is mostly noise between runs; the sampler found Chimera in 13-16 of about
   3,300 samples), no warnings or errors from Chimera in the log, every hook applied.
-- **Not tested yet:** the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
+- **0.7.1, 2026-12-25 (same cloud test client):** remembered fusion answers and the restart check. Same crowd test
+  (80 Pokémon, 21 fusions, Lab screen): the sampler found Chimera in 8-9 of about 3,400 server samples (before:
+  13-16), server tick 10.4-11.7 ms crowd, 8.3-10.0 ms with the Lab screen (noise between runs, as before). All three
+  fusions evolved and their names, types and looks followed (Absortle, Scichu, Nidoeleon), so remembered answers are
+  renewed on change. Restart check: 3 fusions checked, 0 problems; with one part set to a species that doesn't
+  exist it reported "1 with problems" in the log and sent the player the message, and the fusion was fine again once
+  the species was back.
+- **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 

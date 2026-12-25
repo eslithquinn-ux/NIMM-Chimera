@@ -62,6 +62,8 @@ public class Chimera {
 		FusionDiscovery.initialize(modBus);
 		// Fusión animada en el mundo cuando los dos Pokémon están fuera (avanza en cada tick del servidor)
 		FusionWorldAnimation.initialize();
+		// One look at each player's fusions after a server start (when they first join), nothing else
+		de.nimmerland.chimera.fusion.FusionLoadCheck.initialize();
 		// Nimmermore Soulbond for fusions (only if Nimmermore with the hook is installed)
 		modBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class,
 				event -> event.enqueueWork(de.nimmerland.chimera.compat.NimmermoreSoulbondCompat::register));

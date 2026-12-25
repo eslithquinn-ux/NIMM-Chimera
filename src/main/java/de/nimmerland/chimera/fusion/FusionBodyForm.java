@@ -41,7 +41,7 @@ public final class FusionBodyForm {
             // Mientras Minecraft construye la entidad, Cobblemon aún no le ha puesto el Pokémon (Kotlin lo da por
             // no nulo, pero el campo todavía lo es)
             Pokemon pokemon = entity.getPokemon();
-            FormData form = pokemon == null ? null : FusionData.bodyForm(pokemon);
+            FormData form = pokemon == null ? null : FusionFacts.body(pokemon);
             if (form != null) {
                 return form;
             }
@@ -55,7 +55,7 @@ public final class FusionBodyForm {
     /** Forma del cuerpo de una fusión (del equipo, del PC...), o null si no es una fusión. */
     public static FormData of(Pokemon pokemon) {
         try {
-            FormData form = FusionData.bodyForm(pokemon);
+            FormData form = FusionFacts.body(pokemon);
             return form != null ? form : fromAspects(pokemon.getAspects());
         } catch (RuntimeException e) {
             FusionSafety.failed("la forma del cuerpo de una fusión", e);

@@ -12,6 +12,7 @@ import de.nimmerland.chimera.fusion.FusionBodyForm;
 import de.nimmerland.chimera.fusion.FusionCalculator;
 import de.nimmerland.chimera.fusion.FusionData;
 import de.nimmerland.chimera.fusion.FusionEvolutions;
+import de.nimmerland.chimera.fusion.FusionFacts;
 import de.nimmerland.chimera.fusion.FusionShowdown;
 import com.cobblemon.mod.common.api.moves.MoveTemplate;
 import com.cobblemon.mod.common.api.pokemon.evolution.Evolution;
@@ -76,11 +77,10 @@ public abstract class PokemonMixin {
         }
 
         try {
-            FormData head = FusionData.headForm(self);
-            FormData body = FusionData.bodyForm(self);
-            if (head != null && body != null) {
-                cir.setReturnValue(Component.literal(
-                        FusionCalculator.name(head.getSpecies().getName(), body.getSpecies().getName())));
+            // remembered per fusion (FusionFacts): no work until the fusion changes
+            String name = FusionFacts.name(self);
+            if (name != null) {
+                cir.setReturnValue(Component.literal(name));
             }
         } catch (RuntimeException e) {
             // Sale con el nombre de la cabeza
@@ -111,7 +111,8 @@ public abstract class PokemonMixin {
     @Inject(method = "getEvolutions", at = @At("HEAD"), cancellable = true)
     private void chimera$getEvolutions(CallbackInfoReturnable<Iterable<Evolution>> cir) {
         try {
-            List<Evolution> evolutions = FusionEvolutions.evolutionsOf((Pokemon) (Object) this);
+            // Cobblemon asks once a second for every party member: remembered per fusion (FusionFacts)
+            List<Evolution> evolutions = FusionFacts.evolutions((Pokemon) (Object) this);
             if (evolutions != null) {
                 cir.setReturnValue(evolutions);
             }
@@ -172,16 +173,8 @@ public abstract class PokemonMixin {
 
     private List<ElementalType> chimera$fusedTypes() {
         try {
-            Pokemon self = (Pokemon) (Object) this;
-            FormData head = FusionData.activeHeadForm(self);
-            FormData body = FusionData.bodyForm(self);
-            if (head == null || body == null) {
-                return null;
-            }
-            // A typing picked in the Fusion Station wins over the calculated one
-            List<ElementalType> custom = ChimeraOptions.customTypes(self);
-            return FusionCalculator.withExtraTypes(custom != null ? custom : FusionCalculator.types(head, body),
-                    head, body);
+            // A typing picked in the Fusion Station wins over the calculated one; remembered per fusion (FusionFacts)
+            return FusionFacts.types((Pokemon) (Object) this);
         } catch (RuntimeException e) {
             // Los tipos de la cabeza
             FusionSafety.failed("los tipos de una fusión", e);

@@ -354,9 +354,33 @@ public final class FusionData {
     private static final java.util.concurrent.ConcurrentMap<CompoundTag, FormCache[]> FORM_CACHE =
             new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
+    /**
+     * What a fusion's derived answers depend on, as object references (FusionFacts compares them with ==): the
+     * fusion data tag, its saved part names, the temporary body layer, the Lab options and the visible form. Every
+     * change to a fusion replaces at least one of these objects.
+     */
+    static Object[] signature(Pokemon visible, String optionsKey) {
+        CompoundTag persistent = visible.getPersistentData();
+        CompoundTag data = persistent.getCompound(KEY);
+        return new Object[] {data, data.get(HEAD_SPECIES), data.get(HEAD_FORM), data.get(BODY_SPECIES),
+                data.get(BODY_FORM), data.get(BODY_MEGA), persistent.get(optionsKey), visible.getForm()};
+    }
+
+    /** True while {@link #signature} would give the same references again; allocates nothing. */
+    static boolean sameSignature(Pokemon visible, String optionsKey, Object[] s) {
+        CompoundTag persistent = visible.getPersistentData();
+        if (persistent.get(KEY) != s[0] || persistent.get(optionsKey) != s[6] || visible.getForm() != s[7]) {
+            return false;
+        }
+        CompoundTag data = (CompoundTag) s[0];
+        return data.get(HEAD_SPECIES) == s[1] && data.get(HEAD_FORM) == s[2] && data.get(BODY_SPECIES) == s[3]
+                && data.get(BODY_FORM) == s[4] && data.get(BODY_MEGA) == s[5];
+    }
+
     /** Species can change on a datapack reload (server) or a new server (client): forget the looked-up forms. */
     public static void clearFormCache() {
         FORM_CACHE.clear();
+        FusionFacts.clear();
     }
 
     private static CompoundTag data(Pokemon visible) {
