@@ -9,7 +9,9 @@ import com.cobblemon.mod.common.api.abilities.AbilityTemplate;
 import com.cobblemon.mod.common.pokemon.FormData;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.cobblemon.mod.common.pokemon.Species;
+import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -66,6 +68,25 @@ public final class FusionSoulbond {
      * Cheap and works on both sides: read from the aspects only (clients may not have the fusion data). A transformed
      * head carries the Soulbond aspect itself, a transformed body carries it as a body aspect.
      */
+    /** Client fallback: the head species, or the body species named in the "fusionmon-body-<name>" aspect. */
+    private static boolean partFromAspects(Pokemon fused) {
+        Set<String> aspects = fused.getAspects();
+        if (!aspects.contains(FusionAspects.FUSION)) {
+            return false;
+        }
+        if (canSoulbond(fused.getSpecies())) {
+            return true;
+        }
+        for (String aspect : aspects) {
+            if (aspect.startsWith(FusionAspects.BODY_SPECIES_PREFIX)) {
+                ResourceLocation id = ResourceLocation.tryBuild(NAMESPACE,
+                        aspect.substring(FusionAspects.BODY_SPECIES_PREFIX.length()));
+                return id != null && canSoulbond(PokemonSpecies.getByIdentifier(id));
+            }
+        }
+        return false;
+    }
+
     public static boolean isAwakened(Pokemon fused) {
         Set<String> aspects = fused.getAspects();
         return aspects.contains(FusionAspects.FUSION) && (aspects.contains(ASPECT)
@@ -74,6 +95,11 @@ public final class FusionSoulbond {
 
     /** The Showdown species of the transformed fusion (registered by FusionShowdown), or null if it can't. */
     public static String showdownForm(Pokemon fused) {
+        if (!FusionData.isFusion(fused)) {
+            // A client copy without the fusion data (entities): Nimmermore's client only needs "not null" there
+            // (Soulbond battle icon, interaction wheel), so recognise the parts from the aspects
+            return partFromAspects(fused) ? "chimera_client" : null;
+        }
         Part part = part(fused);
         FormData head = FusionData.activeHeadForm(fused);
         FormData body = FusionData.bodyForm(fused);
