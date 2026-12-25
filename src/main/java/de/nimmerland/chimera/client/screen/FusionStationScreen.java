@@ -17,47 +17,42 @@ import de.nimmerland.chimera.network.StationEntry;
 import de.nimmerland.chimera.network.StationMon;
 import de.nimmerland.chimera.network.StationPreviewPayload;
 import de.nimmerland.chimera.network.StationPreviewRequestPayload;
+import com.cobblemon.mod.common.api.gui.GuiUtilsKt;
+import com.cobblemon.mod.common.api.pokemon.stats.Stat;
+import com.cobblemon.mod.common.api.pokemon.stats.Stats;
+import com.cobblemon.mod.common.pokemon.RenderablePokemon;
+import com.mojang.blaze3d.vertex.PoseStack;
+import de.nimmerland.chimera.client.model.FusionGraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Chimera Lab screen (also opened by the Fusion Injector): a centred "dark alchemy" window (gold filigree on a
- * night sky), laid out mirror-symmetrically around its centre line.
+ * The Chimera Lab screen (also opened by the Fusion Injector), full screen in the "cyberpunk alchemy, holographic"
+ * look (Holo): a nebula background, glass panels with neon edges, Cinzel text.
  *
- *  - left column: the party (H = head, B = body diamonds, Edit = a fusion to separate or re-fuse)
- *  - centre: a turning transmutation circle with the fusion big in the middle and head / body in round frames on
- *    its edge; the price on a banner, then name, typing and base stats
- *  - right column: mode (Head/Body or Chimera), typing, nature, ability, the Chimera genome
- *  - footer: the buttons, centred
+ *  - left panel: the party with a head portrait each (like Cobblemon's party), Donor/Base buttons (Head/Body in
+ *    Head/Body mode), Edit on fusions (separate or re-fuse)
+ *  - centre: the donor and base as holograms on their own pads, the fusion big on a turning holographic
+ *    transmutation circle; its name, level, types; Fuse (with the price on it), Swap, Cancel
+ *  - right panel "Gene analysis": mode, genome rarity, which body part comes from which Pokémon, base stats of
+ *    donor / base / fusion, typing, nature and ability
+ *  - hover help: one small Jade-style box at the top, never over the models
  *
  * Client only shows and asks; the server checks every button again (and takes the Poke dollars). Previews are asked
  * once per selection and cached, so the screen sends nothing while you just look at it.
  */
 public final class FusionStationScreen extends Screen {
-
-    /**
-     * Window size (centred; 440 x 252, smaller on small screens or big GUI scales, e.g. 720p at scale 3) and the
-     * mirror-symmetric columns.
-     */
-    private int W = 440;
-    private int H = 252;
-    private static final int HEADER = 24;
-    private static final int PAD = 8;
-    private int SIDE = 104;
-    private static final int GAP = 6;
-    private static final int ROW = 24;
-    private int SMALL = 32;
-    private int BIG = 72;
-    /** Radius of the transmutation circle around the fusion. */
-    private int RING = 54;
-    private static final int BUTTON = 16;
 
     private List<StationEntry> entries;
     private boolean bodyRoom;
@@ -83,29 +78,35 @@ public final class FusionStationScreen extends Screen {
     private final Map<Integer, String> requested = new HashMap<>();
     private int nextRequest;
 
-    private final ModelViewport headViewport = new ModelViewport().withoutFrame().withFit(1.25F);
-    private final ModelViewport fusionViewport = new ModelViewport().withoutFrame().withFit(1.25F);
-    private final ModelViewport bodyViewport = new ModelViewport().withoutFrame().withFit(1.25F);
+    private final ModelViewport headViewport = new ModelViewport().withoutFrame().withFit(1.3F);
+    private final ModelViewport fusionViewport = new ModelViewport().withoutFrame().withFit(1.35F);
+    private final ModelViewport bodyViewport = new ModelViewport().withoutFrame().withFit(1.3F);
     private final FloatingState headState = new FloatingState();
     private final FloatingState fusionState = new FloatingState();
     private final FloatingState bodyState = new FloatingState();
+    /** Party portraits (the head, like Cobblemon's own party), one animation state per party Pokémon. */
+    private final Map<UUID, FloatingState> portraits = new HashMap<>();
+    /** Off only for lag tests (party portraits are the screen's main cost after the three big models). */
+    static boolean drawPortraits = true;
     private ModelViewport dragging;
 
-    // Layout (set in init): window origin, columns, viewers
-    private int left;
-    private int top;
-    private int bodyTop;
-    private int leftX;
-    private int midX;
-    private int midW;
-    private int rightX;
-    private int centerX;
-    private int headX;
-    private int fusionX;
-    private int bodyX;
-    private int fusionY;
-    private int sideY;
-    private int circleY;
+    // Layout (set in init), in GUI units. u = one unit of the 640 x 360 design; panels hug the screen edges and the
+    // stage takes what is left in the middle (wide screens get a wider stage, not bigger panels)
+    private float u;
+    private float oy;
+    private float leftX;
+    private float leftW;
+    private float rightX;
+    private float rightW;
+    private float centerX;
+    private float headCx;
+    private float bodyCx;
+    private float podY;
+    private float circleY;
+    private float podBox;
+    private float fusionBox;
+    /** Hover help of this frame (Jade-style box at the top): set while drawing, drawn last. */
+    private Component hoverInfo;
 
     private boolean answered;
     /** The split animation is in front: leaving for it doesn't close the Lab on the server. */
@@ -282,137 +283,166 @@ public final class FusionStationScreen extends Screen {
 
     // ---- Layout and widgets ----
 
+    /** Design units (640 x 360) to GUI y. */
+    private float y(float design) {
+        return oy + design * u;
+    }
+
     @Override
     protected void init() {
         showingAnimation = false;
-        W = Math.min(440, width - 8) & ~1;
-        H = Math.min(252, height - 8) & ~1;
-        SIDE = W >= 430 ? 104 : 92;
-        boolean roomy = H >= 248;
-        BIG = roomy ? 72 : 60;
-        SMALL = roomy ? 32 : 28;
-        RING = BIG / 2 + 2 + (roomy ? 16 : 12);
-        left = (width - W) / 2;
-        top = (height - H) / 2;
-        bodyTop = top + HEADER + 6;
-        leftX = left + PAD;
-        rightX = left + W - PAD - SIDE;
-        midX = leftX + SIDE + GAP;
-        midW = rightX - GAP - midX;
-        centerX = left + W / 2;
-        // The fusion sits big in the middle of the circle; head and body mirror each other on its edge
-        circleY = bodyTop + 10 + RING;
-        fusionX = centerX - BIG / 2;
-        fusionY = circleY - BIG / 2;
-        int sideOffset = Math.min(RING + 6, midW / 2 - SMALL / 2 - 6);
-        headX = centerX - sideOffset - SMALL / 2;
-        bodyX = centerX + sideOffset - SMALL / 2;
-        sideY = circleY - SMALL / 2;
+        u = Math.min(width / 640F, height / 360F);
+        oy = (height - 360 * u) / 2;
+        Holo.textScale = Math.max(0.7F, Math.min(1.25F, u));
+        float m = 8 * u;
+        leftX = m;
+        leftW = 127 * u;
+        rightW = 173 * u;
+        rightX = width - m - rightW;
+        float stageL = leftX + leftW;
+        centerX = (stageL + rightX) / 2;
+        float offset = Math.min(110 * u, (rightX - stageL) / 2 - 42 * u);
+        headCx = centerX - offset;
+        bodyCx = centerX + offset;
+        podY = y(140);
+        circleY = y(238);
+        podBox = 80 * u;
+        fusionBox = 150 * u;
 
+        addRenderableWidget(new HoloButton(width - m - 15 * u, y(14), 14 * u, 14 * u, Component.literal("X"),
+                HoloButton.Style.CLOSE, button -> onClose())
+                .info(Component.translatable("gui.fusionmon.confirm.cancel")));
         initParty();
         initOptions();
         initActions();
     }
 
-    private int small() {
-        return SMALL;
+    private String role(boolean body) {
+        return Component.translatable(mode == FusionMode.CHIMERA
+                ? body ? "gui.nimm_chimera.role.base" : "gui.nimm_chimera.role.donor"
+                : body ? "gui.fusionmon.part.body" : "gui.fusionmon.part.head").getString();
+    }
+
+    private Component roleInfo(boolean body) {
+        return Component.translatable(mode == FusionMode.CHIMERA
+                ? body ? "gui.nimm_chimera.role.base.tip" : "gui.nimm_chimera.role.donor.tip"
+                : body ? "gui.nimm_chimera.role.body.tip" : "gui.nimm_chimera.role.head.tip");
+    }
+
+    private float cardY(int index) {
+        return y(63 + index * 41.5F);
+    }
+
+    private float cardH() {
+        return 37.5F * u;
     }
 
     private void initParty() {
-        int y = bodyTop + 20;
-        int right = leftX + SIDE - 5;
-        for (StationEntry entry : entries) {
-            int rowY = y + (ROW - 2 - 13) / 2;
+        float x = leftX + 7 * u;
+        float w = leftW - 14 * u;
+        float bw = 28 * u;
+        float bh = 13 * u;
+        for (int i = 0; i < entries.size() && i < 6; i++) {
+            StationEntry entry = entries.get(i);
+            float y = cardY(i);
+            float bx = x + w - bw - 4 * u;
             if (entry.fusion()) {
-                addRenderableWidget(new ChimeraButton(right - 28, rowY, 28, 13,
-                        Component.translatable("gui.nimm_chimera.station.open_fusion"), ChimeraButton.Style.GHOST,
+                addRenderableWidget(new HoloButton(bx, y + (cardH() - bh) / 2, bw, bh,
+                        Component.translatable("gui.nimm_chimera.station.open_fusion"), HoloButton.Style.PICK,
                         button -> pickFusion(entry))
+                        .accent(Holo.GOLD)
                         .selected(entry.id().equals(fusionId))
-                        .tip(Component.translatable("gui.nimm_chimera.station.open_fusion.tip")));
+                        .info(Component.translatable("gui.nimm_chimera.station.open_fusion.tip")));
             } else {
-                addRenderableWidget(new ChimeraButton(right - 29, rowY, 13, 13, Component.literal("H"),
-                        ChimeraButton.Style.GHOST, button -> pickHead(entry.id()))
-                        .diamond()
+                addRenderableWidget(new HoloButton(bx, y + cardH() / 2 - bh - 1.5F * u, bw, bh,
+                        Component.literal(role(false)), HoloButton.Style.PICK, button -> pickHead(entry.id()))
+                        .accent(Holo.VIOLET)
                         .selected(fusionId == null && entry.id().equals(headId))
-                        .tip(Component.translatable("gui.nimm_chimera.station.as_head")));
-                addRenderableWidget(new ChimeraButton(right - 13, rowY, 13, 13, Component.literal("B"),
-                        ChimeraButton.Style.BLUE, button -> pickBody(entry.id()))
-                        .diamond()
+                        .info(roleInfo(false)));
+                addRenderableWidget(new HoloButton(bx, y + cardH() / 2 + 1.5F * u, bw, bh,
+                        Component.literal(role(true)), HoloButton.Style.PICK, button -> pickBody(entry.id()))
+                        .accent(Holo.CYAN)
                         .selected(fusionId == null && entry.id().equals(bodyId))
-                        .tip(Component.translatable("gui.nimm_chimera.station.as_body")));
+                        .info(roleInfo(true)));
             }
-            y += ROW;
         }
     }
 
     private void initOptions() {
-        int x = rightX + 6;
-        int w = SIDE - 12;
-        int y = bodyTop + 30;
+        float x0 = rightX + 9 * u;
+        float xw = rightW - 18 * u;
         boolean ready = headMon() != null && bodyMon() != null;
 
         // Mode: a two-segment switch
-        addRenderableWidget(new ChimeraButton(x, y, w, 14,
-                Component.translatable("gui.nimm_chimera.station.mode.head_body.short_label"), ChimeraButton.Style.GHOST,
+        float half = (xw - 3 * u) / 2;
+        addRenderableWidget(new HoloButton(x0, y(70), half, 13 * u,
+                Component.translatable("gui.nimm_chimera.station.mode.head_body.short_label"), HoloButton.Style.GHOST,
                 button -> {
                     mode = FusionMode.HEAD_BODY;
                     rebuildWidgets();
                 })
+                .accent(Holo.VIOLET)
                 .selected(mode == FusionMode.HEAD_BODY)
-                .tip(Component.translatable("gui.nimm_chimera.station.mode.head_body.tip")));
-        addRenderableWidget(new ChimeraButton(x, y + 16, w, 14,
-                Component.translatable("gui.nimm_chimera.station.mode.chimera.short_label"), ChimeraButton.Style.GHOST,
+                .info(Component.translatable("gui.nimm_chimera.station.mode.head_body.tip")));
+        addRenderableWidget(new HoloButton(x0 + half + 3 * u, y(70), half, 13 * u,
+                Component.translatable("gui.nimm_chimera.station.mode.chimera.short_label"), HoloButton.Style.GHOST,
                 button -> {
                     mode = FusionMode.CHIMERA;
                     rebuildWidgets();
                 })
+                .accent(Holo.VIOLET)
                 .selected(mode == FusionMode.CHIMERA)
-                .tip(Component.translatable("gui.nimm_chimera.station.mode.chimera.tip")));
-        y += 30 + 12;
+                .info(Component.translatable("gui.nimm_chimera.station.mode.chimera.tip")));
 
-        // Typing: cycle through the types of both parts ("Auto" = the usual head + body rule)
+        // Typing, nature, ability: four fields, 2 x 2
         StationPreviewPayload preview = preview();
         List<String> allowed = preview != null ? preview.allowedTypes() : List.of();
-        addRenderableWidget(new ChimeraButton(x, y, w, 14, typeLabel("gui.nimm_chimera.station.type1", primaryType,
-                "gui.nimm_chimera.station.type.auto"), ChimeraButton.Style.GHOST, button -> {
+        StationMon head = headMon();
+        StationMon body = bodyMon();
+        StationMon natureSource = natureFromBody ? body : head;
+        StationMon abilitySource = abilityFromBody ? body : head;
+        float fh = 14 * u;
+        float r1 = y(283);
+        float r2 = y(299.5F);
+        addRenderableWidget(new HoloButton(x0, r1, half, fh, primaryType != null ? typeName(primaryType)
+                : Component.translatable("gui.nimm_chimera.station.type.auto"), HoloButton.Style.FIELD, button -> {
                     primaryType = cycle(allowed, primaryType, null, true);
                     if (primaryType == null || primaryType.equals(secondaryType)) {
                         secondaryType = null;
                     }
                     rebuildWidgets();
                 })
+                .label(Component.translatable("gui.nimm_chimera.station.type1.label").getString())
                 .enabled(ready && !allowed.isEmpty())
-                .tip(Component.translatable("gui.nimm_chimera.station.type.tip")));
-        y += 16;
-        addRenderableWidget(new ChimeraButton(x, y, w, 14, typeLabel("gui.nimm_chimera.station.type2", secondaryType,
-                "gui.nimm_chimera.station.type.none"), ChimeraButton.Style.GHOST, button -> {
+                .info(Component.translatable("gui.nimm_chimera.station.type.tip")));
+        addRenderableWidget(new HoloButton(x0 + half + 3 * u, r1, half, fh, secondaryType != null
+                ? typeName(secondaryType) : Component.translatable("gui.nimm_chimera.station.type.none"),
+                HoloButton.Style.FIELD, button -> {
                     secondaryType = cycle(allowed, secondaryType, primaryType, true);
                     rebuildWidgets();
                 })
-                .enabled(ready && primaryType != null && allowed.size() > 1));
-        y += 14 + 12;
-
-        // Nature and ability: from the head or from the body
-        StationMon head = headMon();
-        StationMon body = bodyMon();
-        StationMon natureSource = natureFromBody ? body : head;
-        StationMon abilitySource = abilityFromBody ? body : head;
-        addRenderableWidget(new ChimeraButton(x, y, w, 14, sourceLabel(natureSource != null ? natureSource.nature()
-                : null, natureFromBody), ChimeraButton.Style.GHOST, button -> {
+                .label(Component.translatable("gui.nimm_chimera.station.type2.label").getString())
+                .enabled(ready && primaryType != null && allowed.size() > 1)
+                .info(Component.translatable("gui.nimm_chimera.station.type2.tip")));
+        addRenderableWidget(new HoloButton(x0, r2, half, fh, natureSource != null ? natureSource.nature()
+                : Component.literal("-"), HoloButton.Style.FIELD, button -> {
                     natureFromBody = !natureFromBody;
                     rebuildWidgets();
                 })
+                .label(Component.translatable("gui.fusionmon.confirm.nature").getString())
+                .tag(role(natureFromBody), natureFromBody ? Holo.CYAN : Holo.VIOLET)
                 .enabled(ready)
-                .tip(natureSource != null ? Component.translatable("gui.fusionmon.confirm.nature").append(": ")
-                        .append(natureSource.natureEffect()) : null));
-        y += 16;
-        addRenderableWidget(new ChimeraButton(x, y, w, 14, sourceLabel(abilitySource != null ? abilitySource.ability()
-                : null, abilityFromBody), ChimeraButton.Style.GHOST, button -> {
+                .info(natureSource != null ? Component.translatable("gui.nimm_chimera.station.nature.tip",
+                        natureSource.natureEffect()) : null));
+        addRenderableWidget(new HoloButton(x0 + half + 3 * u, r2, half, fh, abilitySource != null
+                ? abilitySource.ability() : Component.literal("-"), HoloButton.Style.FIELD, button -> {
                     abilityFromBody = !abilityFromBody;
                     rebuildWidgets();
                 })
+                .label(Component.translatable("gui.nimm_chimera.station.ability.label").getString())
+                .tag(role(abilityFromBody), abilityFromBody ? Holo.CYAN : Holo.VIOLET)
                 .enabled(ready)
-                .tip(abilitySource != null ? abilitySource.abilityDescription() : null));
+                .info(abilitySource != null ? abilitySource.abilityDescription() : null));
     }
 
     /** What the main button would cost right now (0 = free); -1 while the price isn't known yet. */
@@ -431,91 +461,107 @@ public final class FusionStationScreen extends Screen {
         return free || price >= 0 && balance >= price;
     }
 
+    private String priceLine(long price) {
+        if (price < 0) {
+            return "…";
+        }
+        if (!canPay(price)) {
+            return Component.translatable("gui.nimm_chimera.station.too_expensive").getString();
+        }
+        return Component.translatable("gui.nimm_chimera.station.cost", priceText(price)).getString();
+    }
+
     private void initActions() {
-        int y = top + H - 24 - BUTTON;
+        float by = y(310);
+        float bh = 24 * u;
+        float pw = 104 * u;
+        float gw = 48 * u;
+        float gh = 15 * u;
+        float gy = by + (bh - gh) / 2;
+        float gap = 5 * u;
         StationEntry fusion = selectedFusion();
         boolean ready = headMon() != null && bodyMon() != null && preview() != null;
         long price = price();
+        int priceColor = canPay(price) ? Holo.INK : 0xFF7A0A3A;
 
-        // The footer row is centred: [swap] [fuse] [close] or [swap] [re-fuse] [separate] [back] [close]
-        List<ChimeraButton> row = new ArrayList<>();
-        row.add(new ChimeraButton(0, y, 64, BUTTON, Component.translatable("gui.fusionmon.confirm.swap"),
-                ChimeraButton.Style.GHOST, button -> swap())
+        HoloButton swap = new HoloButton(centerX - pw / 2 - gap - gw, gy, gw, gh,
+                Component.translatable("gui.fusionmon.confirm.swap"), HoloButton.Style.GHOST, button -> swap())
                 .enabled(headMon() != null && bodyMon() != null)
-                .tip(Component.translatable("gui.nimm_chimera.station.swap.tip")));
+                .info(Component.translatable(mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.swap.tip_chimera"
+                        : "gui.nimm_chimera.station.swap.tip"));
+        HoloButton cancel = new HoloButton(centerX + pw / 2 + gap, gy, gw, gh,
+                Component.translatable("gui.fusionmon.confirm.cancel"), HoloButton.Style.GHOST, button -> onClose());
         if (fusion == null) {
-            row.add(new ChimeraButton(0, y, 96, BUTTON, Component.translatable("gui.nimm_chimera.station.fuse_now"),
-                    ChimeraButton.Style.PRIMARY, button -> {
+            addRenderableWidget(swap);
+            addRenderableWidget(new HoloButton(centerX - pw / 2, by, pw, bh,
+                    Component.translatable("gui.nimm_chimera.station.fuse_now"), HoloButton.Style.PRIMARY, button -> {
                         FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
                                 fusionView()));
                         send(StationActionPayload.Action.FUSE, headId, bodyId, false);
                         answered = true;
                         onClose();
                     })
+                    .sub(ready ? priceLine(price) : null, priceColor)
                     .enabled(ready && canPay(price))
-                    .tip(Component.translatable(canPay(price) ? "gui.nimm_chimera.station.fuse.tip"
+                    .info(Component.translatable(canPay(price) ? "gui.nimm_chimera.station.fuse.tip"
                             : "gui.nimm_chimera.station.too_expensive")));
-        } else {
-            row.add(new ChimeraButton(0, y, 80, BUTTON, Component.translatable("gui.nimm_chimera.station.refuse"),
-                    ChimeraButton.Style.PRIMARY, button -> {
-                        FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
-                                fusionView()));
-                        send(StationActionPayload.Action.REFUSE, fusionId, fusionId, refuseSwapped);
-                        answered = true;
-                        onClose();
-                    })
-                    .enabled(ready && canPay(price))
-                    .tip(Component.translatable(canPay(price) ? "gui.nimm_chimera.station.refuse.tip"
-                            : "gui.nimm_chimera.station.too_expensive")));
-            long separatePrice = free ? 0 : fusion.separatePrice();
-            row.add(new ChimeraButton(0, y, 80, BUTTON, Component.translatable(separateArmed
-                    ? "gui.nimm_chimera.station.separate.sure" : "gui.nimm_chimera.station.separate"),
-                    ChimeraButton.Style.DANGER, button -> {
-                        if (!separateArmed) {
-                            separateArmed = true;
-                            rebuildWidgets();
-                            return;
-                        }
-                        separateArmed = false;
-                        StationEntry splitting = selectedFusion();
-                        send(StationActionPayload.Action.SEPARATE, fusionId, fusionId, false);
-                        if (splitting != null && minecraft != null) {
-                            // the Lab stays open on the server: the animation returns here when it closes
-                            showingAnimation = true;
-                            minecraft.setScreen(FusionAnimationScreen.split(splitting.head().view(),
-                                    splitting.body().view(), splitting.mon().view(), this));
-                        }
-                        fusionId = null;
+            addRenderableWidget(cancel);
+            return;
+        }
+        // Editing a fusion: [Back][Swap]  [RE-FUSE]  [Separate][Cancel]
+        addRenderableWidget(new HoloButton(centerX - pw / 2 - 2 * (gap + gw), gy, gw, gh,
+                Component.translatable("gui.nimm_chimera.station.back"), HoloButton.Style.GHOST, button -> {
+                    fusionId = null;
+                    selectionChanged();
+                }));
+        addRenderableWidget(swap);
+        addRenderableWidget(new HoloButton(centerX - pw / 2, by, pw, bh,
+                Component.translatable("gui.nimm_chimera.station.refuse"), HoloButton.Style.PRIMARY, button -> {
+                    FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
+                            fusionView()));
+                    send(StationActionPayload.Action.REFUSE, fusionId, fusionId, refuseSwapped);
+                    answered = true;
+                    onClose();
+                })
+                .sub(ready ? priceLine(price) : null, priceColor)
+                .enabled(ready && canPay(price))
+                .info(Component.translatable(canPay(price) ? "gui.nimm_chimera.station.refuse.tip"
+                        : "gui.nimm_chimera.station.too_expensive")));
+        long separatePrice = free ? 0 : fusion.separatePrice();
+        addRenderableWidget(new HoloButton(centerX + pw / 2 + gap, gy, gw, gh, Component.translatable(separateArmed
+                ? "gui.nimm_chimera.station.separate.sure_short" : "gui.nimm_chimera.station.separate"),
+                HoloButton.Style.DANGER, button -> {
+                    if (!separateArmed) {
+                        separateArmed = true;
                         rebuildWidgets();
-                    })
-                    .enabled(bodyRoom && canPay(separatePrice))
-                    .tip(bodyRoom ? Component.translatable("gui.nimm_chimera.station.separate.cost",
-                            priceText(separatePrice)) : Component.translatable("gui.nimm_chimera.station.no_room")));
-            row.add(new ChimeraButton(0, y, 80, BUTTON, Component.translatable("gui.nimm_chimera.station.back"),
-                    ChimeraButton.Style.GHOST, button -> {
-                        fusionId = null;
-                        selectionChanged();
-                    }));
-        }
-        row.add(new ChimeraButton(0, y, 64, BUTTON, Component.translatable("gui.fusionmon.confirm.cancel"),
-                ChimeraButton.Style.GHOST, button -> onClose()));
-        int total = -GAP;
-        for (ChimeraButton button : row) {
-            total += button.getWidth() + GAP;
-        }
-        int x = centerX - total / 2;
-        for (ChimeraButton button : row) {
-            button.setX(x);
-            x += button.getWidth() + GAP;
-            addRenderableWidget(button);
-        }
+                        return;
+                    }
+                    separateArmed = false;
+                    StationEntry splitting = selectedFusion();
+                    send(StationActionPayload.Action.SEPARATE, fusionId, fusionId, false);
+                    if (splitting != null && minecraft != null) {
+                        // the Lab stays open on the server: the animation returns here when it closes
+                        showingAnimation = true;
+                        minecraft.setScreen(FusionAnimationScreen.split(splitting.head().view(),
+                                splitting.body().view(), splitting.mon().view(), this));
+                    }
+                    fusionId = null;
+                    rebuildWidgets();
+                })
+                .selected(separateArmed)
+                .enabled(bodyRoom && canPay(separatePrice))
+                .info(bodyRoom ? Component.translatable(separateArmed ? "gui.nimm_chimera.station.separate.sure"
+                        : "gui.nimm_chimera.station.separate.cost", priceText(separatePrice))
+                        : Component.translatable("gui.nimm_chimera.station.no_room")));
+        cancel.setX(Math.round(centerX + pw / 2 + 2 * gap + gw));
+        addRenderableWidget(cancel);
     }
 
     private Component priceText(long price) {
         if (free || price == 0) {
             return Component.translatable("gui.nimm_chimera.station.free");
         }
-        return Component.literal(String.format(java.util.Locale.ROOT, "%,d", price));
+        return Component.literal(String.format(Locale.ROOT, "%,d", price));
     }
 
     private void send(StationActionPayload.Action action, UUID head, UUID body, boolean swapped) {
@@ -545,28 +591,29 @@ public final class FusionStationScreen extends Screen {
         return type != null ? type.getDisplayName() : Component.literal(id);
     }
 
-    private static Component typeLabel(String key, String type, String emptyKey) {
-        return Component.translatable(key, type != null ? typeName(type) : Component.translatable(emptyKey));
-    }
-
-    private static Component sourceLabel(Component value, boolean fromBody) {
-        if (value == null) {
-            return Component.literal("-");
-        }
-        return Component.literal(fromBody ? "B: " : "H: ").append(value);
+    private static int typeColor(String id) {
+        ElementalType type = ElementalTypes.get(id);
+        return type != null ? 0xFF000000 | type.getHue() : 0xFF8890B0;
     }
 
     private static FusionPartView view(StationMon mon) {
         return mon != null ? mon.view() : null;
     }
 
-    /** The fusion as the chosen mode and typing will make it. */
-    private FusionPartView fusionView() {
+    private FusionPreview modePreview() {
         StationPreviewPayload payload = preview();
         if (payload == null) {
             return null;
         }
-        FusionPreview preview = mode == FusionMode.CHIMERA ? payload.chimeraPreview() : payload.preview();
+        return mode == FusionMode.CHIMERA ? payload.chimeraPreview() : payload.preview();
+    }
+
+    /** The fusion as the chosen mode and typing will make it. */
+    private FusionPartView fusionView() {
+        FusionPreview preview = modePreview();
+        if (preview == null) {
+            return null;
+        }
         List<Component> types = preview.types();
         if (primaryType != null) {
             types = new ArrayList<>();
@@ -578,306 +625,665 @@ public final class FusionStationScreen extends Screen {
         return new FusionPartView(preview.name(), preview.level(), types, preview.model());
     }
 
-    // ---- Drawing ----
-
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
-        ChimeraUi.panel(graphics, left, top, W, H);
-        ChimeraUi.crest(graphics, font, left, top, W, title);
-        // Under the crest: the motto of the machine on the left, the balance on the right (mirrored)
-        Component hint = Component.translatable("gui.nimm_chimera.station.subtitle");
-        graphics.drawString(font, FusionScreenLayout.fit(font, hint, W / 2 - 70), left + 14, top + 16,
-                ChimeraUi.TEXT_DIM, false);
-        String money = free ? Component.translatable("gui.nimm_chimera.station.free_mode").getString()
-                : balance == Long.MAX_VALUE ? "" : String.format(java.util.Locale.ROOT, "%,d", balance);
-        if (!money.isEmpty()) {
-            int mx = left + W - 14 - font.width(money);
-            graphics.drawString(font, money, mx, top + 16, free ? ChimeraUi.MINT : ChimeraUi.GOLD_HI, true);
-            if (!free) {
-                ChimeraUi.coin(graphics, mx - 7, top + 19);
+    /** Type ids shown on the fusion's chips: the picked typing, or the preview's (by name, from the parts). */
+    private List<String> fusionTypeIds() {
+        List<String> ids = new ArrayList<>();
+        if (primaryType != null) {
+            ids.add(primaryType);
+            if (secondaryType != null) {
+                ids.add(secondaryType);
             }
+            return ids;
         }
-
-        // Three cards: the side ones are the same size, mirrored around the centre
-        int cardH = top + H - 32 - BUTTON - bodyTop;
-        ChimeraUi.card(graphics, font, leftX, bodyTop, SIDE, cardH,
-                Component.translatable("gui.nimm_chimera.station.party"));
-        ChimeraUi.card(graphics, font, rightX, bodyTop, SIDE, cardH,
-                Component.translatable("gui.nimm_chimera.station.essence"));
-        ChimeraUi.card(graphics, font, midX, bodyTop, midW, cardH, null);
-        ChimeraUi.motto(graphics, font, centerX, top + H - 11);
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-
-        // Party
-        int y = bodyTop + 20;
-        for (StationEntry entry : entries) {
-            renderRow(graphics, entry, leftX + 3, y, mouseX, mouseY);
-            y += ROW;
+        FusionPreview preview = modePreview();
+        if (preview == null) {
+            return ids;
         }
-        if (entries.isEmpty()) {
-            ChimeraUi.label(graphics, font, Component.literal("-"), leftX + SIDE / 2, y + 4, ChimeraUi.TEXT_DIM);
-        }
-
-        // Options: small headers between the button groups
-        int ox = rightX + SIDE / 2;
-        int oy = bodyTop + 21;
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.mode"), ox
-                - font.width(Component.translatable("gui.nimm_chimera.station.mode")) / 2, oy, ChimeraUi.TEXT_DIM, false);
-        oy += 9 + 30 + 3;
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.typing"), ox
-                - font.width(Component.translatable("gui.nimm_chimera.station.typing")) / 2, oy, ChimeraUi.TEXT_DIM, false);
-        oy += 9 + 30 + 3;
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.traits"), ox
-                - font.width(Component.translatable("gui.nimm_chimera.station.traits")) / 2, oy, ChimeraUi.TEXT_DIM, false);
-        oy += 9 + 30 + 4;
-        StationPreviewPayload preview = preview();
-        if (mode == FusionMode.CHIMERA && preview != null && oy + 16 <= top + H - 34 - BUTTON) {
-            Component genome = Component.translatable("gui.nimm_chimera.station.genome",
-                    Component.translatable("gui.nimm_chimera.rarity." + preview.rarity()));
-            graphics.drawString(font, genome, ox - font.width(genome) / 2, oy, rarityColor(preview.rarity()), false);
-            // rarity as five diamonds: Common 1 .. Legendary 5
-            int stars = switch (preview.rarity()) {
-                case "uncommon" -> 2;
-                case "rare" -> 3;
-                case "epic" -> 4;
-                case "legendary" -> 5;
-                default -> 1;
-            };
-            for (int i = 0; i < 5; i++) {
-                int sx = ox - 16 + i * 8;
-                if (i < stars) {
-                    ChimeraUi.diamond(graphics, sx, oy + 14, 3, ChimeraUi.GOLD);
-                } else {
-                    ChimeraUi.diamondOutline(graphics, sx, oy + 14, 3, ChimeraUi.GOLD_LO);
+        for (Component name : preview.types()) {
+            String match = null;
+            for (ElementalType type : ElementalTypes.all()) {
+                if (type.getDisplayName().getString().equals(name.getString())) {
+                    match = type.getShowdownId();
+                    break;
                 }
             }
-            oy += 22;
+            ids.add(match != null ? match : name.getString());
         }
-        List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.translatable(
-                mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.mode.chimera.short"
-                        : "gui.nimm_chimera.station.mode.head_body.short"), SIDE - 10);
-        for (net.minecraft.util.FormattedCharSequence line : lines) {
-            if (oy > top + H - 42 - BUTTON) {
-                break;
-            }
-            graphics.drawString(font, line, ox - font.width(line) / 2, oy, ChimeraUi.TEXT_DIM, false);
-            oy += 9;
-        }
-
-        renderStage(graphics, partialTick);
+        return ids;
     }
 
     private static int rarityColor(String rarity) {
         return switch (rarity) {
-            case "uncommon" -> ChimeraUi.MINT;
-            case "rare" -> ChimeraUi.BLUE;
-            case "epic" -> ChimeraUi.LAVENDER;
-            case "legendary" -> ChimeraUi.GOLD;
-            default -> ChimeraUi.TEXT_SOFT;
+            case "uncommon" -> Holo.MINT;
+            case "rare" -> 0xFF6EB4FF;
+            case "epic" -> Holo.VIOLET;
+            case "legendary" -> Holo.GOLD;
+            default -> Holo.SOFT;
         };
     }
 
-    private void renderRow(GuiGraphics graphics, StationEntry entry, int x, int y, int mouseX, int mouseY) {
-        boolean asHead = fusionId == null && entry.id().equals(headId);
-        boolean asBody = fusionId == null && entry.id().equals(bodyId);
-        boolean selected = entry.id().equals(fusionId) || asHead || asBody;
-        x += 2;
-        int w = SIDE - 10;
-        int h = ROW - 2;
-        boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-        int accent = asBody ? ChimeraUi.BLUE : ChimeraUi.LAVENDER;
-        ChimeraUi.plate(graphics, x, y, w, h, 4, selected ? ChimeraUi.alpha(accent, 0.26F)
-                : hover ? ChimeraUi.CARD_HOVER : ChimeraUi.CARD);
-        ChimeraUi.plateOutline(graphics, x, y, w, h, 4, selected ? accent : ChimeraUi.alpha(ChimeraUi.GOLD_LO, 0.75F));
-        FusionPartView view = entry.mon().view();
-        int nameWidth = w - 36;
-        graphics.drawString(font, FusionScreenLayout.fit(font, view.name(), nameWidth), x + 4, y + 3,
-                entry.fusion() ? ChimeraUi.LAVENDER : ChimeraUi.TEXT, false);
-        int dotX = x + 6;
-        for (String id : entry.mon().typeIds()) {
-            ElementalType type = ElementalTypes.get(id);
-            int color = type != null ? 0xFF000000 | type.getHue() : 0xFF777777;
-            ChimeraUi.diamond(graphics, dotX, y + 16, 2, color);
-            dotX += 7;
-        }
-        // Level up to the buttons (they take the right 30 px): "Lv. 100", or just "100" if that doesn't fit
-        String level = Component.translatable("gui.fusionmon.level", view.level()).getString();
-        int levelX = dotX;
-        if (levelX + font.width(level) > x + w - 33) {
-            level = String.valueOf(view.level());
-        }
-        graphics.drawString(font, level, levelX, y + 12, ChimeraUi.TEXT_DIM, false);
+    private static int rarityLevel(String rarity) {
+        return switch (rarity) {
+            case "uncommon" -> 2;
+            case "rare" -> 3;
+            case "epic" -> 4;
+            case "legendary" -> 5;
+            default -> 1;
+        };
     }
 
-    private void renderStage(GuiGraphics graphics, float partialTick) {
+    /** Base stats of a part's species and form, as Cobblemon has them on the client (HP, Atk, Def, SpA, SpD, Spe). */
+    private static int[] baseStats(StationMon mon) {
+        int[] out = new int[6];
+        if (mon == null) {
+            return out;
+        }
+        try {
+            Map<Stat, Integer> stats = mon.view().model().getForm().getBaseStats();
+            Stat[] order = {Stats.HP, Stats.ATTACK, Stats.DEFENCE, Stats.SPECIAL_ATTACK, Stats.SPECIAL_DEFENCE,
+                    Stats.SPEED};
+            for (int i = 0; i < 6; i++) {
+                out[i] = stats.getOrDefault(order[i], 0);
+            }
+        } catch (RuntimeException ignored) {
+            // a species without synced stats: bars stay empty
+        }
+        return out;
+    }
+
+    // ---- Drawing ----
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        Holo.textScale = Math.max(0.7F, Math.min(1.25F, u));
+        Holo.background(g, width, height);
+        float m = 8 * u;
+        float right = width - m;
+
+        // Top bar: sigil, title, subtitle; Poke dollars on the right
+        float lx = leftX + 15 * u;
+        float ly = y(21);
+        long now = System.currentTimeMillis();
+        Holo.stroke(g, Holo.hexagon(lx, ly, 10 * u, 30), true, 0.9F, Holo.CYAN, 2F);
+        Holo.stroke(g, Holo.hexagon(lx, ly, 6.5F * u, now / 40F % 360), true, 0.6F, Holo.VIOLET, 0);
+        Holo.stroke(g, Holo.ellipse(lx, ly, 3 * u, 3 * u, 16), true, 0.6F, Holo.GOLD, 1F);
+        Holo.draw(g, font, title.getString(), Holo.TITLE, leftX + 32 * u, y(9), Holo.TEXT, 1.5F, -1);
+        Holo.draw(g, font, Component.translatable("gui.nimm_chimera.station.subtitle").getString(), Holo.XS,
+                leftX + 33 * u, y(9) + Holo.height(Holo.TITLE) + 2, Holo.SOFT, 1.2F, -1);
+        Holo.line(g, m, y(39), right, y(39), Holo.px(), Holo.alpha(Holo.CYAN, 0.2F), 0);
+        for (float dx : new float[] {m, leftX + leftW, rightX, right}) {
+            Holo.fill(g, Holo.diamond(dx, y(39), 1.5F * u), Holo.CYAN);
+        }
+        String money = free ? Component.translatable("gui.nimm_chimera.station.free_mode").getString()
+                : balance == Long.MAX_VALUE ? null : String.format(Locale.ROOT, "%,d", balance);
+        if (money != null) {
+            float cw = Math.max(70 * u, Holo.width(font, money, Holo.M, 0.5F) + 30 * u);
+            float cx = right - 20 * u - cw;
+            Holo.panel(g, cx, y(11), cw, 19 * u, 4 * u, 2 | 8, Holo.GOLD);
+            if (free) {
+                Holo.draw(g, font, money, Holo.SB, cx + cw / 2, y(11) + (19 * u - Holo.height(Holo.SB)) / 2,
+                        Holo.MINT, 0.8F, 0);
+            } else {
+                Holo.coin(g, cx + 10 * u, y(20.5F), 4.5F * u);
+                Holo.draw(g, font, Component.translatable("gui.nimm_chimera.station.dollars").getString(), Holo.XS,
+                        cx + 19 * u, y(13), Holo.DIM, 0.6F, -1);
+                Holo.draw(g, font, money, Holo.M, cx + 19 * u, y(13) + Holo.height(Holo.XS) + 0.5F, Holo.GOLD, 0.3F,
+                        -1);
+            }
+        }
+
+        // Panels
+        Holo.panel(g, leftX, y(47), leftW, 268 * u, 6 * u, 2 | 8, Holo.CYAN);
+        Holo.header(g, font, leftX + 7 * u, y(53), leftW - 14 * u,
+                Component.translatable("gui.nimm_chimera.station.party").getString(),
+                Math.min(6, entries.size()) + " / 6", Holo.CYAN);
+        Holo.panel(g, rightX, y(47), rightW, 268 * u, 6 * u, 1 | 4, Holo.CYAN);
+        Holo.header(g, font, rightX + 9 * u, y(53), rightW - 18 * u,
+                Component.translatable("gui.nimm_chimera.station.analysis").getString(),
+                Component.translatable(mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.mode.chimera.short_label"
+                        : "gui.nimm_chimera.station.mode.head_body.short_label").getString(), Holo.CYAN);
+
+        renderStageBack(g);
+
+        // Motto (text: also sends out the shapes drawn so far, before the widgets)
+        Holo.draw(g, font, "One World.  One Community.  Endless Stories.", Holo.XS, centerX, y(350), Holo.DIM, 1.2F,
+                0);
+    }
+
+    /** Holographic pads, light cones, the transmutation circle and the links: everything behind the models. */
+    private void renderStageBack(GuiGraphics g) {
+        boolean ready = headMon() != null && bodyMon() != null;
+        long now = System.currentTimeMillis();
+        float spin = (float) ((now % 600000L) / 1000.0 * (ready ? 0.5 : 0.15));
+
+        pad(g, headCx, podY, Holo.VIOLET, headMon() != null, spin);
+        pad(g, bodyCx, podY, Holo.CYAN, bodyMon() != null, -spin);
+
+        // links from the pads to the circle
+        int segments = 24;
+        for (int side = 0; side < 2; side++) {
+            float sx = side == 0 ? headCx : bodyCx;
+            int color = side == 0 ? Holo.VIOLET : Holo.CYAN;
+            boolean lit = side == 0 ? headMon() != null : bodyMon() != null;
+            float[] pts = new float[(segments + 1) * 2];
+            for (int i = 0; i <= segments; i++) {
+                float t = i / (float) segments;
+                pts[i * 2] = sx + (centerX - sx) * t;
+                pts[i * 2 + 1] = podY + 8 * u + (circleY - 12 * u - podY - 8 * u) * t
+                        - (float) Math.sin(t * Math.PI) * 18 * u;
+            }
+            Holo.stroke(g, pts, false, Holo.px() * 1.5F, Holo.alpha(color, lit ? 0.6F : 0.2F), lit ? 1.5F : 0);
+            if (lit) {
+                // a pulse running down the link
+                float t = (now % 1600L) / 1600F;
+                int i = Math.min(segments, (int) (t * segments));
+                Holo.fill(g, Holo.diamond(pts[i * 2], pts[i * 2 + 1], 1.8F * u), color);
+            }
+        }
+
+        // the big circle, in perspective (ellipses), with a light cone rising from it
+        float rx = 97 * u;
+        float ry = 24 * u;
+        int base = ready ? Holo.CYAN : Holo.alpha(Holo.CYAN, 0.5F);
+        Holo.glow(g, centerX, circleY - 60 * u, 90 * u, 110 * u, ready ? 0x2A78C8FF : 0x1478C8FF);
+        Holo.fill(g, new float[] {centerX - rx * 0.86F, circleY, centerX + rx * 0.86F, circleY,
+                centerX + rx * 0.4F, circleY - 175 * u, centerX - rx * 0.4F, circleY - 175 * u},
+                Holo.alpha(0xFF78C8FF, ready ? 0.12F : 0.05F), 0x0078C8FF, circleY, circleY - 175 * u, false);
+        Holo.glow(g, centerX, circleY, rx * 0.8F, ry * 0.9F, ready ? 0x5550C8FF : 0x2850C8FF);
+        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx, ry, 72), true, 0.9F, base, 2.5F);
+        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.93F, ry * 0.93F, 72), true, Holo.px(),
+                Holo.alpha(Holo.CYAN, 0.5F), 0);
+        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.78F, ry * 0.78F, 64), true, 0.7F,
+                Holo.alpha(Holo.VIOLET, 0.85F), 1.5F);
+        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.55F, ry * 0.55F, 48), true, 0.6F,
+                Holo.alpha(Holo.GOLD, 0.75F), 0);
+        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.3F, ry * 0.3F, 32), true, 0.6F,
+                Holo.alpha(Holo.CYAN, 0.6F), 0);
+        // two counter-turning triangles
+        for (int k = 0; k < 2; k++) {
+            float[] tri = new float[6];
+            for (int i = 0; i < 3; i++) {
+                double a = (k == 0 ? spin : -spin) + Math.PI / 2 + i * Math.PI * 2 / 3 + k * Math.PI;
+                tri[i * 2] = centerX + (float) Math.cos(a) * rx * 0.78F;
+                tri[i * 2 + 1] = circleY + (float) Math.sin(a) * ry * 0.78F;
+            }
+            Holo.stroke(g, tri, true, 0.6F, Holo.alpha(k == 0 ? Holo.CYAN : Holo.VIOLET, 0.7F), 1F);
+        }
+        // runes and nodes around the rim
+        for (int i = 0; i < 24; i++) {
+            double a = spin * 0.6 + i * Math.PI / 12;
+            float x = centerX + (float) Math.cos(a) * rx * 0.865F;
+            float yy = circleY + (float) Math.sin(a) * ry * 0.865F;
+            boolean big = i % 3 == 0;
+            Holo.fill(g, Holo.diamond(x, yy, (big ? 1.8F : 1.1F) * u), big ? Holo.GOLD : Holo.alpha(Holo.CYAN, 0.9F));
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = -spin * 0.4 + Math.PI / 6 + i * Math.PI / 3;
+            float x = centerX + (float) Math.cos(a) * rx;
+            float yy = circleY + (float) Math.sin(a) * ry;
+            Holo.fill(g, Holo.hexagon(x, yy, 2.4F * u, 30), 0xFF080A18);
+            Holo.stroke(g, Holo.hexagon(x, yy, 2.4F * u, 30), true, 0.5F, Holo.CYAN, 1.2F);
+        }
+    }
+
+    private void pad(GuiGraphics g, float cx, float cy, int color, boolean lit, float spin) {
+        float rx = 39 * u;
+        float ry = 10 * u;
+        Holo.fill(g, new float[] {cx - rx * 0.92F, cy, cx + rx * 0.92F, cy, cx + rx * 0.62F, cy - 80 * u,
+                cx - rx * 0.62F, cy - 80 * u}, Holo.alpha(color, lit ? 0.12F : 0.04F), color & 0xFFFFFF, cy,
+                cy - 80 * u, false);
+        Holo.glow(g, cx, cy, rx * 0.85F, ry * 0.9F, Holo.alpha(color, lit ? 0.35F : 0.12F));
+        Holo.stroke(g, Holo.ellipse(cx, cy, rx, ry, 48), true, 0.7F, Holo.alpha(color, lit ? 0.95F : 0.4F), 2F);
+        Holo.stroke(g, Holo.ellipse(cx, cy, rx * 0.72F, ry * 0.72F, 40), true, Holo.px(),
+                Holo.alpha(color, lit ? 0.5F : 0.2F), 0);
+        for (int i = 0; i < 8; i++) {
+            double a = spin + i * Math.PI / 4;
+            Holo.fill(g, Holo.diamond(cx + (float) Math.cos(a) * rx * 0.86F, cy + (float) Math.sin(a) * ry * 0.86F,
+                    0.9F * u), Holo.alpha(color, lit ? 0.9F : 0.3F));
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        hoverInfo = null;
+        super.render(g, mouseX, mouseY, partialTick);
+        renderParty(g, mouseX, mouseY, partialTick);
+        renderStage(g, mouseX, mouseY, partialTick);
+        renderAnalysis(g, mouseX, mouseY);
+        for (var child : children()) {
+            if (child instanceof HoloButton button && button.isHovered() && button.info() != null) {
+                hoverInfo = button.info();
+            }
+        }
+        renderInfo(g);
+    }
+
+    private void renderParty(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        float x = leftX + 7 * u;
+        float w = leftW - 14 * u;
+        float h = cardH();
+        for (int i = 0; i < 6; i++) {
+            float y = cardY(i);
+            float[] shape = Holo.cut(x, y, w, h, 4 * u, 1 | 4);
+            if (i >= entries.size()) {
+                Holo.stroke(g, shape, true, Holo.px(), Holo.alpha(Holo.DIM, 0.35F), 0);
+                Holo.draw(g, font, Component.translatable("gui.nimm_chimera.station.empty_slot").getString(),
+                        Holo.XS, x + w / 2, y + (h - Holo.height(Holo.XS)) / 2, Holo.DIM, 1.2F, 0);
+                continue;
+            }
+            StationEntry entry = entries.get(i);
+            boolean asHead = fusionId == null && entry.id().equals(headId);
+            boolean asBody = fusionId == null && entry.id().equals(bodyId);
+            boolean edit = entry.id().equals(fusionId);
+            int edge = asHead ? Holo.VIOLET : asBody ? Holo.CYAN : edit || entry.fusion() ? Holo.GOLD : Holo.EDGE;
+            boolean lit = asHead || asBody || edit;
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+            Holo.fill(g, shape, lit ? Holo.alpha(edge, 0.16F) : hover ? 0xA0182046 : Holo.ROW);
+            Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(edge, lit ? 1F : 0.55F), lit ? 2F : 0);
+
+            // head portrait in a hexagon
+            float pr = 14 * u;
+            float pcx = x + 4 * u + pr * 0.87F;
+            float pcy = y + h / 2;
+            float[] hex = Holo.hexagon(pcx, pcy, pr, 30);
+            Holo.fill(g, hex, 0xE0080A18);
+            if (drawPortraits) {
+                portrait(g, entry, pcx, pcy, pr, partialTick, hover || lit);
+            }
+            Holo.stroke(g, hex, true, 0.6F, Holo.alpha(edge, lit ? 1F : 0.7F), lit ? 1.5F : 0);
+
+            FusionPartView view = entry.mon().view();
+            float tx = pcx + pr + 3 * u;
+            float maxW = x + w - 36 * u - tx;
+            String plain = view.name().getString();
+            ResourceLocation face = Holo.width(font, plain, Holo.M, 0.5F) <= maxW ? Holo.M
+                    : Holo.width(font, plain, Holo.SB, 0.5F) <= maxW ? Holo.SB : Holo.S;
+            float ty = y + 5 * u;
+            Holo.draw(g, font, Holo.fit(font, view.name().getString(), face, 0.5F, maxW), face, tx, ty,
+                    entry.fusion() ? Holo.GOLD : Holo.TEXT, 0.5F, -1);
+            ty += Holo.height(Holo.M) + 2 * u;
+            float lw = Holo.draw(g, font, Component.translatable("gui.fusionmon.level", view.level()).getString(),
+                    Holo.XS, tx, ty, Holo.SOFT, 0.8F, -1);
+            float dx = tx + lw + 4 * u;
+            for (String id : entry.mon().typeIds()) {
+                Holo.fill(g, Holo.diamond(dx, ty + Holo.height(Holo.XS) / 2, 2.2F * u), typeColor(id));
+                dx += 6 * u;
+            }
+            if (entry.fusion() && entry.head() != null && entry.body() != null) {
+                ty += Holo.height(Holo.XS) + 2 * u;
+                String parts = entry.head().view().name().getString() + " + " + entry.body().view().name().getString();
+                Holo.draw(g, font, Holo.fit(font, parts, Holo.XS, 0.4F, maxW), Holo.XS, tx, ty,
+                        Holo.alpha(Holo.GOLD, 0.8F), 0.4F, -1);
+            }
+        }
+    }
+
+    /** The party Pokémon's head, drawn the way Cobblemon's party overlay draws its portraits, clipped to the hex. */
+    private void portrait(GuiGraphics g, StationEntry entry, float cx, float cy, float r, float partialTick,
+                          boolean animate) {
+        g.flush();
+        RenderablePokemon model = entry.mon().view().model();
+        FloatingState state = portraits.computeIfAbsent(entry.id(), id -> new FloatingState());
+        state.setCurrentAspects(model.getAspects());
+        float d = r * 1.6F;
+        g.enableScissor(Math.round(cx - r * 0.87F), Math.round(cy - r), Math.round(cx + r * 0.87F),
+                Math.round(cy + r * 0.8F));
+        PoseStack pose = g.pose();
+        pose.pushPose();
+        float k = d / 21F;
+        pose.translate(cx - d / 2 + 9.5F * k, cy - d / 2 - 12 * k, 100);
+        pose.scale(k, k, k);
+        try {
+            GuiUtilsKt.drawPosablePortrait(model.getSpecies().getResourceIdentifier(), pose, 13F,
+                    model.getForm().getBaseScale(), false, state, animate ? partialTick : 0F);
+        } catch (RuntimeException e) {
+            // a model that can't draw a portrait (broken addon model): the hexagon stays empty
+        } finally {
+            pose.popPose();
+            g.disableScissor();
+        }
+    }
+
+    private void renderStage(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         StationMon head = headMon();
         StationMon body = bodyMon();
         FusionPartView fusion = fusionView();
         StationPreviewPayload preview = preview();
         boolean hidden = preview != null && !preview.preview().discovered();
-        int small = small();
         boolean ready = head != null && body != null;
 
-        // The transmutation circle turns slowly (faster once both souls are in), behind everything
-        float spin = (System.currentTimeMillis() % 120000L) / 1000F * (ready ? 9F : 3F);
-        ChimeraUi.glow(graphics, centerX, circleY, RING + 10, ready ? 0x30B79BFA : 0x18B79BFA);
-        ChimeraUi.transmutation(graphics, centerX, circleY, RING, spin, ready ? 0.95F : 0.55F);
+        viewer(g, headViewport, head != null ? head.view() : null, headState, headCx, podY - podBox / 2 + 2 * u,
+                podBox, partialTick, false, Holo.VIOLET);
+        viewer(g, bodyViewport, body != null ? body.view() : null, bodyState, bodyCx, podY - podBox / 2 + 2 * u,
+                podBox, partialTick, false, Holo.CYAN);
+        viewer(g, fusionViewport, fusion, fusionState, centerX, circleY - fusionBox / 2 + 4 * u, fusionBox,
+                partialTick, hidden, Holo.MINT);
 
-        int r = BIG / 2 + 2;
-        int rs = small / 2 + 2;
-        ChimeraUi.soul(graphics, centerX, circleY, r, ChimeraUi.MINT, fusion != null);
-        ChimeraUi.soul(graphics, headX + small / 2, circleY, rs, ChimeraUi.LAVENDER, head != null);
-        ChimeraUi.soul(graphics, bodyX + small / 2, circleY, rs, ChimeraUi.BLUE, body != null);
+        // hologram scan line moving up and down over the fusion
+        if (fusion != null) {
+            float t = (System.currentTimeMillis() % 3000L) / 3000F;
+            float sy = circleY - 10 * u - (float) (0.5 - 0.5 * Math.cos(t * Math.PI * 2)) * fusionBox * 0.9F;
+            Holo.line(g, centerX - 70 * u, sy, centerX + 70 * u, sy, Holo.px(), Holo.alpha(Holo.CYAN, 0.35F), 2.5F);
+        }
 
-        viewer(graphics, headViewport, head != null ? head.view() : null, headState, headX, sideY, small,
-                partialTick, false, "gui.nimm_chimera.station.pick_head_short");
-        viewer(graphics, fusionViewport, fusion, fusionState, fusionX, fusionY, BIG, partialTick, hidden,
-                ready ? "gui.nimm_chimera.station.loading" : "gui.nimm_chimera.station.pick");
-        viewer(graphics, bodyViewport, body != null ? body.view() : null, bodyState, bodyX, sideY, small,
-                partialTick, false, "gui.nimm_chimera.station.pick_body_short");
-
-        // HEAD / BODY under the side frames, with the names under them
-        int sideLabelY = circleY + rs + 4;
-        ChimeraUi.label(graphics, font, Component.translatable("gui.fusionmon.part.head"), headX + small / 2,
-                sideLabelY, ChimeraUi.LAVENDER);
-        ChimeraUi.label(graphics, font, Component.translatable("gui.fusionmon.part.body"), bodyX + small / 2,
-                sideLabelY, ChimeraUi.BLUE);
-        int sideNameWidth = Math.max(30, (centerX - 46) - (midX + 4));
+        // roles and names under the pads
+        float ly = podY + 14 * u;
+        Holo.draw(g, font, role(false), Holo.SB, headCx, ly, Holo.VIOLET, 2.5F, 0);
+        Holo.draw(g, font, role(true), Holo.SB, bodyCx, ly, Holo.CYAN, 2.5F, 0);
+        float nameW = Math.max(40 * u, (bodyCx - headCx) / 2 - 10 * u);
+        float ny = ly + Holo.height(Holo.SB) + 2 * u;
         if (head != null) {
-            Component n = FusionScreenLayout.fit(font, head.view().name(), sideNameWidth);
-            graphics.drawString(font, n, headX + small / 2 - font.width(n) / 2, sideLabelY + 10, ChimeraUi.TEXT_SOFT,
-                    false);
+            Holo.draw(g, font, Holo.fit(font, nameLevel(head.view()), Holo.S, 0.8F, nameW), Holo.S, headCx, ny,
+                    Holo.TEXT, 0.8F, 0);
         }
         if (body != null) {
-            Component n = FusionScreenLayout.fit(font, body.view().name(), sideNameWidth);
-            graphics.drawString(font, n, bodyX + small / 2 - font.width(n) / 2, sideLabelY + 10, ChimeraUi.TEXT_SOFT,
-                    false);
+            Holo.draw(g, font, Holo.fit(font, nameLevel(body.view()), Holo.S, 0.8F, nameW), Holo.S, bodyCx, ny,
+                    Holo.TEXT, 0.8F, 0);
+        }
+        if (inside(mouseX, mouseY, headCx - podBox / 2, podY - podBox, podBox, podBox + 24 * u)) {
+            hoverInfo = roleInfo(false);
+        } else if (inside(mouseX, mouseY, bodyCx - podBox / 2, podY - podBox, podBox, podBox + 24 * u)) {
+            hoverInfo = roleInfo(true);
         }
 
-        // Price on a banner over the bottom of the circle
-        long price = price();
-        int priceY = circleY + RING - 7;
-        if (selectedFusion() != null || ready) {
-            if (price < 0) {
-                ChimeraUi.pill(graphics, font, centerX, priceY, "...", ChimeraUi.TEXT_DIM);
-            } else {
-                String text = Component.translatable(selectedFusion() != null ? "gui.nimm_chimera.station.price_refuse"
-                        : "gui.nimm_chimera.station.price", priceText(price)).getString();
-                int color = canPay(price) ? (free ? ChimeraUi.MINT : ChimeraUi.GOLD_HI) : ChimeraUi.ROSE;
-                int w = ChimeraUi.pill(graphics, font, centerX + 5, priceY, text, color);
-                if (!free && price > 0) {
-                    ChimeraUi.coin(graphics, centerX + 5 - w / 2 - 7, priceY + 6);
+        // fusion name, level, types
+        float fy = y(268);
+        if (fusion != null) {
+            String name = hidden ? Component.translatable("gui.fusionmon.confirm.unknown").getString()
+                    : fusion.name().getString();
+            Holo.draw(g, font, Holo.fit(font, name, Holo.HERO, 2.5F, (rightX - leftX - leftW) - 20 * u), Holo.HERO,
+                    centerX, fy, Holo.TEXT, 2.5F, 0);
+            Holo.draw(g, font, Component.translatable("gui.fusionmon.level", fusion.level()).getString(), Holo.XS,
+                    centerX, fy + Holo.height(Holo.HERO) + 1, Holo.SOFT, 1.2F, 0);
+            if (!hidden) {
+                List<String> ids = fusionTypeIds();
+                float cw = 40 * u;
+                float total = ids.size() * cw + (ids.size() - 1) * 4 * u;
+                float cx = centerX - total / 2 + cw / 2;
+                for (String id : ids) {
+                    Holo.chip(g, font, cx, y(293.5F), cw, 9 * u, typeName(id).getString(), typeColor(id));
+                    cx += cw + 4 * u;
                 }
             }
+            if (inside(mouseX, mouseY, centerX - fusionBox / 2, circleY - fusionBox, fusionBox, fusionBox)) {
+                hoverInfo = Component.translatable(hidden ? "gui.nimm_chimera.station.fusion.hidden_tip"
+                        : "gui.nimm_chimera.station.fusion.tip");
+            }
+        } else {
+            String hint = Component.translatable(ready ? "gui.nimm_chimera.station.loading"
+                    : mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.pick_chimera"
+                    : "gui.nimm_chimera.station.pick").getString();
+            Holo.draw(g, font, hint, Holo.S, centerX, circleY - 50 * u, Holo.SOFT, 1.2F, 0);
         }
+    }
 
-        int labelY = circleY + RING + 9;
-        label(graphics, fusion, centerX, labelY, midW - 16, hidden);
-        if (preview != null) {
-            renderStats(graphics, preview.preview().baseStats(), labelY + 21, hidden);
+    private static String nameLevel(FusionPartView view) {
+        return view.name().getString() + "  ·  " + Component.translatable("gui.fusionmon.level", view.level())
+                .getString();
+    }
+
+    private void viewer(GuiGraphics g, ModelViewport viewport, FusionPartView view, FloatingState state, float cx,
+                        float cy, float size, float partialTick, boolean silhouette, int color) {
+        if (view == null) {
+            float r = 10 * u;
+            float yy = cy + size * 0.12F;
+            Holo.stroke(g, Holo.hexagon(cx, yy, r, 30), true, 0.6F, Holo.alpha(color, 0.5F), 1.5F);
+            Holo.draw(g, font, "?", Holo.L, cx, yy - Holo.height(Holo.L) / 2, Holo.alpha(color, 0.8F), 0, 0);
+            return;
         }
+        int box = Math.round(size);
+        g.flush();
+        viewport.render(g, view.model(), state, "", Math.round(cx - size / 2), Math.round(cy - size / 2), box,
+                partialTick, null, null, silhouette);
+    }
+
+    private record PartRow(String part, int source, Component info) {
     }
 
     /**
-     * Base stats in two mirrored columns of three (HP/Atk/Def | SpA/SpD/Spe): name and number on the outside, bars
-     * growing from the centre line outwards, so both halves are exact mirror images.
+     * Which body part comes from which Pokémon. Chimera: what the built graft really took from the donor (read from
+     * FusionGraft's cache for the preview model, nothing extra is built); Head/Body: the base's model, the head's
+     * colours.
      */
-    private void renderStats(GuiGraphics graphics, List<Integer> stats, int y, boolean hidden) {
-        String[] names = {"HP", "Atk", "Def", "SpA", "SpD", "Spe"};
-        int text = 40;
-        int barMax = midW / 2 - 8 - text;
-        for (int i = 0; i < Math.min(6, stats.size()); i++) {
-            int rowY = y + (i % 3) * 8;
-            int value = hidden ? 0 : stats.get(i);
-            int length = Math.max(1, Math.min(barMax, value * barMax / 180));
-            int color = statColor(value);
-            String number = hidden ? "?" : String.valueOf(value);
-            if (i < 3) {
-                int barRight = centerX - 3;
-                int barLeft = barRight - barMax;
-                graphics.fill(barLeft, rowY + 3, barRight, rowY + 4, 0x30FFFFFF);
-                graphics.fill(barRight - length, rowY + 2, barRight, rowY + 5, color);
-                ChimeraUi.diamond(graphics, barRight - length, rowY + 3, 2, ChimeraUi.GOLD_HI);
-                graphics.drawString(font, number, barLeft - 3 - font.width(number), rowY, ChimeraUi.TEXT, false);
-                graphics.drawString(font, names[i], barLeft - text, rowY, ChimeraUi.TEXT_DIM, false);
-            } else {
-                int barLeft = centerX + 3;
-                int barRight = barLeft + barMax;
-                graphics.fill(barLeft, rowY + 3, barRight, rowY + 4, 0x30FFFFFF);
-                graphics.fill(barLeft, rowY + 2, barLeft + length, rowY + 5, color);
-                ChimeraUi.diamond(graphics, barLeft + length, rowY + 3, 2, ChimeraUi.GOLD_HI);
-                graphics.drawString(font, number, barRight + 3, rowY, ChimeraUi.TEXT, false);
-                graphics.drawString(font, names[i], barRight + text - font.width(names[i]), rowY,
-                        ChimeraUi.TEXT_DIM, false);
-            }
+    private List<PartRow> partRows(StationMon head, StationMon body) {
+        List<PartRow> rows = new ArrayList<>();
+        String h = head.view().name().getString();
+        String b = body.view().name().getString();
+        if (mode == FusionMode.HEAD_BODY) {
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.model"), 1,
+                    Component.translatable("gui.nimm_chimera.part.model.tip", b)));
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.animations"), 1,
+                    Component.translatable("gui.nimm_chimera.part.animations.tip", b)));
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.colours"), 0,
+                    Component.translatable("gui.nimm_chimera.part.colours.head_tip", h, b)));
+            return rows;
         }
+        FusionGraft.Recipe recipe = FusionGraft.recipe(fusionState);
+        if (recipe == null) {
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.body"), 1,
+                    Component.translatable("gui.nimm_chimera.part.body.tip", b)));
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.colours"), 0,
+                    Component.translatable("gui.nimm_chimera.part.colours.fallback_tip", h)));
+            return rows;
+        }
+        rows.add(new PartRow(tr("gui.nimm_chimera.part.head"), recipe.head() ? 0 : 1,
+                Component.translatable("gui.nimm_chimera.part.from_tip", recipe.head() ? h : b)));
+        for (String part : recipe.parts()) {
+            rows.add(new PartRow(partName(part), 0, Component.translatable("gui.nimm_chimera.part.donor_tip", h, b)));
+        }
+        rows.add(new PartRow(tr("gui.nimm_chimera.part.body"), 1,
+                Component.translatable("gui.nimm_chimera.part.body.tip", b)));
+        rows.add(new PartRow(tr("gui.nimm_chimera.part.colours"), 2,
+                Component.translatable("gui.nimm_chimera.part.colours.chimera_tip")));
+        return rows;
     }
 
-    private static int statColor(int value) {
-        if (value >= 120) {
-            return ChimeraUi.MINT;
-        }
-        if (value >= 90) {
-            return ChimeraUi.GOLD;
-        }
-        if (value >= 60) {
-            return ChimeraUi.GOLD_LO;
-        }
-        return ChimeraUi.ROSE;
+    private static String tr(String key) {
+        return Component.translatable(key).getString();
     }
 
-    private void viewer(GuiGraphics graphics, ModelViewport viewport, FusionPartView view, FloatingState state, int x,
-                        int y, int size, float partialTick, boolean silhouette, String emptyKey) {
-        if (view == null) {
-            List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.translatable(emptyKey),
-                    size - 4);
-            int ly = y + size / 2 - lines.size() * 9 / 2 + 1;
-            for (net.minecraft.util.FormattedCharSequence line : lines) {
-                graphics.drawString(font, line, x + size / 2 - font.width(line) / 2, ly, ChimeraUi.TEXT_DIM, false);
-                ly += 9;
+    /** A part class from the bone names ("wing", "fin", "limbs") as words, own translations first. */
+    private static String partName(String category) {
+        String key = "gui.nimm_chimera.part." + category;
+        if (I18n.exists(key)) {
+            return I18n.get(key);
+        }
+        return category.replace('_', ' ');
+    }
+
+    private void renderAnalysis(GuiGraphics g, int mouseX, int mouseY) {
+        float x0 = rightX + 9 * u;
+        float xw = rightW - 18 * u;
+        StationMon head = headMon();
+        StationMon body = bodyMon();
+        StationPreviewPayload preview = preview();
+        boolean hidden = preview != null && !preview.preview().discovered();
+
+        Holo.draw(g, font, tr("gui.nimm_chimera.station.mode"), Holo.XS, x0, y(61.5F), Holo.DIM, 1.2F, -1);
+
+        // genome
+        Holo.draw(g, font, tr("gui.nimm_chimera.station.genome_label"), Holo.XS, x0, y(86), Holo.DIM, 1.2F, -1);
+        float gy = y(86) + Holo.height(Holo.XS) + 2.5F * u;
+        if (mode == FusionMode.CHIMERA) {
+            String rarity = preview != null ? preview.rarity() : null;
+            int color = rarity != null ? rarityColor(rarity) : Holo.DIM;
+            String word = rarity != null ? tr("gui.nimm_chimera.rarity." + rarity) : "—";
+            float ww = Holo.draw(g, font, word, Holo.L, x0, gy, color, 1F, -1);
+            int level = rarity != null ? rarityLevel(rarity) : 0;
+            float dx = x0 + ww + 7 * u;
+            for (int i = 0; i < 5; i++) {
+                float[] d = Holo.diamond(dx + i * 7.5F * u, gy + Holo.height(Holo.L) / 2, 2.6F * u);
+                if (i < level) {
+                    Holo.fill(g, d, color);
+                    Holo.stroke(g, d, true, Holo.px(), color, 1.2F);
+                } else {
+                    Holo.stroke(g, d, true, Holo.px() * 1.5F, Holo.alpha(color, 0.6F), 0);
+                }
             }
+            Holo.draw(g, font, tr("gui.nimm_chimera.station.genome_hint"), Holo.XS, x0,
+                    gy + Holo.height(Holo.L) + 1.5F * u, Holo.SOFT, 0.6F, -1);
+            if (inside(mouseX, mouseY, x0, gy, xw, Holo.height(Holo.L))) {
+                hoverInfo = Component.translatable("gui.nimm_chimera.station.genome.tip");
+            }
+        } else {
+            Holo.draw(g, font, tr("gui.nimm_chimera.station.colour_fusion"), Holo.L, x0, gy, Holo.VIOLET, 1F, -1);
+            Holo.draw(g, font, tr("gui.nimm_chimera.station.mode.head_body.short"), Holo.XS, x0,
+                    gy + Holo.height(Holo.L) + 1.5F * u, Holo.SOFT, 0.6F, -1);
+        }
+
+        // body parts
+        Holo.divider(g, x0, y(113), xw, Holo.CYAN);
+        Holo.draw(g, font, tr("gui.nimm_chimera.station.parts"), Holo.SB, x0, y(117), Holo.CYAN, 1.6F, -1);
+        Holo.draw(g, font, tr("gui.nimm_chimera.station.from"), Holo.XS, x0 + xw, y(118), Holo.DIM, 1.2F, 1);
+        if (head != null && body != null) {
+            List<PartRow> rows = partRows(head, body);
+            float step = Math.min(13 * u, 79 * u / rows.size());
+            float rh = step - 2 * u;
+            float ry = y(127);
+            for (PartRow row : rows) {
+                int color = row.source() == 0 ? Holo.VIOLET : row.source() == 1 ? Holo.CYAN : Holo.MINT;
+                boolean hover = inside(mouseX, mouseY, x0, ry, xw, rh);
+                Holo.fill(g, new float[] {x0, ry, x0 + xw, ry, x0 + xw, ry + rh, x0, ry + rh},
+                        hover ? 0xB0182452 : Holo.ROW);
+                Holo.line(g, x0 + 0.6F, ry, x0 + 0.6F, ry + rh, 1.2F, color, 1.5F);
+                float ty = ry + (rh - Holo.height(Holo.SB)) / 2 + 0.3F;
+                float pw = 76 * u;
+                String part = Holo.fit(font, row.part(), Holo.S, 0.6F, xw - pw - 12 * u);
+                float tw = Holo.draw(g, font, part, Holo.S, x0 + 6 * u, ty, Holo.TEXT, 0.6F, -1);
+                // dotted leader to the source chip
+                for (float dx = x0 + 9 * u + tw; dx < x0 + xw - pw - 4 * u; dx += 3 * u) {
+                    Holo.fill(g, Holo.diamond(dx, ry + rh / 2, 0.4F * u), Holo.alpha(Holo.DIM, 0.7F));
+                }
+                String who = row.source() == 2 ? tr("gui.nimm_chimera.part.both")
+                        : role(row.source() == 1) + " · " + (row.source() == 1 ? body : head).view().name()
+                        .getString();
+                Holo.chip(g, font, x0 + xw - pw / 2 - 2 * u, ry + (rh - 8 * u) / 2, pw, 8 * u,
+                        Holo.fit(font, who, Holo.XS, 0.8F, pw - 8 * u), color);
+                if (hover) {
+                    hoverInfo = row.info();
+                }
+                ry += step;
+            }
+        } else {
+            Holo.draw(g, font, tr("gui.nimm_chimera.station.parts_empty"), Holo.XS, x0 + xw / 2, y(150), Holo.DIM,
+                    0.8F, 0);
+        }
+
+        // base stats: donor, base, fusion
+        Holo.divider(g, x0, y(209), xw, Holo.CYAN);
+        Holo.draw(g, font, tr("gui.nimm_chimera.station.stats"), Holo.SB, x0, y(213), Holo.CYAN, 1.6F, -1);
+        float lx = x0 + xw;
+        String[] legend = {tr("gui.nimm_chimera.station.fusion_short"), role(true), role(false)};
+        int[] legendColor = {Holo.MINT, Holo.CYAN, Holo.VIOLET};
+        for (int i = 0; i < 3; i++) {
+            float ly = y(221);
+            float w = Holo.draw(g, font, legend[i], Holo.XS, lx, ly, Holo.SOFT, 0.6F, 1);
+            float my = ly + Holo.height(Holo.XS) / 2;
+            Holo.fill(g, new float[] {lx - w - 6 * u, my - 1 * u, lx - w - 2 * u, my - 1 * u,
+                    lx - w - 2 * u, my + 1 * u, lx - w - 6 * u, my + 1 * u}, legendColor[i]);
+            lx -= w + 10 * u;
+        }
+        String[] names = {"HP", "ATK", "DEF", "SPA", "SPD", "SPE"};
+        int[] hs = baseStats(head);
+        int[] bs = baseStats(body);
+        FusionPreview fusionPreview = modePreview();
+        List<Integer> fs = fusionPreview != null ? fusionPreview.baseStats() : List.of();
+        float sy = y(228.5F);
+        float barX = x0 + 17 * u;
+        float barW = xw - 17 * u - 18 * u;
+        for (int i = 0; i < 6; i++) {
+            float rowH = 7 * u;
+            Holo.draw(g, font, names[i], Holo.XS, x0, sy + (rowH - Holo.height(Holo.XS)) / 2, Holo.SOFT, 0.6F, -1);
+            Holo.fill(g, new float[] {barX, sy, barX + barW, sy, barX + barW, sy + rowH, barX, sy + rowH},
+                    0x8C141A36);
+            float[][] bars = {{hs[i], 0.6F * u, 1.4F * u}, {bs[i], 2.4F * u, 1.4F * u}};
+            int[] colors = {Holo.VIOLET, Holo.CYAN};
+            for (int k = 0; k < 2; k++) {
+                if (bars[k][0] > 0) {
+                    float len = barW * Math.min(1F, bars[k][0] / 200F);
+                    float top = sy + bars[k][1];
+                    Holo.fill(g, new float[] {barX, top, barX + len, top, barX + len, top + bars[k][2], barX,
+                            top + bars[k][2]}, Holo.alpha(colors[k], 0.75F));
+                }
+            }
+            String number = "?";
+            if (i < fs.size() && !hidden) {
+                int value = fs.get(i);
+                float len = barW * Math.min(1F, value / 200F);
+                float top = sy + 4.3F * u;
+                Holo.fill(g, new float[] {barX, top, barX + len, top, barX + len, top + 2.2F * u, barX,
+                        top + 2.2F * u}, Holo.MINT);
+                Holo.line(g, barX, top + 1.1F * u, barX + len, top + 1.1F * u, 0, Holo.MINT, 1.5F);
+                number = String.valueOf(value);
+            } else if (fs.isEmpty()) {
+                number = "";
+            }
+            Holo.draw(g, font, number, Holo.SB, x0 + xw, sy + (rowH - Holo.height(Holo.SB)) / 2, Holo.TEXT, 0.3F, 1);
+            if (inside(mouseX, mouseY, x0, sy, xw, rowH) && head != null && body != null) {
+                hoverInfo = Component.translatable("gui.nimm_chimera.station.stat.tip", names[i], hs[i], bs[i],
+                        number.isEmpty() ? "?" : number);
+            }
+            sy += 8.2F * u;
+        }
+        Holo.divider(g, x0, y(279), xw, Holo.CYAN);
+    }
+
+    /** The hover help: one small Jade-style box at the top of the stage (never over the models or the result). */
+    private void renderInfo(GuiGraphics g) {
+        if (hoverInfo == null || hoverInfo.getString().isBlank()) {
             return;
         }
-        viewport.render(graphics, view.model(), state, "", x, y, size, partialTick, null, null, silhouette);
-    }
-
-    private void label(GuiGraphics graphics, FusionPartView view, int x, int y, int maxWidth, boolean hidden) {
-        if (view == null) {
-            return;
+        float maxW = Math.min(230 * u, width - 2 * (175 * u));
+        float ts = Holo.textScale;
+        List<FormattedCharSequence> lines = font.split(Holo.text(hoverInfo.getString(), Holo.S),
+                (int) (maxW / ts));
+        if (lines.size() > 3) {
+            lines = lines.subList(0, 3);
         }
-        Component name = hidden ? Component.translatable("gui.fusionmon.confirm.unknown")
-                : view.name().copy().append(Component.literal(" ").append(Component.translatable(
-                "gui.fusionmon.level", view.level())).withColor(ChimeraUi.TEXT_DIM));
-        Component fitted = FusionScreenLayout.fit(font, name, maxWidth);
-        graphics.drawString(font, fitted, x - font.width(fitted) / 2, y, ChimeraUi.TEXT, false);
-        if (!hidden) {
-            Component types = FusionScreenLayout.fit(font, FusionScreenLayout.joinTypes(view.types()), maxWidth);
-            graphics.drawString(font, types, x - font.width(types) / 2, y + 10, ChimeraUi.TEXT_SOFT, false);
+        float lineH = Holo.height(Holo.S) + 1.5F * ts;
+        float w = 0;
+        for (FormattedCharSequence line : lines) {
+            w = Math.max(w, font.width(line) * ts);
         }
+        float bw = w + 14 * u;
+        float bh = lines.size() * lineH + 5 * u;
+        float bx = centerX - bw / 2;
+        float by = y(4);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        float[] shape = Holo.cut(bx, by, bw, bh, 3 * u, 1 | 4);
+        Holo.fill(g, shape, 0xE60A0E20);
+        Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.CYAN, 0.8F), 1.5F);
+        Holo.line(g, bx + 0.8F, by + 2 * u, bx + 0.8F, by + bh - 2 * u, 1.2F, Holo.CYAN, 1.5F);
+        float ly = by + 2.5F * u;
+        for (FormattedCharSequence line : lines) {
+            g.pose().pushPose();
+            g.pose().translate(bx + 7 * u, ly, 0);
+            g.pose().scale(ts, ts, 1);
+            g.drawString(font, line, 0, 0, Holo.TEXT, false);
+            g.pose().popPose();
+            ly += lineH;
+        }
+        g.pose().popPose();
     }
 
     // ---- Mouse: each viewer turns and zooms on its own ----
 
     private ModelViewport viewportAt(double x, double y) {
-        if (inside(x, y, headX, sideY, small())) {
+        if (inside(x, y, headCx - podBox / 2, podY - podBox / 2 + 2 * u - podBox / 2, podBox, podBox)) {
             return headViewport;
         }
-        if (inside(x, y, fusionX, fusionY, BIG)) {
-            return fusionViewport;
-        }
-        if (inside(x, y, bodyX, sideY, small())) {
+        if (inside(x, y, bodyCx - podBox / 2, podY - podBox / 2 + 2 * u - podBox / 2, podBox, podBox)) {
             return bodyViewport;
+        }
+        if (inside(x, y, centerX - fusionBox / 2, circleY + 4 * u - fusionBox, fusionBox, fusionBox)) {
+            return fusionViewport;
         }
         return null;
     }
 
-    private static boolean inside(double x, double y, int boxX, int boxY, int size) {
-        return x >= boxX && x < boxX + size && y >= boxY && y < boxY + size;
+    private static boolean inside(double x, double y, float boxX, float boxY, float w, float h) {
+        return x >= boxX && x < boxX + w && y >= boxY && y < boxY + h;
     }
 
     @Override

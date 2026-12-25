@@ -25,8 +25,9 @@ tag `#nimm_chimera:fusion`).
 
 **Look (v0.5.0, "dark alchemy", Es's pick):** the Lab is an alchemist's altar: two round glass flasks (head =
 lavender, body = blue) held by gold claws, glass tubes into a gothic gold arch, and a floating crystal on a
-transmutation circle with three rings turning around it. Round parts are built from 16-sided pieces. The screen,
-the injector (32 px), the Chimera Ball and the mod icon match it (gold filigree on a night sky).
+transmutation circle with three rings turning around it. Round parts are built from 16-sided pieces. The injector
+(32 px), the Chimera Ball and the mod icon match it (gold filigree on a night sky). The screen got its own
+holographic look in v0.6.0 (below).
 
 **Animations (v0.5.0):**
 
@@ -38,22 +39,32 @@ the injector (32 px), the Chimera Ball and the mod icon match it (gold filigree 
   flash, the fusion grows in its ring). Separating plays the reverse (the fusion shakes, cracks, and head and body
   fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
 
-**The screen** is a centred window in the dark alchemy look (gold double frame, cut corners, night sky),
-mirror-symmetrical:
+**The screen (v0.6.0, "cyberpunk alchemy, holographic", Es's pick)** fills the whole game window: a nebula
+background, glass panels with thin neon edges, holograms, and smooth vector shapes instead of pixel art. Text uses
+**Cinzel** and **Cinzel Decorative** (the same fonts as the CobbleGacha screens, SIL Open Font License, shipped in the
+mod), small so the models get the room. It scales to any window size and GUI scale (checked at 1280x720, 1920x1080
+at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
 
-- **Party (left):** press the **H** or **B** diamond on any Pokémon to make it the head or the body; **Edit** opens
-  a fusion.
-- **Transmutation (centre):** the fusion big in the middle of a turning transmutation circle, head and body in round
-  frames on its edge (drag to turn, scroll to zoom); the **price** on a banner, then name, typing and base stats.
-  Fusions you never made show as a silhouette.
-- **Options (right):**
-  - **Head/Body:** like Project Fusion's colour fusions. The fusion has the **body's model and animations,
-    painted in the head's colours** (palette matching). Nothing is grafted, so it works with every model.
-  - **Chimera:** random body-part genes. The genome (fixed per head + body pair, so preview = result, no reroll)
-    picks which of the donor's parts grow on the body. **The head is a gene too**: Common 1 gene, Uncommon 2,
-    Rare 3, Epic 4, Legendary all that fit. Head accessories (horns, ears, manes) come with the head gene.
-  - Typing (Auto or any two types of the parts), nature and ability (from head or body), genome rarity.
-- **Footer:** Swap, Fuse (or Re-fuse / Separate / Back on a fusion), Close.
+- **Party (left):** each Pokémon shows its **head portrait** like Cobblemon's own party. In Chimera mode the buttons
+  say **Donor** and **Base**, in Head/Body mode **Head** and **Body** (written out, not single letters). **Edit**
+  opens a fusion. Fusions show what they are made of.
+- **Stage (centre):** the donor and the base stand as holograms on their own pads, the fusion big on a turning
+  holographic transmutation circle (drag a model to turn it, scroll to zoom). Below: name, level, type chips, and
+  the **Fuse** button with the **price on it** (Swap and Cancel beside it; on a fusion: Back, Swap, Re-fuse,
+  Separate, Cancel). Fusions you never made show as a silhouette.
+- **Gene Analysis (right):**
+  - **Mode:** **Head/Body** is like Project Fusion's colour fusions: the **body's model and animations, painted in
+    the head's colours** (palette matching), nothing grafted, works with every model. **Chimera** is random
+    body-part genes: the **Base** keeps its body, skeleton and animations, the **Donor** gives parts. The genome
+    (fixed per pair, so preview = result, no reroll) picks how many: Common 1 part, Uncommon 2, Rare 3, Epic 4,
+    Legendary all that fit. **The head is a part too.** Head accessories (horns, ears, manes) come with the head.
+  - **Genome rarity** with five marks.
+  - **Body parts:** which part comes from which Pokémon (head, tail, wings, arms & legs, fins..., body & skeleton,
+    colours), read from the real preview model, so it always matches what you see.
+  - **Base stats** of donor, base and fusion side by side.
+  - **Typing** (Auto or any two types of the parts), **nature** and **ability** (from donor or base).
+- **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen.
+  It never covers the models or the result.
 - **Separating is always free.** Re-fusing costs part of a fusion's price (`refusePercent`).
 - Creative mode is free. Without CobbleDollars installed, fusing is free.
 - Sneak + right-click with the injector still opens the Fusion Album.
@@ -237,6 +248,13 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   and split animations, new injector/ball/Lab icons in the hotbar. Server tick during the test 11.8 ms average on
   the integrated server with world creation (the Lab adds no server work); the test client renders in software,
   so its FPS (25) says nothing about real PCs.
+- **0.6.0-alpha, 2026-12-25 (same cloud test client):** the full-screen holographic Lab screen in Chimera and
+  Head/Body mode, with an undiscovered pair (silhouette) and a fusion being edited, at 1280x720 (GUI scale 2 and 3),
+  1920x1080 (GUI scale 3 and 4) and 2560x1080; party head portraits; Donor/Base and Head/Body words; the body-parts
+  list matched the preview model (e.g. Mewtwo donor + Lugia base: head and tail from Mewtwo); stats compared;
+  hover box. Lag: the screen is client-only and sends nothing while open; the test client (software rendering)
+  ran the open screen at the same FPS as the plain world (13 vs 12), turning the six portraits off changed nothing
+  measurable, and server tick stayed 11.1 ms average. The shapes are batched into a few dozen draw calls a frame.
 - **Not tested yet:** the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 

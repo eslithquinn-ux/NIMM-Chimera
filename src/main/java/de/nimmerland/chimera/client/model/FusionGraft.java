@@ -353,6 +353,43 @@ public final class FusionGraft {
     }
 
     /**
+     * NIMM Chimera: what a built graft takes from the head's species, for the Lab screen's "body parts" list.
+     *
+     * @param head  whether the head (and its neck pieces) comes from the head's species
+     * @param parts part classes from the head's species placed on the body ("wing", "tail", "limbs", "fin"...)
+     */
+    public record Recipe(boolean head, java.util.SortedSet<String> parts) {
+    }
+
+    /**
+     * The recipe of the graft last built for this state (the screen's preview state), or null if there is none yet or
+     * the fusion isn't grafted (Head/Body colour fusions, colours only). Reads the cache only, builds nothing.
+     */
+    public static Recipe recipe(PosableState state) {
+        CachedGraft cached = GRAFTS.get(state);
+        if (cached == null || cached.graft() == null) {
+            return null;
+        }
+        Graft graft = cached.graft();
+        java.util.SortedSet<String> parts = new TreeSet<>();
+        for (Decoration decoration : graft.trunkDecorations()) {
+            parts.add(decoration.category);
+        }
+        if (graft.withHead()) {
+            for (Decoration decoration : graft.neckDecorations()) {
+                parts.add(decoration.category);
+            }
+        }
+        if (graft.headTail() != null) {
+            parts.add(TAIL);
+        }
+        if (!graft.attachedLimbs().isEmpty()) {
+            parts.add(LIMBS_GROUP);
+        }
+        return new Recipe(graft.withHead(), parts);
+    }
+
+    /**
      * Un brazo o una pata de la especie de la cabeza que se pone en un cuerpo-cabeza (ver attachedLimbs).
      *
      * @param side  de qué lado está en su modelo: -1 o 1 (X), 0 en medio

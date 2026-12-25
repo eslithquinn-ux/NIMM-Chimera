@@ -1,0 +1,181 @@
+/*
+ * NIMM Chimera - holographic button for the Chimera Lab screen. Licensed under the MIT license (see LICENSE).
+ */
+package de.nimmerland.chimera.client.screen;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Glass plates with cut corners and a neon edge (Holo). PRIMARY is the violet-to-cyan gradient (the main action, with
+ * an optional second line such as the price), DANGER magenta, GHOST cyan; PICK is the party's small Donor/Base (or
+ * Head/Body) buttons in their accent colour; FIELD shows a small label over its value (typing, nature, ability);
+ * CLOSE is the hexagon with an X.
+ *
+ * Hover help isn't a Minecraft tooltip (it would cover the models): the screen shows {@link #info()} in one small
+ * Jade-style box at the top.
+ */
+class HoloButton extends Button {
+
+    enum Style { PRIMARY, GHOST, DANGER, PICK, FIELD, CLOSE }
+
+    private final Style style;
+    private int accent = Holo.CYAN;
+    private boolean selected;
+    private String label;
+    private String sub;
+    private int subColor = Holo.INK;
+    private String tag;
+    private int tagColor;
+    private Component info;
+
+    HoloButton(float x, float y, float w, float h, Component message, Style style, OnPress onPress) {
+        super(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), message, onPress,
+                DEFAULT_NARRATION);
+        this.style = style;
+    }
+
+    HoloButton accent(int color) {
+        accent = color;
+        return this;
+    }
+
+    HoloButton selected(boolean value) {
+        selected = value;
+        return this;
+    }
+
+    HoloButton enabled(boolean value) {
+        active = value;
+        return this;
+    }
+
+    /** FIELD: the small label over the value. */
+    HoloButton label(String value) {
+        label = value;
+        return this;
+    }
+
+    /** PRIMARY: a second, smaller line (the price). */
+    HoloButton sub(String value, int color) {
+        sub = value;
+        subColor = color;
+        return this;
+    }
+
+    /** FIELD: a short word at the right end (where the value comes from: DONOR, BASE...). */
+    HoloButton tag(String value, int color) {
+        tag = value;
+        tagColor = color;
+        return this;
+    }
+
+    HoloButton info(Component value) {
+        info = value;
+        return this;
+    }
+
+    Component info() {
+        return info;
+    }
+
+    @Override
+    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        Font font = Minecraft.getInstance().font;
+        boolean hot = active && isHoveredOrFocused();
+        float x = getX();
+        float y = getY();
+        float w = getWidth();
+        float h = getHeight();
+        float c = Math.min(5, h / 3);
+        String text = getMessage().getString();
+        switch (style) {
+            case CLOSE -> {
+                float cx = x + w / 2;
+                float cy = y + h / 2;
+                float r = Math.min(w, h) / 2;
+                Holo.fill(g, Holo.hexagon(cx, cy, r, 30), hot ? Holo.alpha(Holo.MAGENTA, 0.3F) : Holo.GLASS);
+                Holo.stroke(g, Holo.hexagon(cx, cy, r, 30), true, 0.6F, Holo.MAGENTA, hot ? 2.5F : 1.2F);
+                float k = r * 0.38F;
+                Holo.line(g, cx - k, cy - k, cx + k, cy + k, 1F, Holo.MAGENTA, 0);
+                Holo.line(g, cx + k, cy - k, cx - k, cy + k, 1F, Holo.MAGENTA, 0);
+            }
+            case PRIMARY -> {
+                float[] shape = Holo.cut(x, y, w, h, c * 1.4F, 1 | 4);
+                if (active) {
+                    int left = hot ? Holo.lerp(Holo.VIOLET, 0xFFFFFFFF, 0.25F) : Holo.VIOLET;
+                    int right = hot ? Holo.lerp(Holo.CYAN, 0xFFFFFFFF, 0.25F) : Holo.CYAN;
+                    Holo.glow(g, x + w / 2, y + h / 2, w * 0.62F, h * 1.1F, hot ? 0x66A0B4FF : 0x40A0B4FF);
+                    Holo.fill(g, shape, Holo.alpha(left, 0.92F), Holo.alpha(right, 0.92F), x, x + w, true);
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, 0xDDFFFFFF, 1.5F);
+                } else {
+                    Holo.fill(g, shape, 0x6014183A);
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.DIM, 0.8F), 0);
+                }
+                int ink = active ? Holo.INK : Holo.DIM;
+                float th = Holo.height(Holo.TITLE);
+                if (sub != null) {
+                    float sh = Holo.height(Holo.XS);
+                    float top = y + (h - th - sh - 1) / 2;
+                    Holo.draw(g, font, text, Holo.TITLE, x + w / 2, top, ink, 2F, 0);
+                    Holo.draw(g, font, sub, Holo.XS, x + w / 2, top + th + 1, active ? subColor : Holo.DIM, 0.8F, 0);
+                } else {
+                    Holo.draw(g, font, text, Holo.TITLE, x + w / 2, y + (h - th) / 2, ink, 2F, 0);
+                }
+            }
+            case FIELD -> {
+                float[] shape = Holo.cut(x, y, w, h, c, 1 | 4);
+                Holo.fill(g, shape, hot ? 0xB0182452 : 0x9A0E1430);
+                Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.CYAN, active ? (hot ? 0.9F : 0.45F)
+                        : 0.2F), hot ? 1.2F : 0);
+                float lx = x + 5;
+                float lh = Holo.height(Holo.XS);
+                float vh = Holo.height(Holo.SB);
+                float top = y + (h - lh - vh - 1) / 2;
+                Holo.draw(g, font, label != null ? label : "", Holo.XS, lx, top, Holo.DIM, 0.4F, -1);
+                float right = x + w - 4;
+                if (tag != null && active) {
+                    // where the value comes from, on the label line so the value keeps the whole width
+                    Holo.draw(g, font, tag, Holo.XS, right, top, tagColor, 0.2F, 1);
+                } else if (active) {
+                    Holo.draw(g, font, "›", Holo.M, right, y + (h - Holo.height(Holo.M)) / 2, Holo.CYAN, 0, 1);
+                }
+                Holo.draw(g, font, Holo.fit(font, text, Holo.SB, 0.8F, right - lx), Holo.SB, lx, top + lh + 1,
+                        active ? Holo.TEXT : Holo.DIM, 0.8F, -1);
+            }
+            case PICK -> {
+                float[] shape = Holo.cut(x, y, w, h, Math.min(3, h / 3), 1 | 4);
+                if (selected) {
+                    Holo.fill(g, shape, Holo.alpha(accent, hot ? 0.95F : 0.85F));
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, accent, 2F);
+                } else {
+                    Holo.fill(g, shape, hot ? Holo.alpha(accent, 0.22F) : 0xB00A0E22);
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(accent, active ? (hot ? 1F : 0.7F)
+                            : 0.25F), hot ? 1.2F : 0);
+                }
+                Holo.draw(g, font, text, Holo.XS, x + w / 2, y + (h - Holo.height(Holo.XS)) / 2 + 0.3F,
+                        selected ? Holo.INK : active ? accent : Holo.DIM, 0.7F, 0);
+            }
+            default -> {
+                int edge = style == Style.DANGER ? Holo.MAGENTA : accent;
+                float[] shape = Holo.cut(x, y, w, h, c, 1 | 4);
+                if (selected) {
+                    Holo.fill(g, shape, Holo.alpha(edge, hot ? 0.38F : 0.28F));
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, edge, 2F);
+                } else {
+                    Holo.fill(g, shape, hot ? Holo.alpha(edge, 0.16F) : 0xAA0C1230);
+                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(edge, active ? (hot ? 1F : 0.75F)
+                            : 0.25F), active ? (hot ? 2F : 1F) : 0);
+                }
+                int color = !active ? Holo.DIM : selected || hot ? Holo.TEXT : style == Style.DANGER ? Holo.MAGENTA
+                        : Holo.SOFT;
+                float spacing = Holo.width(font, text, Holo.SB, 1.2F) <= w - 8 ? 1.2F : 0F;
+                Holo.draw(g, font, Holo.fit(font, text, Holo.SB, spacing, w - 6), Holo.SB, x + w / 2,
+                        y + (h - Holo.height(Holo.SB)) / 2 + 0.3F, color, spacing, 0);
+            }
+        }
+    }
+}
