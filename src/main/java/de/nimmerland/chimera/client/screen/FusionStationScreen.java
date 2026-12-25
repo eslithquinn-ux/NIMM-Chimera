@@ -1,6 +1,6 @@
 /*
- * NIMM Chimera - Fusion Station screen. Licensed under the MIT license (see LICENSE).
- * Layout idea inspired by all-in-one fuser screens; all code and drawing here are Chimera's own (no assets).
+ * NIMM Chimera - Chimera Lab screen. Licensed under the MIT license (see LICENSE).
+ * Look: the NIMM Mail family (ChimeraUi); all code and drawing here are Chimera's own (no assets).
  */
 package de.nimmerland.chimera.client.screen;
 
@@ -18,11 +18,8 @@ import de.nimmerland.chimera.network.StationMon;
 import de.nimmerland.chimera.network.StationPreviewPayload;
 import de.nimmerland.chimera.network.StationPreviewRequestPayload;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,26 +28,36 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Fusion Station: everything the Fusion Injector does in one screen.
- * Left: the party (pick any Pokémon as HEAD or BODY, or pick a fusion to separate or re-fuse it).
- * Middle: head -> fusion <- body in 3D, with base stats. Right: mode (Head/Body or Chimera), typing, nature, ability.
+ * The Chimera Lab screen (also opened by the Fusion Injector): a fixed, centred night-sky window in the NIMM Mail look,
+ * laid out mirror-symmetrically around its centre line.
  *
- * Client only shows and asks; the server checks every button again. Previews are asked once per selection and
- * cached, so the screen sends nothing while you just look at it.
+ *  - left column: the party (H = head, B = body, Open = a fusion to separate or re-fuse)
+ *  - centre: head -> fusion <- body in 3D, joined by a turning DNA helix; names, typings, base stats, the price
+ *  - right column: mode (Head/Body or Chimera), typing, nature, ability, the Chimera genome
+ *  - footer: the buttons, centred
+ *
+ * Client only shows and asks; the server checks every button again (and takes the Poke dollars). Previews are asked
+ * once per selection and cached, so the screen sends nothing while you just look at it.
  */
 public final class FusionStationScreen extends Screen {
 
-    private static final int PANEL = 0xC0101018;
-    private static final int PANEL_EDGE = 0xFF3A2E5C;
-    private static final int ACCENT = 0xB98CFF;
-    private static final int ROW = 22;
-    private static final int LEFT_WIDTH = 118;
-    private static final int RIGHT_WIDTH = 128;
-    private static final int M = FusionScreenLayout.MARGIN;
+    /** Window size (fixed, centred) and the mirror-symmetric columns. */
+    private static final int W = 440;
+    private static final int H = 252;
+    private static final int HEADER = 24;
+    private static final int PAD = 8;
+    private static final int SIDE = 104;
+    private static final int GAP = 6;
+    private static final int ROW = 24;
+    private static final int SMALL = 48;
+    private static final int BIG = 80;
+    private static final int BUTTON = 16;
 
     private List<StationEntry> entries;
     private boolean bodyRoom;
-    private int injectors;
+    private long balance;
+    private boolean free;
+    private boolean lab;
 
     /** A plain pair: party ids. */
     private UUID headId;
@@ -70,35 +77,36 @@ public final class FusionStationScreen extends Screen {
     private final Map<Integer, String> requested = new HashMap<>();
     private int nextRequest;
 
-    private final ModelViewport headViewport = new ModelViewport();
-    private final ModelViewport fusionViewport = new ModelViewport();
-    private final ModelViewport bodyViewport = new ModelViewport();
+    private final ModelViewport headViewport = new ModelViewport().withoutFrame();
+    private final ModelViewport fusionViewport = new ModelViewport().withoutFrame();
+    private final ModelViewport bodyViewport = new ModelViewport().withoutFrame();
     private final FloatingState headState = new FloatingState();
     private final FloatingState fusionState = new FloatingState();
     private final FloatingState bodyState = new FloatingState();
     private ModelViewport dragging;
 
-    // Layout (set in init)
+    // Layout (set in init): window origin, columns, viewers
+    private int left;
     private int top;
-    private int bottom;
-    private int middleX;
-    private int middleWidth;
-    private int box;
-    private int side;
+    private int bodyTop;
+    private int leftX;
+    private int midX;
+    private int midW;
+    private int rightX;
+    private int centerX;
     private int headX;
     private int fusionX;
     private int bodyX;
-    private int boxY;
+    private int fusionY;
     private int sideY;
-    private int statsY;
-    private int rightX;
 
     private boolean answered;
     /** Separate needs a second click ("Sure?"), so a misclick never splits a fusion. */
     private boolean separateArmed;
 
     public FusionStationScreen(OpenStationPayload payload) {
-        super(Component.translatable("gui.nimm_chimera.station.title"));
+        super(Component.translatable(payload.lab() ? "block.nimm_chimera.chimera_lab"
+                : "item.nimm_chimera.fusion_injector"));
         accept(payload);
     }
 
@@ -106,7 +114,9 @@ public final class FusionStationScreen extends Screen {
     public void accept(OpenStationPayload payload) {
         entries = payload.entries();
         bodyRoom = payload.bodyRoom();
-        injectors = payload.injectors();
+        balance = payload.balance();
+        free = payload.free();
+        lab = payload.lab();
         // Parts and ids of a fusion change when it is separated: previews are asked again
         previews.clear();
         if (find(headId) == null || isFusion(headId)) {
@@ -265,55 +275,51 @@ public final class FusionStationScreen extends Screen {
 
     @Override
     protected void init() {
-        top = M + 14;
-        bottom = height - M - FusionScreenLayout.BUTTON - 2;
-        middleX = M + LEFT_WIDTH + M;
-        rightX = width - M - RIGHT_WIDTH;
-        middleWidth = rightX - M - middleX;
-
-        int free = bottom - top - FusionScreenLayout.STATS_HEIGHT - 2 * FusionScreenLayout.LINE - 18;
-        int gap = 14;
-        box = Math.max(40, Math.min(Math.min(free, 150), (int) ((middleWidth - 2 * gap) / 2.5F)));
-        side = Math.round(box * 0.75F);
-        int total = 2 * side + box + 2 * gap;
-        headX = middleX + (middleWidth - total) / 2;
-        fusionX = headX + side + gap;
-        bodyX = fusionX + box + gap;
-        boxY = top + FusionScreenLayout.LINE + 2;
-        sideY = boxY + box - side;
-        statsY = boxY + box + 2 * FusionScreenLayout.LINE + 6;
+        left = (width - W) / 2;
+        top = (height - H) / 2;
+        bodyTop = top + HEADER + 6;
+        leftX = left + PAD;
+        rightX = left + W - PAD - SIDE;
+        midX = leftX + SIDE + GAP;
+        midW = rightX - GAP - midX;
+        centerX = left + W / 2;
+        // Head and body viewers mirror each other around the centre line
+        fusionX = centerX - BIG / 2;
+        fusionY = bodyTop + 12;
+        int sideGap = (midW - BIG) / 2 - SMALL - 4;
+        headX = fusionX - sideGap - SMALL;
+        bodyX = fusionX + BIG + sideGap;
+        sideY = fusionY + BIG - SMALL;
 
         initParty();
         initOptions();
         initActions();
     }
 
+    private int small() {
+        return SMALL;
+    }
+
     private void initParty() {
-        int y = top + FusionScreenLayout.LINE + 2;
-        int x = M + 2;
+        int y = bodyTop + 12;
+        int right = leftX + SIDE - 3;
         for (StationEntry entry : entries) {
-            int rowY = y;
+            int rowY = y + (ROW - 12) / 2;
             if (entry.fusion()) {
-                Button pick = Button.builder(Component.translatable("gui.nimm_chimera.station.open_fusion"),
-                                button -> pickFusion(entry))
-                        .bounds(x + LEFT_WIDTH - 40, rowY + 1, 36, ROW - 4)
-                        .tooltip(Tooltip.create(Component.translatable("gui.nimm_chimera.station.open_fusion.tip")))
-                        .build();
-                pick.active = !entry.id().equals(fusionId);
-                addRenderableWidget(pick);
+                addRenderableWidget(new ChimeraButton(right - 30, rowY, 30, 12,
+                        Component.translatable("gui.nimm_chimera.station.open_fusion"), ChimeraButton.Style.GHOST,
+                        button -> pickFusion(entry))
+                        .selected(entry.id().equals(fusionId))
+                        .tip(Component.translatable("gui.nimm_chimera.station.open_fusion.tip")));
             } else {
-                Button head = Button.builder(Component.literal("H"), button -> pickHead(entry.id()))
-                        .bounds(x + LEFT_WIDTH - 40, rowY + 1, 17, ROW - 4)
-                        .tooltip(Tooltip.create(Component.translatable("gui.nimm_chimera.station.as_head")))
-                        .build();
-                head.active = fusionId != null || !entry.id().equals(headId);
-                addRenderableWidget(head);
-                Button body = Button.builder(Component.literal("B"), button -> pickBody(entry.id()))
-                        .bounds(x + LEFT_WIDTH - 21, rowY + 1, 17, ROW - 4)
-                        .tooltip(Tooltip.create(Component.translatable("gui.nimm_chimera.station.as_body")))
-                        .build();
-                body.active = fusionId != null || !entry.id().equals(bodyId);
-                addRenderableWidget(body);
+                addRenderableWidget(new ChimeraButton(right - 30, rowY, 14, 12, Component.literal("H"),
+                        ChimeraButton.Style.GHOST, button -> pickHead(entry.id()))
+                        .selected(fusionId == null && entry.id().equals(headId))
+                        .tip(Component.translatable("gui.nimm_chimera.station.as_head")));
+                addRenderableWidget(new ChimeraButton(right - 14, rowY, 14, 12, Component.literal("B"),
+                        ChimeraButton.Style.GHOST, button -> pickBody(entry.id()))
+                        .selected(fusionId == null && entry.id().equals(bodyId))
+                        .tip(Component.translatable("gui.nimm_chimera.station.as_body")));
             }
             y += ROW;
         }
@@ -321,147 +327,169 @@ public final class FusionStationScreen extends Screen {
 
     private void initOptions() {
         int x = rightX + 4;
-        int w = RIGHT_WIDTH - 8;
-        int y = top + FusionScreenLayout.LINE + 2;
+        int w = SIDE - 8;
+        int half = (w - 2) / 2;
+        int y = bodyTop + 12;
         boolean ready = headMon() != null && bodyMon() != null;
 
-        // Mode
-        addRenderableWidget(Button.builder(Component.translatable(mode == FusionMode.CHIMERA
-                                ? "gui.nimm_chimera.station.mode.chimera" : "gui.nimm_chimera.station.mode.head_body"),
-                        button -> {
-                            mode = mode == FusionMode.CHIMERA ? FusionMode.HEAD_BODY : FusionMode.CHIMERA;
-                            rebuildWidgets();
-                        })
-                .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                .tooltip(Tooltip.create(Component.translatable(mode == FusionMode.CHIMERA
-                        ? "gui.nimm_chimera.station.mode.chimera.tip" : "gui.nimm_chimera.station.mode.head_body.tip")))
-                .build());
-        y += FusionScreenLayout.BUTTON + 14;
+        // Mode: a two-segment switch
+        addRenderableWidget(new ChimeraButton(x, y, half, 14,
+                Component.translatable("gui.nimm_chimera.station.mode.head_body.short_label"), ChimeraButton.Style.GHOST,
+                button -> {
+                    mode = FusionMode.HEAD_BODY;
+                    rebuildWidgets();
+                })
+                .selected(mode == FusionMode.HEAD_BODY)
+                .tip(Component.translatable("gui.nimm_chimera.station.mode.head_body.tip")));
+        addRenderableWidget(new ChimeraButton(x + w - half, y, half, 14,
+                Component.translatable("gui.nimm_chimera.station.mode.chimera.short_label"), ChimeraButton.Style.GHOST,
+                button -> {
+                    mode = FusionMode.CHIMERA;
+                    rebuildWidgets();
+                })
+                .selected(mode == FusionMode.CHIMERA)
+                .tip(Component.translatable("gui.nimm_chimera.station.mode.chimera.tip")));
+        y += 14 + 18;
 
         // Typing: cycle through the types of both parts ("Auto" = the usual head + body rule)
         StationPreviewPayload preview = preview();
         List<String> allowed = preview != null ? preview.allowedTypes() : List.of();
-        Button first = addRenderableWidget(Button.builder(typeLabel("gui.nimm_chimera.station.type1", primaryType,
-                        "gui.nimm_chimera.station.type.auto"), button -> {
+        addRenderableWidget(new ChimeraButton(x, y, w, 14, typeLabel("gui.nimm_chimera.station.type1", primaryType,
+                "gui.nimm_chimera.station.type.auto"), ChimeraButton.Style.GHOST, button -> {
                     primaryType = cycle(allowed, primaryType, null, true);
                     if (primaryType == null || primaryType.equals(secondaryType)) {
                         secondaryType = null;
                     }
                     rebuildWidgets();
                 })
-                .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                .tooltip(Tooltip.create(Component.translatable("gui.nimm_chimera.station.type.tip")))
-                .build());
-        first.active = ready && !allowed.isEmpty();
-        y += FusionScreenLayout.BUTTON + 2;
-        Button second = addRenderableWidget(Button.builder(typeLabel("gui.nimm_chimera.station.type2", secondaryType,
-                        "gui.nimm_chimera.station.type.none"), button -> {
+                .enabled(ready && !allowed.isEmpty())
+                .tip(Component.translatable("gui.nimm_chimera.station.type.tip")));
+        y += 16;
+        addRenderableWidget(new ChimeraButton(x, y, w, 14, typeLabel("gui.nimm_chimera.station.type2", secondaryType,
+                "gui.nimm_chimera.station.type.none"), ChimeraButton.Style.GHOST, button -> {
                     secondaryType = cycle(allowed, secondaryType, primaryType, true);
                     rebuildWidgets();
                 })
-                .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                .build());
-        second.active = ready && primaryType != null && allowed.size() > 1;
-        y += FusionScreenLayout.BUTTON + 14;
+                .enabled(ready && primaryType != null && allowed.size() > 1));
+        y += 14 + 18;
 
         // Nature and ability: from the head or from the body
         StationMon head = headMon();
         StationMon body = bodyMon();
         StationMon natureSource = natureFromBody ? body : head;
         StationMon abilitySource = abilityFromBody ? body : head;
-        Button nature = addRenderableWidget(Button.builder(sourceLabel("gui.fusionmon.confirm.nature",
-                        natureSource != null ? natureSource.nature() : null, natureFromBody), button -> {
+        addRenderableWidget(new ChimeraButton(x, y, w, 14, sourceLabel(natureSource != null ? natureSource.nature()
+                : null, natureFromBody), ChimeraButton.Style.GHOST, button -> {
                     natureFromBody = !natureFromBody;
                     rebuildWidgets();
                 })
-                .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                .tooltip(natureSource != null ? Tooltip.create(natureSource.natureEffect()) : null)
-                .build());
-        nature.active = ready;
-        y += FusionScreenLayout.BUTTON + 2;
-        Button ability = addRenderableWidget(Button.builder(sourceLabel("gui.fusionmon.confirm.ability",
-                        abilitySource != null ? abilitySource.ability() : null, abilityFromBody), button -> {
+                .enabled(ready)
+                .tip(natureSource != null ? Component.translatable("gui.fusionmon.confirm.nature").append(": ")
+                        .append(natureSource.natureEffect()) : null));
+        y += 16;
+        addRenderableWidget(new ChimeraButton(x, y, w, 14, sourceLabel(abilitySource != null ? abilitySource.ability()
+                : null, abilityFromBody), ChimeraButton.Style.GHOST, button -> {
                     abilityFromBody = !abilityFromBody;
                     rebuildWidgets();
                 })
-                .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                .tooltip(abilitySource != null ? Tooltip.create(abilitySource.abilityDescription()) : null)
-                .build());
-        ability.active = ready;
+                .enabled(ready)
+                .tip(abilitySource != null ? abilitySource.abilityDescription() : null));
+    }
+
+    /** What the main button would cost right now (0 = free); -1 while the price isn't known yet. */
+    private long price() {
+        StationPreviewPayload preview = preview();
+        if (free) {
+            return 0;
+        }
+        if (preview == null) {
+            return -1;
+        }
+        return mode == FusionMode.CHIMERA ? preview.priceChimera() : preview.priceHeadBody();
+    }
+
+    private boolean canPay(long price) {
+        return free || price >= 0 && balance >= price;
     }
 
     private void initActions() {
-        int y = height - M - FusionScreenLayout.BUTTON;
-        int w = 74;
+        int y = top + H - 22 - BUTTON;
         StationEntry fusion = selectedFusion();
         boolean ready = headMon() != null && bodyMon() != null && preview() != null;
+        long price = price();
 
-        // Swap sits under the three viewers
-        Button swap = addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.confirm.swap"),
-                        button -> swap())
-                .bounds(fusionX + box / 2 - 30, boxY + box + 2 * FusionScreenLayout.LINE - 8, 60, 14)
-                .build());
-        swap.active = headMon() != null && bodyMon() != null;
-
-        int x = middleX + (middleWidth - (fusion != null ? 3 : 1) * (w + 4) - (w + 4)) / 2;
+        // The footer row is centred: [swap] [fuse] [close] or [swap] [re-fuse] [separate] [back] [close]
+        List<ChimeraButton> row = new ArrayList<>();
+        row.add(new ChimeraButton(0, y, 64, BUTTON, Component.translatable("gui.fusionmon.confirm.swap"),
+                ChimeraButton.Style.GHOST, button -> swap())
+                .enabled(headMon() != null && bodyMon() != null)
+                .tip(Component.translatable("gui.nimm_chimera.station.swap.tip")));
         if (fusion == null) {
-            Button fuse = addRenderableWidget(Button.builder(
-                            Component.translatable("gui.nimm_chimera.station.fuse", injectors), button -> {
-                                FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()),
-                                        view(bodyMon()), fusionView()));
-                                send(StationActionPayload.Action.FUSE, headId, bodyId, false);
-                                answered = true;
-                                onClose();
-                            })
-                    .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                    .tooltip(Tooltip.create(Component.translatable("gui.nimm_chimera.station.fuse.tip")))
-                    .build());
-            fuse.active = ready && injectors > 0;
-            x += w + 4;
+            row.add(new ChimeraButton(0, y, 96, BUTTON, Component.translatable("gui.nimm_chimera.station.fuse_now"),
+                    ChimeraButton.Style.PRIMARY, button -> {
+                        FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
+                                fusionView()));
+                        send(StationActionPayload.Action.FUSE, headId, bodyId, false);
+                        answered = true;
+                        onClose();
+                    })
+                    .enabled(ready && canPay(price))
+                    .tip(Component.translatable(canPay(price) ? "gui.nimm_chimera.station.fuse.tip"
+                            : "gui.nimm_chimera.station.too_expensive")));
         } else {
-            Button refuse = addRenderableWidget(Button.builder(
-                            Component.translatable("gui.nimm_chimera.station.refuse"), button -> {
-                                FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()),
-                                        view(bodyMon()), fusionView()));
-                                send(StationActionPayload.Action.REFUSE, fusionId, fusionId, refuseSwapped);
-                                answered = true;
-                                onClose();
-                            })
-                    .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                    .tooltip(Tooltip.create(Component.translatable("gui.nimm_chimera.station.refuse.tip")))
-                    .build());
-            refuse.active = ready && injectors > 0;
-            x += w + 4;
-            Button separate = addRenderableWidget(Button.builder(
-                            Component.translatable(separateArmed ? "gui.nimm_chimera.station.separate.sure"
-                                    : "gui.nimm_chimera.station.separate"), button -> {
-                                if (!separateArmed) {
-                                    separateArmed = true;
-                                    rebuildWidgets();
-                                    return;
-                                }
-                                separateArmed = false;
-                                send(StationActionPayload.Action.SEPARATE, fusionId, fusionId, false);
-                                fusionId = null;
-                                rebuildWidgets();
-                            })
-                    .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                    .tooltip(Tooltip.create(Component.translatable(bodyRoom
-                            ? "gui.nimm_chimera.station.separate.tip" : "gui.nimm_chimera.station.no_room")))
-                    .build());
-            separate.active = bodyRoom && injectors > 0;
-            x += w + 4;
-            addRenderableWidget(Button.builder(Component.translatable("gui.nimm_chimera.station.back"), button -> {
+            row.add(new ChimeraButton(0, y, 80, BUTTON, Component.translatable("gui.nimm_chimera.station.refuse"),
+                    ChimeraButton.Style.PRIMARY, button -> {
+                        FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
+                                fusionView()));
+                        send(StationActionPayload.Action.REFUSE, fusionId, fusionId, refuseSwapped);
+                        answered = true;
+                        onClose();
+                    })
+                    .enabled(ready && canPay(price))
+                    .tip(Component.translatable(canPay(price) ? "gui.nimm_chimera.station.refuse.tip"
+                            : "gui.nimm_chimera.station.too_expensive")));
+            long separatePrice = free ? 0 : fusion.separatePrice();
+            row.add(new ChimeraButton(0, y, 80, BUTTON, Component.translatable(separateArmed
+                    ? "gui.nimm_chimera.station.separate.sure" : "gui.nimm_chimera.station.separate"),
+                    ChimeraButton.Style.DANGER, button -> {
+                        if (!separateArmed) {
+                            separateArmed = true;
+                            rebuildWidgets();
+                            return;
+                        }
+                        separateArmed = false;
+                        send(StationActionPayload.Action.SEPARATE, fusionId, fusionId, false);
+                        fusionId = null;
+                        rebuildWidgets();
+                    })
+                    .enabled(bodyRoom && canPay(separatePrice))
+                    .tip(bodyRoom ? Component.translatable("gui.nimm_chimera.station.separate.cost",
+                            priceText(separatePrice)) : Component.translatable("gui.nimm_chimera.station.no_room")));
+            row.add(new ChimeraButton(0, y, 80, BUTTON, Component.translatable("gui.nimm_chimera.station.back"),
+                    ChimeraButton.Style.GHOST, button -> {
                         fusionId = null;
                         selectionChanged();
-                    })
-                    .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                    .build());
-            x += w + 4;
+                    }));
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.confirm.cancel"), button -> onClose())
-                .bounds(x, y, w, FusionScreenLayout.BUTTON)
-                .build());
+        row.add(new ChimeraButton(0, y, 64, BUTTON, Component.translatable("gui.fusionmon.confirm.cancel"),
+                ChimeraButton.Style.GHOST, button -> onClose()));
+        int total = -GAP;
+        for (ChimeraButton button : row) {
+            total += button.getWidth() + GAP;
+        }
+        int x = centerX - total / 2;
+        for (ChimeraButton button : row) {
+            button.setX(x);
+            x += button.getWidth() + GAP;
+            addRenderableWidget(button);
+        }
+    }
+
+    private Component priceText(long price) {
+        if (free || price == 0) {
+            return Component.translatable("gui.nimm_chimera.station.free");
+        }
+        return Component.literal(String.format(java.util.Locale.ROOT, "%,d", price));
     }
 
     private void send(StationActionPayload.Action action, UUID head, UUID body, boolean swapped) {
@@ -495,12 +523,11 @@ public final class FusionStationScreen extends Screen {
         return Component.translatable(key, type != null ? typeName(type) : Component.translatable(emptyKey));
     }
 
-    private static Component sourceLabel(String key, Component value, boolean fromBody) {
-        MutableComponent label = Component.translatable(key).append(": ");
+    private static Component sourceLabel(Component value, boolean fromBody) {
         if (value == null) {
-            return label.append("-");
+            return Component.literal("-");
         }
-        return label.append(value).append(Component.literal(fromBody ? " (B)" : " (H)").withColor(0xAAAAAA));
+        return Component.literal(fromBody ? "B: " : "H: ").append(value);
     }
 
     private static FusionPartView view(StationMon mon) {
@@ -528,119 +555,232 @@ public final class FusionStationScreen extends Screen {
     // ---- Drawing ----
 
     @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        ChimeraUi.panel(graphics, left, top, W, H);
+        // Header: item icon, title, balance (mirrors the icon on the right)
+        graphics.renderItem(new net.minecraft.world.item.ItemStack(lab
+                ? de.nimmerland.chimera.item.ModItems.CHIMERA_LAB.get()
+                : de.nimmerland.chimera.item.ModItems.FUSION_INJECTOR.get()), left + 5, top + 3);
+        graphics.drawString(font, title, left + 24, top + 7, ChimeraUi.TEXT, false);
+        String money = free ? Component.translatable("gui.nimm_chimera.station.free_mode").getString()
+                : balance == Long.MAX_VALUE ? "" : String.format(java.util.Locale.ROOT, "%,d", balance);
+        if (!money.isEmpty()) {
+            int mx = left + W - 10 - font.width(money);
+            graphics.drawString(font, money, mx, top + 7, free ? ChimeraUi.MINT : ChimeraUi.GOLD, false);
+            if (!free) {
+                ChimeraUi.coin(graphics, mx - 8, top + 11);
+            }
+        }
+        ChimeraUi.wishLine(graphics, left + 6, top + 20, W - 12, 0x90);
+
+        // Three cards: the side ones are the same size, mirrored around the centre
+        int cardH = top + H - 30 - BUTTON - bodyTop;
+        ChimeraUi.card(graphics, leftX, bodyTop, SIDE, cardH);
+        ChimeraUi.card(graphics, rightX, bodyTop, SIDE, cardH);
+        ChimeraUi.card(graphics, midX, bodyTop, midW, cardH);
+        ChimeraUi.motto(graphics, font, centerX, top + H - 12);
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, M + 2, ACCENT);
 
-        // Party panel
-        panel(graphics, M, top, LEFT_WIDTH, M + LEFT_WIDTH, bottom - 2);
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.party"), M + 4, top + 2,
-                FusionScreenLayout.YELLOW);
-        int y = top + FusionScreenLayout.LINE + 2;
+        // Party
+        ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.party"), leftX + SIDE / 2,
+                bodyTop + 3, ChimeraUi.LAVENDER);
+        int y = bodyTop + 12;
         for (StationEntry entry : entries) {
-            renderRow(graphics, entry, M + 2, y);
+            renderRow(graphics, entry, leftX + 3, y, mouseX, mouseY);
             y += ROW;
         }
+        if (entries.isEmpty()) {
+            ChimeraUi.label(graphics, font, Component.literal("-"), leftX + SIDE / 2, y + 4, ChimeraUi.TEXT_DIM);
+        }
 
-        // Options panel
-        panel(graphics, rightX, top, RIGHT_WIDTH, rightX + RIGHT_WIDTH, bottom - 2);
-        int x = rightX + 4;
-        int lineY = top + 2;
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.mode"), x, lineY,
-                FusionScreenLayout.YELLOW);
-        lineY += FusionScreenLayout.LINE + 2 + FusionScreenLayout.BUTTON + 3;
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.typing"), x, lineY,
-                FusionScreenLayout.YELLOW);
-        lineY += 2 * FusionScreenLayout.BUTTON + 2 + 14;
-        graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.traits"), x, lineY,
-                FusionScreenLayout.YELLOW);
+        // Options
+        int ox = rightX + SIDE / 2;
+        int oy = bodyTop + 3;
+        ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.mode"), ox, oy,
+                ChimeraUi.LAVENDER);
+        oy += 9 + 14 + 9;
+        ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.typing"), ox, oy,
+                ChimeraUi.LAVENDER);
+        oy += 9 + 30 + 9;
+        ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.traits"), ox, oy,
+                ChimeraUi.LAVENDER);
+        oy += 9 + 30 + 8;
         StationPreviewPayload preview = preview();
-        int infoY = lineY + 11 + 2 * FusionScreenLayout.BUTTON + 6;
         if (mode == FusionMode.CHIMERA && preview != null) {
-            graphics.drawString(font, Component.translatable("gui.nimm_chimera.station.genome",
-                    Component.translatable("gui.nimm_chimera.rarity." + preview.rarity())), x, infoY, ACCENT);
-            infoY += FusionScreenLayout.LINE;
+            ChimeraUi.pill(graphics, font, ox, oy, Component.translatable("gui.nimm_chimera.station.genome",
+                    Component.translatable("gui.nimm_chimera.rarity." + preview.rarity())).getString(),
+                    rarityColor(preview.rarity()));
+            oy += 16;
         }
-        graphics.drawWordWrap(font, Component.translatable(mode == FusionMode.CHIMERA
-                        ? "gui.nimm_chimera.station.mode.chimera.short" : "gui.nimm_chimera.station.mode.head_body.short"),
-                x, infoY, RIGHT_WIDTH - 8, FusionScreenLayout.GRAY);
+        List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.translatable(
+                mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.mode.chimera.short"
+                        : "gui.nimm_chimera.station.mode.head_body.short"), SIDE - 10);
+        for (net.minecraft.util.FormattedCharSequence line : lines) {
+            if (oy > top + H - 34 - BUTTON) {
+                break;
+            }
+            graphics.drawString(font, line, ox - font.width(line) / 2, oy, ChimeraUi.TEXT_DIM, false);
+            oy += 9;
+        }
 
-        renderViewers(graphics, partialTick);
+        renderStage(graphics, partialTick);
     }
 
-    private void panel(GuiGraphics graphics, int x, int y, int w, int right, int bottomY) {
-        graphics.fill(x, y, right, bottomY, PANEL);
-        graphics.renderOutline(x, y, w, bottomY - y, PANEL_EDGE);
+    private static int rarityColor(String rarity) {
+        return switch (rarity) {
+            case "uncommon" -> ChimeraUi.MINT;
+            case "rare" -> ChimeraUi.BLUE;
+            case "epic" -> ChimeraUi.LAVENDER;
+            case "legendary" -> ChimeraUi.GOLD;
+            default -> ChimeraUi.TEXT_SOFT;
+        };
     }
 
-    private void renderRow(GuiGraphics graphics, StationEntry entry, int x, int y) {
-        boolean selected = entry.id().equals(fusionId) || entry.id().equals(headId) || entry.id().equals(bodyId);
-        if (selected) {
-            graphics.fill(x, y, x + LEFT_WIDTH - 4, y + ROW - 2, 0x40B98CFF);
-        }
+    private void renderRow(GuiGraphics graphics, StationEntry entry, int x, int y, int mouseX, int mouseY) {
+        boolean selected = entry.id().equals(fusionId)
+                || fusionId == null && (entry.id().equals(headId) || entry.id().equals(bodyId));
+        int w = SIDE - 6;
+        boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + ROW - 2;
+        ChimeraUi.round(graphics, x, y, w, ROW - 2, selected ? ChimeraUi.CARD_SELECTED
+                : hover ? ChimeraUi.CARD_HOVER : ChimeraUi.CARD);
         FusionPartView view = entry.mon().view();
-        int nameWidth = LEFT_WIDTH - 46;
-        graphics.drawString(font, FusionScreenLayout.fit(font, view.name(), nameWidth), x + 2, y + 2,
-                entry.fusion() ? ACCENT : FusionScreenLayout.WHITE);
-        // Types as small coloured bars, level beside them
-        int barX = x + 2;
+        int nameWidth = w - (entry.fusion() ? 36 : 36);
+        graphics.drawString(font, FusionScreenLayout.fit(font, view.name(), nameWidth), x + 4, y + 3,
+                entry.fusion() ? ChimeraUi.LAVENDER : ChimeraUi.TEXT, false);
+        int barX = x + 4;
         for (String id : entry.mon().typeIds()) {
             ElementalType type = ElementalTypes.get(id);
             int color = type != null ? 0xFF000000 | type.getHue() : 0xFF777777;
-            graphics.fill(barX, y + 12, barX + 14, y + 16, color);
-            barX += 16;
+            ChimeraUi.round(graphics, barX, y + 14, 12, 4, color);
+            barX += 14;
         }
-        graphics.drawString(font, Component.translatable("gui.fusionmon.level", view.level()), barX + 2, y + 11,
-                FusionScreenLayout.GRAY, false);
-        String badge = entry.id().equals(headId) && fusionId == null ? "H"
-                : entry.id().equals(bodyId) && fusionId == null ? "B" : null;
-        if (badge != null) {
-            graphics.drawString(font, badge, x + nameWidth + 2, y + 2, FusionScreenLayout.YELLOW);
-        }
+        graphics.drawString(font, Component.translatable("gui.fusionmon.level", view.level()), barX + 2, y + 12,
+                ChimeraUi.TEXT_DIM, false);
     }
 
-    private void renderViewers(GuiGraphics graphics, float partialTick) {
+    private void renderStage(GuiGraphics graphics, float partialTick) {
         StationMon head = headMon();
         StationMon body = bodyMon();
         FusionPartView fusion = fusionView();
         StationPreviewPayload preview = preview();
         boolean hidden = preview != null && !preview.preview().discovered();
+        int small = small();
 
-        graphics.drawCenteredString(font, Component.translatable("gui.fusionmon.part.head"), headX + side / 2,
-                sideY - FusionScreenLayout.LINE, FusionScreenLayout.YELLOW);
-        graphics.drawCenteredString(font, Component.translatable("gui.fusionmon.part.body"), bodyX + side / 2,
-                sideY - FusionScreenLayout.LINE, FusionScreenLayout.YELLOW);
-        viewer(graphics, headViewport, head != null ? head.view() : null, headState, headX, sideY, side,
-                partialTick, false, "gui.nimm_chimera.station.pick_head");
-        viewer(graphics, fusionViewport, fusion, fusionState, fusionX, boxY, box, partialTick, hidden,
-                head != null && body != null ? "gui.nimm_chimera.station.loading" : "gui.nimm_chimera.station.pick");
-        viewer(graphics, bodyViewport, body != null ? body.view() : null, bodyState, bodyX, sideY, side,
-                partialTick, false, "gui.nimm_chimera.station.pick_body");
-        int arrowY = sideY + side / 2 - font.lineHeight / 2;
-        graphics.drawCenteredString(font, "→", (headX + side + fusionX) / 2, arrowY, FusionScreenLayout.GRAY);
-        graphics.drawCenteredString(font, "←", (fusionX + box + bodyX) / 2, arrowY, FusionScreenLayout.GRAY);
+        ChimeraUi.label(graphics, font, Component.translatable("gui.fusionmon.part.head"), headX + small / 2,
+                sideY - 11, ChimeraUi.BLUE);
+        ChimeraUi.label(graphics, font, Component.translatable("gui.nimm_chimera.station.result"), centerX,
+                bodyTop + 3, ChimeraUi.LAVENDER);
+        ChimeraUi.label(graphics, font, Component.translatable("gui.fusionmon.part.body"), bodyX + small / 2,
+                sideY - 11, ChimeraUi.MINT);
 
-        int labelY = boxY + box + 3;
-        label(graphics, head != null ? head.view() : null, headX + side / 2, labelY, side + 10, false);
-        label(graphics, fusion, fusionX + box / 2, labelY, box + 10, hidden);
-        label(graphics, body != null ? body.view() : null, bodyX + side / 2, labelY, side + 10, false);
+        // The helix joins head -> fusion <- body, behind the boxes
+        int helixY = sideY + small / 2;
+        ChimeraUi.helix(graphics, headX + small, fusionX, helixY, 4, head != null ? 1F : 0.35F);
+        ChimeraUi.helix(graphics, fusionX + BIG, bodyX, helixY, 4, body != null ? 1F : 0.35F);
 
+        viewer(graphics, headViewport, head != null ? head.view() : null, headState, headX, sideY, small,
+                partialTick, false, ChimeraUi.BLUE, "gui.nimm_chimera.station.pick_head");
+        viewer(graphics, fusionViewport, fusion, fusionState, fusionX, fusionY, BIG, partialTick, hidden,
+                ChimeraUi.LAVENDER, head != null && body != null ? "gui.nimm_chimera.station.loading"
+                        : "gui.nimm_chimera.station.pick");
+        viewer(graphics, bodyViewport, body != null ? body.view() : null, bodyState, bodyX, sideY, small,
+                partialTick, false, ChimeraUi.MINT, "gui.nimm_chimera.station.pick_body");
+
+        int labelY = fusionY + BIG + 4;
+        label(graphics, head != null ? head.view() : null, headX + small / 2, labelY, small + 20, false);
+        label(graphics, fusion, centerX, labelY, BIG + 20, hidden);
+        label(graphics, body != null ? body.view() : null, bodyX + small / 2, labelY, small + 20, false);
+
+        int statsY = fusionY + BIG + 28;
         if (preview != null) {
-            FusionScreenLayout.renderStats(graphics, font, preview.preview().baseStats(),
-                    middleX + middleWidth / 2, statsY, middleWidth, hidden);
+            renderStats(graphics, preview.preview().baseStats(), statsY, hidden);
+        }
+
+        // Price, centred above the buttons
+        long price = price();
+        int priceY = top + H - 30 - BUTTON - 16;
+        if (selectedFusion() != null || head != null && body != null) {
+            if (price < 0) {
+                ChimeraUi.pill(graphics, font, centerX, priceY, "...", ChimeraUi.TEXT_DIM);
+            } else {
+                String text = Component.translatable(selectedFusion() != null ? "gui.nimm_chimera.station.price_refuse"
+                        : "gui.nimm_chimera.station.price", priceText(price)).getString();
+                int w = ChimeraUi.pill(graphics, font, centerX + 5, priceY, text,
+                        canPay(price) ? (free ? ChimeraUi.MINT : ChimeraUi.GOLD) : ChimeraUi.ROSE);
+                if (!free && price > 0) {
+                    ChimeraUi.coin(graphics, centerX + 5 - w / 2 - 7, priceY + 6);
+                }
+            }
         }
     }
 
+    /**
+     * Base stats in two mirrored columns of three (HP/Atk/Def | SpA/SpD/Spe): name and number on the outside, bars
+     * growing from the centre line outwards, so both halves are exact mirror images.
+     */
+    private void renderStats(GuiGraphics graphics, List<Integer> stats, int y, boolean hidden) {
+        String[] names = {"HP", "Atk", "Def", "SpA", "SpD", "Spe"};
+        int text = 40;
+        int barMax = midW / 2 - 8 - text;
+        for (int i = 0; i < Math.min(6, stats.size()); i++) {
+            int rowY = y + (i % 3) * 9;
+            int value = hidden ? 0 : stats.get(i);
+            int length = Math.max(1, Math.min(barMax, value * barMax / 180));
+            int color = statColor(value);
+            String number = hidden ? "?" : String.valueOf(value);
+            if (i < 3) {
+                int barRight = centerX - 3;
+                int barLeft = barRight - barMax;
+                ChimeraUi.round(graphics, barLeft, rowY + 2, barMax, 4, 0x22FFFFFF);
+                ChimeraUi.round(graphics, barRight - length, rowY + 2, length, 4, color);
+                graphics.drawString(font, number, barLeft - 3 - font.width(number), rowY, ChimeraUi.TEXT, false);
+                graphics.drawString(font, names[i], barLeft - text, rowY, ChimeraUi.TEXT_DIM, false);
+            } else {
+                int barLeft = centerX + 3;
+                int barRight = barLeft + barMax;
+                ChimeraUi.round(graphics, barLeft, rowY + 2, barMax, 4, 0x22FFFFFF);
+                ChimeraUi.round(graphics, barLeft, rowY + 2, length, 4, color);
+                graphics.drawString(font, number, barRight + 3, rowY, ChimeraUi.TEXT, false);
+                graphics.drawString(font, names[i], barRight + text - font.width(names[i]), rowY,
+                        ChimeraUi.TEXT_DIM, false);
+            }
+        }
+    }
+
+    private static int statColor(int value) {
+        if (value >= 120) {
+            return ChimeraUi.MINT;
+        }
+        if (value >= 90) {
+            return ChimeraUi.BLUE;
+        }
+        if (value >= 60) {
+            return ChimeraUi.LAVENDER;
+        }
+        return ChimeraUi.ROSE;
+    }
+
     private void viewer(GuiGraphics graphics, ModelViewport viewport, FusionPartView view, FloatingState state, int x,
-                        int y, int size, float partialTick, boolean silhouette, String emptyKey) {
+                        int y, int size, float partialTick, boolean silhouette, int accent, String emptyKey) {
+        ChimeraUi.round(graphics, x, y, size, size, 0x99090A1E);
+        ChimeraUi.outline(graphics, x, y, size, size, ChimeraUi.alpha(accent, view != null ? 0.8F : 0.3F));
         if (view == null) {
-            graphics.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF555555);
-            graphics.fill(x, y, x + size, y + size, 0xFF000000);
-            graphics.drawWordWrap(font, Component.translatable(emptyKey), x + 4, y + size / 2 - 8, size - 8,
-                    FusionScreenLayout.GRAY);
+            List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.translatable(emptyKey),
+                    size - 6);
+            int ly = y + size / 2 - lines.size() * 9 / 2;
+            for (net.minecraft.util.FormattedCharSequence line : lines) {
+                graphics.drawString(font, line, x + size / 2 - font.width(line) / 2, ly, ChimeraUi.TEXT_DIM, false);
+                ly += 9;
+            }
             return;
         }
-        viewport.render(graphics, view.model(), state, "", x, y, size, partialTick, null, null, silhouette);
+        viewport.render(graphics, view.model(), state, "", x + 1, y + 1, size - 2, partialTick, null, null,
+                silhouette);
     }
 
     private void label(GuiGraphics graphics, FusionPartView view, int x, int y, int maxWidth, boolean hidden) {
@@ -648,28 +788,26 @@ public final class FusionStationScreen extends Screen {
             return;
         }
         Component name = hidden ? Component.translatable("gui.fusionmon.confirm.unknown")
-                : view.name().copy().append(Component.literal(" ")
-                .append(Component.translatable("gui.fusionmon.level", view.level()))
-                .withColor(FusionScreenLayout.GRAY));
-        graphics.drawCenteredString(font, FusionScreenLayout.fit(font, name, maxWidth), x, y,
-                FusionScreenLayout.WHITE);
+                : view.name().copy().append(Component.literal(" ").append(Component.translatable(
+                "gui.fusionmon.level", view.level())).withColor(ChimeraUi.TEXT_DIM));
+        Component fitted = FusionScreenLayout.fit(font, name, maxWidth);
+        graphics.drawString(font, fitted, x - font.width(fitted) / 2, y, ChimeraUi.TEXT, false);
         if (!hidden) {
-            graphics.drawCenteredString(font, FusionScreenLayout.fit(font,
-                    FusionScreenLayout.joinTypes(view.types()), maxWidth), x, y + FusionScreenLayout.LINE,
-                    FusionScreenLayout.GRAY);
+            Component types = FusionScreenLayout.fit(font, FusionScreenLayout.joinTypes(view.types()), maxWidth);
+            graphics.drawString(font, types, x - font.width(types) / 2, y + 10, ChimeraUi.TEXT_SOFT, false);
         }
     }
 
     // ---- Mouse: each viewer turns and zooms on its own ----
 
     private ModelViewport viewportAt(double x, double y) {
-        if (inside(x, y, headX, sideY, side)) {
+        if (inside(x, y, headX, sideY, small())) {
             return headViewport;
         }
-        if (inside(x, y, fusionX, boxY, box)) {
+        if (inside(x, y, fusionX, fusionY, BIG)) {
             return fusionViewport;
         }
-        if (inside(x, y, bodyX, sideY, side)) {
+        if (inside(x, y, bodyX, sideY, small())) {
             return bodyViewport;
         }
         return null;

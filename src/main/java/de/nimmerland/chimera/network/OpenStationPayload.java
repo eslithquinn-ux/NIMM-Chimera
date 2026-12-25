@@ -15,7 +15,12 @@ import java.util.List;
  * Server to client: open (or refresh, if it is already open) the Fusion Station with the player's party.
  * bodyRoom: whether separating has room for the body (party or PC). injectors: Fusion Injectors in the inventory.
  */
-public record OpenStationPayload(List<StationEntry> entries, boolean bodyRoom, int injectors, boolean refresh)
+/**
+ * balance: the player's Poke dollars (Long.MAX_VALUE without CobbleDollars); free: creative mode or no economy;
+ * lab: opened from a Chimera Lab (false = Fusion Injector).
+ */
+public record OpenStationPayload(List<StationEntry> entries, boolean bodyRoom, long balance, boolean free,
+                                 boolean lab, boolean refresh)
         implements CustomPacketPayload {
 
     public static final Type<OpenStationPayload> TYPE = new Type<>(Chimera.id("open_station"));
@@ -28,7 +33,9 @@ public record OpenStationPayload(List<StationEntry> entries, boolean bodyRoom, i
             entry.write(buf);
         }
         buf.writeBoolean(bodyRoom);
-        buf.writeVarInt(injectors);
+        buf.writeVarLong(balance);
+        buf.writeBoolean(free);
+        buf.writeBoolean(lab);
         buf.writeBoolean(refresh);
     }
 
@@ -38,7 +45,8 @@ public record OpenStationPayload(List<StationEntry> entries, boolean bodyRoom, i
         for (int i = 0; i < count; i++) {
             entries.add(StationEntry.read(buf));
         }
-        return new OpenStationPayload(entries, buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+        return new OpenStationPayload(entries, buf.readBoolean(), buf.readVarLong(), buf.readBoolean(), buf.readBoolean(),
+                buf.readBoolean());
     }
 
     @Override

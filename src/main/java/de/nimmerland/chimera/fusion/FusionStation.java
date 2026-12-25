@@ -24,7 +24,13 @@ import de.nimmerland.chimera.network.StationEntry;
 import de.nimmerland.chimera.network.StationMon;
 import de.nimmerland.chimera.network.StationPreviewPayload;
 import de.nimmerland.chimera.network.StationPreviewRequestPayload;
+import de.nimmerland.chimera.block.ModBlocks;
+import de.nimmerland.chimera.economy.CobbleDollars;
+import de.nimmerland.chimera.economy.FusionPrice;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -45,8 +51,16 @@ import java.util.UUID;
  */
 public final class FusionStation {
 
-    /** Players with the station open: requests from anyone else are ignored. */
-    private static final Set<UUID> OPEN = new HashSet<>();
+    /**
+     * Players with the station open, and where they opened it: a Chimera Lab (its core block, checked again on every
+     * button: still there, same dimension, within reach) or a Fusion Injector (lab == null: they must still carry
+     * one). Requests from anyone else are ignored.
+     */
+    private record Source(BlockPos lab, ResourceKey<Level> dimension) {
+    }
+
+    private static final Map<UUID, Source> OPEN = new HashMap<>();
+    private static final double LAB_REACH_SQ = 8 * 8;
     /** Preview rate limit: game time of the window start and requests in it, per player. */
     private static final Map<UUID, long[]> PREVIEW_WINDOW = new HashMap<>();
     private static final int PREVIEWS_PER_SECOND = 8;
@@ -54,7 +68,17 @@ public final class FusionStation {
     private FusionStation() {
     }
 
+    /** From the Fusion Injector. */
     public static void open(ServerPlayer player) {
+        open(player, new Source(null, null));
+    }
+
+    /** From a Chimera Lab (its core block). */
+    public static void openLab(ServerPlayer player, BlockPos core) {
+        open(player, new Source(core.immutable(), player.level().dimension()));
+    }
+
+    private static void open(ServerPlayer player, Source source) {
         if (BattleRegistry.getBattleByParticipatingPlayer(player) != null) {
             player.sendSystemMessage(Component.translatable("message.fusionmon.in_battle"));
             return;
@@ -68,7 +92,7 @@ public final class FusionStation {
             return;
         }
         FusionSelection.forget(player);
-        OPEN.add(player.getUUID());
+        OPEN.put(player.getUUID(), source);
         ModNetworking.send(player, payload(player, false));
     }
 
@@ -78,7 +102,7 @@ public final class FusionStation {
     }
 
     private static void refresh(ServerPlayer player) {
-        if (OPEN.contains(player.getUUID())) {
+        if (OPEN.containsKey(player.getUUID())) {
             ModNetworking.send(player, payload(player, true));
         }
     }
@@ -88,23 +112,27 @@ public final class FusionStation {
         for (Pokemon pokemon : FusionSelection.partyOf(player)) {
             StationMon mon = mon(pokemon);
             if (!FusionData.isFusion(pokemon)) {
-                entries.add(new StationEntry(pokemon.getUuid(), mon, false, 0, "", null, null));
+                entries.add(new StationEntry(pokemon.getUuid(), mon, false, 0, "", null, null, 0));
                 continue;
             }
             // Its parts as they come out (with the experience gained as a fusion), quietly: a fusion whose parts
             // can't be read is listed as a plain Pokémon (nothing to separate)
             FusionService.Parts parts = FusionService.readPartsQuietly(player, pokemon);
             if (parts == null) {
-                entries.add(new StationEntry(pokemon.getUuid(), mon, false, 0, "", null, null));
+                entries.add(new StationEntry(pokemon.getUuid(), mon, false, 0, "", null, null, 0));
                 continue;
             }
             FusionService.giveFusionExperience(pokemon, parts);
             ChimeraGenome genome = ChimeraGenomeStorage.read(pokemon);
-            entries.add(new StationEntry(pokemon.getUuid(), mon, true, ChimeraOptions.mode(pokemon).ordinal(),
-                    genome != null ? genome.rarity().id() : "", mon(parts.head()), mon(parts.body())));
+            FusionMode mode = ChimeraOptions.mode(pokemon);
+            long separate = free(player) ? 0
+                    : FusionPrice.separate(price(player, parts.head(), parts.body(), mode, genome));
+            entries.add(new StationEntry(pokemon.getUuid(), mon, true, mode.ordinal(),
+                    genome != null ? genome.rarity().id() : "", mon(parts.head()), mon(parts.body()), separate));
         }
-        return new OpenStationPayload(entries, FusionService.hasRoomForBody(player), countInjectors(player),
-                refresh);
+        Source source = OPEN.get(player.getUUID());
+        return new OpenStationPayload(entries, FusionService.hasRoomForBody(player),
+                CobbleDollars.balance(player), free(player), source != null && source.lab != null, refresh);
     }
 
     private static StationMon mon(Pokemon pokemon) {
@@ -119,28 +147,53 @@ public final class FusionStation {
                 Component.translatable(pokemon.getAbility().getDescription()));
     }
 
-    private static int countInjectors(ServerPlayer player) {
-        if (player.getAbilities().instabuild) {
-            return 99;
+    /** Creative mode, or a server without CobbleDollars: fusing costs nothing. */
+    private static boolean free(ServerPlayer player) {
+        return player.getAbilities().instabuild || !CobbleDollars.available();
+    }
+
+    private static long price(ServerPlayer player, Pokemon head, Pokemon body, FusionMode mode,
+                              ChimeraGenome genome) {
+        if (free(player)) {
+            return 0;
         }
-        int count = 0;
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(ModItems.FUSION_INJECTOR.get())) {
-                count += stack.getCount();
-            }
+        int total = 0;
+        for (int stat : FusionSelection.preview(player, head, body).baseStats()) {
+            total += stat;
         }
-        for (ItemStack stack : player.getInventory().offhand) {
-            if (stack.is(ModItems.FUSION_INJECTOR.get())) {
-                count += stack.getCount();
-            }
+        return FusionPrice.fuse(head, body, total, mode, genome);
+    }
+
+    /** Still at the Lab (or still carrying an injector)? */
+    private static boolean sourceValid(ServerPlayer player) {
+        Source source = OPEN.get(player.getUUID());
+        if (source == null) {
+            return false;
         }
-        return count;
+        if (source.lab == null) {
+            return FusionInjectorItem.findInjector(player) != null;
+        }
+        return player.level().dimension() == source.dimension
+                && player.level().isLoaded(source.lab)
+                && player.level().getBlockState(source.lab).is(ModBlocks.CHIMERA_LAB.get())
+                && player.distanceToSqr(source.lab.getCenter()) <= LAB_REACH_SQ;
+    }
+
+    /** Takes the price, or tells the player what's missing. */
+    private static boolean pay(ServerPlayer player, long price) {
+        if (CobbleDollars.charge(player, price)) {
+            return true;
+        }
+        player.sendSystemMessage(Component.translatable("message.nimm_chimera.not_enough_money",
+                FusionPrice.format(price), FusionPrice.format(CobbleDollars.balance(player)))
+                .withStyle(net.minecraft.ChatFormatting.RED));
+        return false;
     }
 
     // ---- Preview ----
 
     public static void handlePreview(ServerPlayer player, StationPreviewRequestPayload request) {
-        if (!OPEN.contains(player.getUUID()) || !allowPreview(player)) {
+        if (!OPEN.containsKey(player.getUUID()) || !allowPreview(player)) {
             return;
         }
         Pair pair = resolve(player, request.headId(), request.bodyId(), request.refuse(), request.swapped(), true);
@@ -163,8 +216,14 @@ public final class FusionStation {
         for (ElementalType type : ChimeraOptions.allowedTypes(pair.head, pair.body)) {
             allowed.add(type.getName());
         }
+        long headBody = price(player, pair.head, pair.body, FusionMode.HEAD_BODY, null);
+        long chimeraPrice = price(player, pair.head, pair.body, FusionMode.CHIMERA, genome);
+        if (request.refuse()) {
+            headBody = FusionPrice.refuse(headBody);
+            chimeraPrice = FusionPrice.refuse(chimeraPrice);
+        }
         ModNetworking.send(player, new StationPreviewPayload(request.requestId(), preview, chimera, allowed,
-                genome.rarity().id()));
+                genome.rarity().id(), headBody, chimeraPrice));
     }
 
     private static boolean allowPreview(ServerPlayer player) {
@@ -225,7 +284,12 @@ public final class FusionStation {
             forget(player);
             return;
         }
-        if (!OPEN.contains(player.getUUID())) {
+        if (!OPEN.containsKey(player.getUUID())) {
+            return;
+        }
+        if (!sourceValid(player)) {
+            player.sendSystemMessage(Component.translatable("message.nimm_chimera.station_gone"));
+            forget(player);
             return;
         }
         if (BattleRegistry.getBattleByParticipatingPlayer(player) != null) {
@@ -267,10 +331,12 @@ public final class FusionStation {
             return;
         }
         FusionService.Options options = options(player, action, head, body);
-        if (!FusionInjectorItem.consumeOne(player)) {
-            player.sendSystemMessage(Component.translatable("message.fusionmon.no_injector"));
+        long price = price(player, head, body, options.mode(), options.genome());
+        if (!pay(player, price)) {
             return;
         }
+        options = options.withPaid(price);
+        FusionService.Options paidOptions = options;
         // The screen closes for the animation: the station is done until the injector is used again
         forget(player);
         boolean natureFromBody = action.natureFromBody();
@@ -279,7 +345,7 @@ public final class FusionStation {
             UUID headId = head.getUuid();
             UUID bodyId = body.getUuid();
             FusionWorldAnimation.start(player, head, body, () -> FusionSelection.fuseAfterAnimation(player, headId,
-                    bodyId, natureFromBody, abilityFromBody, options));
+                    bodyId, natureFromBody, abilityFromBody, paidOptions));
             ModNetworking.send(player, new FusionResultPayload(true));
             return;
         }
@@ -298,8 +364,7 @@ public final class FusionStation {
             return;
         }
         FusionService.Options options = options(player, action, pair.head, pair.body);
-        if (!FusionInjectorItem.useOne(player, FusionConfig.reverseConsumesInjector())) {
-            player.sendSystemMessage(Component.translatable("message.fusionmon.no_injector"));
+        if (!pay(player, FusionPrice.refuse(price(player, pair.head, pair.body, options.mode(), options.genome())))) {
             return;
         }
         forget(player);
@@ -327,8 +392,8 @@ public final class FusionStation {
             refresh(player);
             return;
         }
-        if (!FusionInjectorItem.useOne(player, FusionConfig.unfuseConsumesInjector())) {
-            player.sendSystemMessage(Component.translatable("message.fusionmon.no_injector"));
+        if (!pay(player, FusionPrice.separate(price(player, parts.head(), parts.body(), ChimeraOptions.mode(fused),
+                ChimeraGenomeStorage.read(fused))))) {
             return;
         }
         Component fusedName = fused.getDisplayName(false);

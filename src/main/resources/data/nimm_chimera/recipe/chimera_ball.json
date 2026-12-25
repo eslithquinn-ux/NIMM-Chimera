@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " U ",
+    "UEU",
+    " U "
+  ],
+  "key": {
+    "U": {
+      "item": "cobblemon:ultra_ball"
+    },
+    "E": {
+      "item": "minecraft:echo_shard"
+    }
+  },
+  "result": {
+    "id": "nimm_chimera:chimera_ball",
+    "count": 4
+  }
+}

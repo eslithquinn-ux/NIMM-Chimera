@@ -9,28 +9,74 @@ Every Chimera is built from a **host** (body, skeleton, animations) and a **dono
 colours). A permanent genetic seed decides which traits get inherited, so the same two Pokémon can give
 different Chimeras.
 
-## Fusion Station (v0.3.0)
+## Chimera Lab (v0.4.0)
 
-Right-click the **Fusion Injector** to open the **Fusion Station**: one screen for everything.
+Chimera replaces **Project Fusion** on Nimmerland. Fusing happens at the **Chimera Lab**, a 3 wide x 2 tall machine
+(placed as one block), or anywhere with the **Fusion Injector**, its portable version. Both open the same screen and
+**cost Poké dollars** (CobbleDollars). Search **fusion** in EMI/JEI to find everything (tooltip line, and the item
+tag `#nimm_chimera:fusion`).
 
-- **Party list (left):** press **H** or **B** on any Pokémon to make it the head or the body. Any order you like;
-  **⇄ Swap** flips them.
-- **Preview (middle):** head → fusion ← body in 3D (drag to turn, scroll to zoom), name, typing and base stats.
-  Fusions you have never made show as a silhouette until you make them (Fusion Album).
-- **Fusion mode (right):**
-  - **✦ Chimera:** a genome decides which of the donor's parts grow on the body (see Genome below). The genome is
-    fixed for each head + body pair in a world, so the preview shows exactly what you get, and separating and fusing
-    again can't reroll it. Swapping head and body is a new pair with its own genome.
-  - **Head / Body:** the classic fusion, the head on the body with every part that fits, no genome.
-- **Typing:** pick Type 1 and Type 2 from the types of both Pokémon, or leave it on **Auto** (head's first type +
-  body's type). The picked typing is used everywhere, battles included. The server only accepts types the two
-  Pokémon really have.
-- **Nature and ability:** each from the head (H) or the body (B).
-- **Fuse** uses one injector (the number on the button is how many you have).
-- **Edit** on a fusion in the list: **Separate** it (needs a second click to confirm, and room for the body), or
-  **Re-fuse** its two parts with a new order, mode, typing, nature or ability.
-- Server owners who want the old step-by-step pickers back: `"classicSelector": true` in `config/nimm_chimera.json`.
-- Sneak + right-click still opens the Fusion Album.
+| Recipe | Pattern |
+|---|---|
+| **Helix Core** | diamond block in the middle, echo shards in the corners, amethyst shards on the sides |
+| **Chimera Lab** | tinted glass / Helix Core / tinted glass, netherite ingot / Cobblemon Healing Machine / netherite ingot, 3 iron blocks |
+| **Fusion Injector** | echo shard on top, amethyst / diamond / amethyst, netherite ingot handle at the bottom (reusable, not used up) |
+| **Chimera Ball** x4 | 4 Ultra Balls around 1 echo shard |
+
+**The screen** is a fixed, centred window in the NIMM Mail look (night sky, Wish colours), mirror-symmetrical:
+
+- **Party (left):** press **H** or **B** on any Pokémon to make it the head or the body; **Edit** opens a fusion.
+- **Fusion (centre):** head → fusion ← body in 3D, joined by a DNA helix (drag to turn, scroll to zoom); names,
+  typing, base stats and the **price**. Fusions you never made show as a silhouette.
+- **Options (right):**
+  - **Head/Body:** like Project Fusion's colour fusions. The fusion has the **body's model and animations,
+    painted in the head's colours** (palette matching). Nothing is grafted, so it works with every model.
+  - **Chimera:** random body-part genes. The genome (fixed per head + body pair, so preview = result, no reroll)
+    picks which of the donor's parts grow on the body. **The head is a gene too**: Common 1 gene, Uncommon 2,
+    Rare 3, Epic 4, Legendary all that fit. Head accessories (horns, ears, manes) come with the head gene.
+  - Typing (Auto or any two types of the parts), nature and ability (from head or body), genome rarity.
+- **Footer:** Swap, Fuse (or Re-fuse / Separate / Back on a fusion), Close.
+- **Separating is always free.** Re-fusing costs part of a fusion's price (`refusePercent`).
+- Creative mode is free. Without CobbleDollars installed, fusing is free.
+- Sneak + right-click with the injector still opens the Fusion Album.
+
+### Prices
+
+Very expensive on purpose, and every number is in `config/nimm_chimera_prices.json`:
+
+```
+price = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
+        x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x Chimera rarity
+clamped to min .. max (default 25,000 .. 10,000,000), rounded
+```
+
+Defaults: base 50,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8. Two
+level 50 commons cost around 100,000; two level 100 legendaries hit the 10 million cap. The server checks and takes
+the money in one step when you press Fuse, and gives it back if the fusion can't happen after the animation.
+
+### Chimera Ball
+
+A Cobblemon Poké Ball in the Lab's look. Its only perk: **3x catch rate on every Pokémon** (an Ultra Ball is 2x).
+Pokémon caught in Project Fusion's Fusion Ball show the Chimera Ball once PF is removed.
+
+## Replacing Project Fusion (v0.4.0)
+
+Remove the Project Fusion jar and add Chimera. Everything happens when chunks and players load, so nothing scans the
+world and there's no lag spike:
+
+- **PF fusions** in a player's party and PCs become **Chimera Head/Body fusions** when they log in (same slot, same
+  level, nickname, moves, friendship, held item, ball and id).
+- **PF Fusers become Chimera Labs** on the same spot, facing the same way. Pokémon inside go to the owner's **PC**
+  (also while they're offline). A finished fusion comes back once; otherwise head and body. Each one is removed
+  from the machine as soon as it's in the PC, so nothing is copied or lost. If the PC is full or the owner unknown,
+  the machine waits and tries again later. If a Lab doesn't fit, a barrel with the Lab item stands there.
+- **Mutation Chambers** become barrels with everything that was inside.
+- **Every other PF block, item and fluid** becomes a vanilla one (ores → stone, splicestone → stone family,
+  chimerite gear → netherite gear with enchantments and trims kept, fluids → water...). The full list is in
+  `config/nimm_chimera_pf_replacements.json`, written on first start; edit a line to change it.
+- Wild fusion spawns, ores, liquids, genomes and the Geneticist villager are gone (villagers become jobless).
+- With Project Fusion still installed, none of this runs, so both can sit in a test pack.
+- **Before the switch:** back up the world and try it on a copy first.
 
 ## Megas and Soulbond on fusions (v0.3.1)
 
@@ -122,10 +168,10 @@ Models graft best with these bone names (Blockbench group names): `head`, `neck`
 
 1. **v0.1 Engine on NeoForge:** fusion engine running on NeoForge with Cobblemon 1.8.4.
 2. **v0.2 Genome + "make it better"**: see above. v0.2.1 adds `head_bone` / `tail_bone` and `/chimera scan`.
-3. **v0.3 Fusion Station** (this version): all-in-one screen, Chimera / Head-Body modes, custom typing, safe
-   fallback grafts. Next: visual genetics (markings, emissives, particles, auras).
-4. **v0.4 Machines:** Chimera Fuser, Genetic Stabilizer, reroll, trait locking.
-5. **v0.5 Wild Chimeras:** spawning, biome donors, notifications.
+3. **v0.3 Fusion Station:** all-in-one screen, Chimera / Head-Body modes, custom typing, safe fallback grafts.
+4. **v0.4 Chimera Lab** (this version): Lab machine, Poké dollar prices, PF-style colour fusions, head as a gene,
+   Chimera Ball, Project Fusion switch-over, NIMM Mail style screen.
+5. No wild fusion spawns (Es, 2026-12-25).
 6. **v0.6 Nimmermore:** Astral, Lucid, Fakemon, Alpha, Mega and Dreambond support.
 7. **v1.0:** multiplayer testing and docs.
 
@@ -135,16 +181,25 @@ Performance is the top priority for Chimera, as for every Nimmerland mod. The se
 Pokémon: genetics only run when something is fused, spawned or inspected, and normal Pokémon cost nothing. Visuals
 are built once per Chimera on the client and cached. The Fusion Station sends nothing while you look at it: one
 small preview request per pair you pick (cached, and capped at 8 per second per player on the server), and nothing
-ticks while it is open. Every version is tested for server lag (spark) before it goes
+ticks while it is open. The Chimera Lab has no block entity and never ticks: its hologram helix is an animated
+texture. Prices are only worked out when you pick a pair or press a button. The Project Fusion switch-over works
+as chunks and players load (one scheduled tick per old machine, one look through a player's party and PCs at login),
+never by scanning the world. Every version is tested for server lag (spark) before it goes
 on the live server, and anything that lags gets reworked until it runs smooth.
 
 ## Testing before the live server
 
-1. **Singleplayer** (copy of the Prism instance): boots, log shows `0 sin aplicar` (all hooks attached), Fusion
-   Station (fuse in both modes, pick typing and check it in a battle, swap, separate, re-fuse), look and animations, genome via `/fusionmon info`, survives relog / PC / evolution, `/chimera scan`.
-2. **Test server with 2 players:** both see the same look, trading keeps look and seed with no duplication,
+1. **Singleplayer** (copy of the Prism instance): boots, log shows `0 sin aplicar` (all hooks attached), craft and
+   place the Chimera Lab (all 4 directions, breaking any part drops it once), the screen (fuse in both modes, prices
+   with and without enough money, creative free, separate free, swap, re-fuse, typing in a battle), Head/Body colour
+   look on several models, Chimera head gene, Chimera Ball catch, injector away from the Lab, genome via
+   `/fusionmon info`, survives relog / PC / evolution, `/chimera scan`.
+2. **Project Fusion switch-over on a copy of the live world:** party/PC fusions converted, a Fuser with Pokémon inside
+   (owner online and offline), a Mutation Chamber with items, PF blocks in a build, PF items in chests and inventories,
+   a Fusion Ball Pokémon.
+3. **Test server with 2 players:** both see the same look, trading keeps look and seed with no duplication,
    **spark profile shows no extra tick lag** with several Chimeras out.
-3. **Release:** back up the world, then add Chimera to the client pack and the server at the same time.
+4. **Release:** back up the world, then add Chimera to the client pack and the server at the same time.
 
 ## Building
 

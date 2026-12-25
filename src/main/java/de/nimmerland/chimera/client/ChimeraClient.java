@@ -99,6 +99,19 @@ public class ChimeraClient {
 		};
 		ServerRules.init();
 		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> ServerRules.reset());
+		// "Fusion" in the tooltip: EMI/JEI search tooltips, so typing "fusion" finds the Lab, injector and ball
+		NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class, event -> {
+			net.minecraft.world.item.ItemStack stack = event.getItemStack();
+			if (stack.is(de.nimmerland.chimera.item.ModItems.FUSION_INJECTOR.get())) {
+				event.getToolTip().add(net.minecraft.network.chat.Component.translatable(
+						"item.nimm_chimera.fusion_injector.tooltip").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+				event.getToolTip().add(net.minecraft.network.chat.Component.translatable(
+						"item.nimm_chimera.fusion_injector.tooltip2").withStyle(net.minecraft.ChatFormatting.GRAY));
+			} else if (stack.is(de.nimmerland.chimera.item.ModItems.CHIMERA_BALL.get())) {
+				event.getToolTip().add(net.minecraft.network.chat.Component.translatable(
+						"item.nimm_chimera.chimera_ball.tooltip").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+			}
+		});
 		// Enganches de cliente que no se han podido aplicar (ver MixinHealth): al log, al arrancar y al entrar en un
 		// mundo (algunas clases de Cobblemon se cargan solo entonces)
 		modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(MixinHealth::check));

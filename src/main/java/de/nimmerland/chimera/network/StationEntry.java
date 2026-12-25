@@ -12,7 +12,7 @@ import java.util.UUID;
  * show them and re-fuse them in another order, mode or typing; mode is the fusion's FusionMode ordinal.
  */
 public record StationEntry(UUID id, StationMon mon, boolean fusion, int mode, String rarity, StationMon head,
-                           StationMon body) {
+                           StationMon body, long separatePrice) {
 
     public void write(RegistryFriendlyByteBuf buf) {
         buf.writeUUID(id);
@@ -23,6 +23,7 @@ public record StationEntry(UUID id, StationMon mon, boolean fusion, int mode, St
             buf.writeUtf(rarity, 32);
             head.write(buf);
             body.write(buf);
+            buf.writeVarLong(separatePrice);
         }
     }
 
@@ -30,10 +31,12 @@ public record StationEntry(UUID id, StationMon mon, boolean fusion, int mode, St
         UUID id = buf.readUUID();
         StationMon mon = StationMon.read(buf);
         if (!buf.readBoolean()) {
-            return new StationEntry(id, mon, false, 0, "", null, null);
+            return new StationEntry(id, mon, false, 0, "", null, null, 0);
         }
         int mode = buf.readVarInt();
         String rarity = buf.readUtf(32);
-        return new StationEntry(id, mon, true, mode, rarity, StationMon.read(buf), StationMon.read(buf));
+        StationMon head = StationMon.read(buf);
+        StationMon body = StationMon.read(buf);
+        return new StationEntry(id, mon, true, mode, rarity, head, body, buf.readVarLong());
     }
 }

@@ -18,7 +18,8 @@ import java.util.List;
  * genome's rarity id.
  */
 public record StationPreviewPayload(int requestId, FusionPreview preview, FusionPreview chimeraPreview,
-                                    List<String> allowedTypes, String rarity) implements CustomPacketPayload {
+                                    List<String> allowedTypes, String rarity, long priceHeadBody,
+                                    long priceChimera) implements CustomPacketPayload {
 
     public static final Type<StationPreviewPayload> TYPE = new Type<>(Chimera.id("station_preview"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StationPreviewPayload> CODEC =
@@ -33,6 +34,8 @@ public record StationPreviewPayload(int requestId, FusionPreview preview, Fusion
             buf.writeUtf(type, 64);
         }
         buf.writeUtf(rarity, 32);
+        buf.writeVarLong(priceHeadBody);
+        buf.writeVarLong(priceChimera);
     }
 
     private static StationPreviewPayload read(RegistryFriendlyByteBuf buf) {
@@ -44,7 +47,8 @@ public record StationPreviewPayload(int requestId, FusionPreview preview, Fusion
         for (int i = 0; i < count; i++) {
             types.add(buf.readUtf(64));
         }
-        return new StationPreviewPayload(requestId, preview, chimera, types, buf.readUtf(32));
+        return new StationPreviewPayload(requestId, preview, chimera, types, buf.readUtf(32), buf.readVarLong(),
+                buf.readVarLong());
     }
 
     @Override

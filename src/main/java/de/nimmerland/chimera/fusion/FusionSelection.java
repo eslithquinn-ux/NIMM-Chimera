@@ -254,18 +254,27 @@ public final class FusionSelection {
                 FusionService.Options.DEFAULT);
     }
 
+    /** Chimera: a station fusion was paid in Poke dollars (no injector used); the old pickers used an injector. */
+    private static void refund(ServerPlayer player, FusionService.Options options) {
+        if (options.paid() > 0) {
+            de.nimmerland.chimera.economy.CobbleDollars.refund(player, options.paid());
+        } else if (options == FusionService.Options.DEFAULT) {
+            FusionInjectorItem.refundOne(player);
+        }
+    }
+
     static boolean fuseAfterAnimation(ServerPlayer player, UUID headId, UUID bodyId,
                                       boolean natureFromBody, boolean abilityFromBody, FusionService.Options options) {
         Pokemon head = findValid(player, headId);
         Pokemon body = findValid(player, bodyId);
         if (head == null || body == null || BattleRegistry.getBattleByParticipatingPlayer(player) != null) {
-            FusionInjectorItem.refundOne(player);
+            refund(player, options);
             player.sendSystemMessage(Component.translatable("message.fusionmon.selection_changed"));
             return false;
         }
         // Un cambio de forma empezado durante la animación (dar o quitar un objeto): mejor no fusionar
         if (changingForm(player, head, body)) {
-            FusionInjectorItem.refundOne(player);
+            refund(player, options);
             return false;
         }
         fuseNow(player, head, body, natureFromBody, abilityFromBody, options);

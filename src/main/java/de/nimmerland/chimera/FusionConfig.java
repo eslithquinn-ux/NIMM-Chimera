@@ -59,8 +59,8 @@ public final class FusionConfig {
                 + " recolored instead of head-on-body (a server forces it on every player). creatorTools = true, for"
                 + " videos and screenshots: /fusionmon spawn and /fusionmon forget for operators on the server, and"
                 + " /fusionviewer (every fusion, P saves a transparent PNG to fusionmon/renders) in your game. Restart to"
-                + " apply changes. classicSelector = true: the Fusion Injector opens the old step-by-step party pickers"
-                + " instead of the Fusion Station screen.";
+                + " apply changes. classicSelector: no longer used since 0.4.0 (fusions cost Poke dollars, see"
+                + " nimm_chimera_prices.json).";
         int statBonusPercent = 0;
         boolean unfuseConsumesInjector = true;
         boolean reverseConsumesInjector = true;

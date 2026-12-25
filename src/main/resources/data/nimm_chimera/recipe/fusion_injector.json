@@ -2,19 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "  M",
-    " L ",
-    "R  "
+    " E ",
+    "ADA",
+    " N "
   ],
   "key": {
-    "R": {
-      "item": "minecraft:redstone"
+    "E": {
+      "item": "minecraft:echo_shard"
     },
-    "L": {
-      "item": "minecraft:lapis_lazuli"
+    "A": {
+      "item": "minecraft:amethyst_shard"
     },
-    "M": {
-      "tag": "nimm_chimera:fusion_injector_materials"
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
     }
   },
   "result": {

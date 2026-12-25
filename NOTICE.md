@@ -9,10 +9,14 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
 - Code written only for Chimera, in files without that header, is licensed under the MIT license in [LICENSE](LICENSE)
   (currently `genetics/`, `client/model/ChimeraAnatomy.java`, `client/ChimeraScan.java`, the Fusion Station files
   `fusion/FusionStation.java`, `fusion/FusionSoulbond.java`, `compat/NimmermoreSoulbondCompat.java`, `client/screen/FusionStationScreen.java`, `network/Station*.java`,
-  `network/OpenStationPayload.java`, and the tests).
+  `network/OpenStationPayload.java`, the v0.4 files `block/`, `economy/`, `compat/pf/`, `item/ChimeraBall.java`,
+  `item/ChimeraTooltipBlockItem.java`, `client/screen/ChimeraUi.java`, `client/screen/ChimeraButton.java`, and the
+  tests).
+- Project Fusion (All Rights Reserved) is not used: no code or assets. Chimera only reads the ids and save-data keys
+  it left in worlds, to convert them.
 - The source of every MPL-2.0 file is published in this repository, which covers MPL's source availability
   requirement for anyone who receives the jar.
-- Assets taken over from Fusionmon for now (Fusion Injector item texture, mod icon) are MPL-2.0 and will be
-  replaced by Chimera's own art.
+- All textures (Chimera Lab, Fusion Injector, Helix Core, Chimera Ball, mod icon) are Chimera's own art (MIT) since
+  v0.4.0. The Chimera Ball's 3D texture is painted on Cobblemon's shared Poké Ball UV layout.
 
 Thank you to Rupikola and the Fusionmon contributors.

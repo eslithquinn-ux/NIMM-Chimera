@@ -35,13 +35,8 @@ public class FusionInjectorItem extends Item {
             if (serverPlayer.isShiftKeyDown()) {
                 FusionDiscovery.open(serverPlayer);
             } else {
-                // Chimera: the Fusion Station screen does everything (fuse, separate, re-fuse). The old step-by-step
-                // party pickers stay available with "classicSelector": true in the config
-                if (FusionConfig.classicSelector()) {
-                    FusionSelection.start(serverPlayer);
-                } else {
-                    FusionStation.open(serverPlayer);
-                }
+                // Chimera: the portable Lab. The old step-by-step pickers are gone (they skipped the price)
+                FusionStation.open(serverPlayer);
             }
         }
 
@@ -86,7 +81,7 @@ public class FusionInjectorItem extends Item {
         }
     }
 
-    private static ItemStack findInjector(Player player) {
+    public static ItemStack findInjector(Player player) {
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack stack = player.getItemInHand(hand);
             if (stack.is(ModItems.FUSION_INJECTOR.get())) {

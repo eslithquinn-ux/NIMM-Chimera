@@ -58,8 +58,17 @@ public final class FusionService {
     }
 
     /** What the player picked in the Fusion Station: mode and custom typing (empty = calculated). */
-    public record Options(FusionMode mode, List<String> types, ChimeraGenome genome) {
-        public static final Options DEFAULT = new Options(FusionMode.CHIMERA, List.of(), null);
+    /** paid: Poke dollars taken for this fusion (given back if it can't happen after the animation). */
+    public record Options(FusionMode mode, List<String> types, ChimeraGenome genome, long paid) {
+        public static final Options DEFAULT = new Options(FusionMode.CHIMERA, List.of(), null, 0);
+
+        public Options(FusionMode mode, List<String> types, ChimeraGenome genome) {
+            this(mode, types, genome, 0);
+        }
+
+        public Options withPaid(long paid) {
+            return new Options(mode, types, genome, paid);
+        }
     }
 
     public static void fuse(ServerPlayer player, Pokemon head, Pokemon body,

@@ -52,6 +52,8 @@ final class ModelViewport {
     private static final long TURN_MILLIS = 12000;
 
     // Cámara: giro (grados), zoom y desplazamiento (píxeles)
+    /** Chimera Lab screen: it draws its own rounded glass box, so no grey frame here. */
+    private boolean frame = true;
     private float yaw = 30;
     private float pitch = 13;
     private float zoom = 1;
@@ -72,6 +74,11 @@ final class ModelViewport {
      * @param before   se ejecuta justo antes de pintar el modelo, con la caja ya recortada; puede ser null
      * @param after    justo después, aún recortado (para dibujar encima); puede ser null
      */
+    ModelViewport withoutFrame() {
+        frame = false;
+        return this;
+    }
+
     void render(GuiGraphics graphics, RenderablePokemon model, FloatingState state, String fitExtra, int x, int y,
                 int box, float partialTick, Runnable before, Runnable after) {
         render(graphics, model, state, fitExtra, x, y, box, partialTick, before, after, false);
@@ -84,8 +91,10 @@ final class ModelViewport {
     void render(GuiGraphics graphics, RenderablePokemon model, FloatingState state, String fitExtra, int x, int y,
                 int box, float partialTick, Runnable before, Runnable after, boolean silhouette) {
         state.setCurrentAspects(model.getAspects());
-        graphics.fill(x - 1, y - 1, x + box + 1, y + box + 1, 0xFF555555);
-        graphics.fill(x, y, x + box, y + box, 0xFF1E1E1E);
+        if (frame) {
+            graphics.fill(x - 1, y - 1, x + box + 1, y + box + 1, 0xFF555555);
+            graphics.fill(x, y, x + box, y + box, 0xFF1E1E1E);
+        }
         measure(model, state, fitExtra);
 
         Quaternionf rotation = cameraRotation();
