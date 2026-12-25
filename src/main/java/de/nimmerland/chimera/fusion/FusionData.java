@@ -65,6 +65,8 @@ public final class FusionData {
     private static final String KIND_MEGA = "mega";
     private static final String KIND_ITEM = "item";
     private static final String KIND_ULTRA = "ultra";
+    /** Chimera: the body's Nimmermore Soulbond form (FusionSoulbond). */
+    private static final String KIND_SOULBOND = "soulbond";
     private static final String START_EXPERIENCE = "startExperience";
     private static final int CURRENT_VERSION = 2;
 
@@ -201,6 +203,11 @@ public final class FusionData {
         return KIND_ULTRA.equals(layerKind(visible));
     }
 
+    /** Chimera: whether the body is in its Soulbond form (FusionSoulbond). */
+    public static boolean hasBodySoulbond(Pokemon visible) {
+        return KIND_SOULBOND.equals(layerKind(visible));
+    }
+
     /** Si el cuerpo tiene alguna forma temporal encima (mega, objeto, Ultraexplosión). */
     public static boolean hasBodyLayer(Pokemon visible) {
         return layerKind(visible) != null;
@@ -228,6 +235,16 @@ public final class FusionData {
     /** Lo mismo con la Ultraexplosión de Necrozma (una copia del cuerpo ya en forma Ultra). */
     public static void setBodyUltra(Pokemon visible, Pokemon ultraBody) {
         setBodyLayer(visible, ultraBody, KIND_ULTRA);
+    }
+
+    /** Chimera: the body's Soulbond form (a copy of the body already transformed). */
+    public static void setBodySoulbond(Pokemon visible, Pokemon soulbondBody) {
+        setBodyLayer(visible, soulbondBody, KIND_SOULBOND);
+    }
+
+    /** Chimera: takes the body's Soulbond form off. True if it had it. */
+    public static boolean clearBodySoulbond(Pokemon visible) {
+        return hasBodySoulbond(visible) && clearBodyLayer(visible);
     }
 
     private static void setBodyLayer(Pokemon visible, Pokemon formBody, String kind) {

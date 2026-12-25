@@ -58,12 +58,15 @@ public class Chimera {
 		FusionDiscovery.initialize(modBus);
 		// Fusión animada en el mundo cuando los dos Pokémon están fuera (avanza en cada tick del servidor)
 		FusionWorldAnimation.initialize();
+		// Nimmermore Soulbond for fusions (only if Nimmermore with the hook is installed)
+		modBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class,
+				event -> event.enqueueWork(de.nimmerland.chimera.compat.NimmermoreSoulbondCompat::register));
 
 		NeoForge.EVENT_BUS.addListener(ServerStartingEvent.class, event -> checkStatProvider());
 		// Enganches opcionales que no se han podido aplicar (ver MixinHealth): al log
 		NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> MixinHealth.check());
 
-		LOGGER.info("NIMM Chimera loaded (based on Chimera, MPL-2.0)");
+		LOGGER.info("NIMM Chimera loaded (engine based on Fusionmon, MPL-2.0)");
 	}
 
 	/**

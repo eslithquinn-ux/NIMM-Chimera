@@ -8,7 +8,7 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
   MPL-2.0 (full text in [LICENSE-MPL-2.0](LICENSE-MPL-2.0)). Changes to those files are MPL-2.0 too.
 - Code written only for Chimera, in files without that header, is licensed under the MIT license in [LICENSE](LICENSE)
   (currently `genetics/`, `client/model/ChimeraAnatomy.java`, `client/ChimeraScan.java`, the Fusion Station files
-  `fusion/FusionStation.java`, `client/screen/FusionStationScreen.java`, `network/Station*.java`,
+  `fusion/FusionStation.java`, `fusion/FusionSoulbond.java`, `compat/NimmermoreSoulbondCompat.java`, `client/screen/FusionStationScreen.java`, `network/Station*.java`,
   `network/OpenStationPayload.java`, and the tests).
 - The source of every MPL-2.0 file is published in this repository, which covers MPL's source availability
   requirement for anyone who receives the jar.

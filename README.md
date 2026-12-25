@@ -32,6 +32,19 @@ Right-click the **Fusion Injector** to open the **Fusion Station**: one screen f
 - Server owners who want the old step-by-step pickers back: `"classicSelector": true` in `config/nimm_chimera.json`.
 - Sneak + right-click still opens the Fusion Album.
 
+## Megas and Soulbond on fusions (v0.3.1)
+
+- **Mega Evolution** (needs Mega Showdown): a fusion mega evolves if either part has a mega and holds its stone.
+  The part with the stone turns mega *inside* the fusion: a mega head is grafted in its mega form, a mega body
+  becomes the mega body with the other head on it. Typing, stats and the battle species follow the mega.
+- **Soulbond** (needs a Nimmermore build with the Soulbond hook, `dev.nimmermore.SoulbondProvider`): a fusion can
+  Soulbond if either part is a Soulbond mon. Nimmermore does the rest exactly like for a normal Soulbond mon
+  (255 friendship, battle button, wheel, `/soulbond`, Soul Evolution effect, turning back after battle). Chimera
+  changes the right part: the head transforms in place, or the body gets its Soulbond form under the other head,
+  and the fusion gets the Dreambound ability (its old ability comes back when it turns back). In battle it becomes
+  its own Soulbond fusion species. Without Nimmermore, or with an older one, nothing changes.
+- Known gap: the extra Soul typing outside battle is only added by Nimmermore when the head is the Soulbond mon.
+
 ## What's new in v0.2
 
 - **Genome:** every new Chimera gets a permanent seed and a genetic rarity (Common 50%, Uncommon 28%, Rare 15%,

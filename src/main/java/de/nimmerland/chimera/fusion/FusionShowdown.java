@@ -100,6 +100,7 @@ public final class FusionShowdown {
                     continue;
                 }
                 addMega(pokemon, id, species, megas, ultras);
+                addSoulbond(pokemon, species);
             }
         }
 
@@ -131,6 +132,36 @@ public final class FusionShowdown {
             addEntry(FusionUltra.battleUltra(pokemon, registryAccess), id, species, ultras);
         } catch (RuntimeException | LinkageError e) {
             FusionSafety.failed("megas de las fusiones en combate", e);
+        }
+    }
+
+    /**
+     * Chimera: a fusion with a Nimmermore Soulbond part also registers its transformed species, which Nimmermore's
+     * battle button changes to (FusionSoulbond.showdownForm). Its ability comes from the Soulbond form (Dreambound).
+     */
+    private static void addSoulbond(Pokemon pokemon, Map<String, String> species) {
+        try {
+            FusionSoulbond.Part part = FusionSoulbond.part(pokemon);
+            if (part == null) {
+                return;
+            }
+            FormData head = FusionData.activeHeadForm(pokemon);
+            FormData body = FusionData.bodyForm(pokemon);
+            if (part == FusionSoulbond.Part.HEAD) {
+                head = FusionSoulbond.soulbondForm(head.getSpecies());
+            } else {
+                body = FusionSoulbond.soulbondForm(body.getSpecies());
+            }
+            if (head == null || body == null) {
+                return;
+            }
+            String id = speciesId(head, body);
+            if (!species.containsKey(id)) {
+                species.put(id, speciesJson(head, body, id,
+                        part == FusionSoulbond.Part.HEAD ? FusionPart.HEAD : FusionPart.BODY, "Soulbond", null));
+            }
+        } catch (RuntimeException e) {
+            FusionSafety.failed("Soulbond de las fusiones en combate", e);
         }
     }
 
