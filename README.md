@@ -93,6 +93,14 @@ Pokémon: genetics only run when something is fused, spawned or inspected, and n
 are built once per Chimera on the client and cached. Every version is tested for server lag (spark) before it goes
 on the live server, and anything that lags gets reworked until it runs smooth.
 
+## Testing before the live server
+
+1. **Singleplayer** (copy of the Prism instance): boots, log shows `0 sin aplicar` (all hooks attached), fuse and
+   unfuse, look and animations, genome via `/fusionmon info`, survives relog / PC / evolution, `/chimera scan`.
+2. **Test server with 2 players:** both see the same look, trading keeps look and seed with no duplication,
+   **spark profile shows no extra tick lag** with several Chimeras out.
+3. **Release:** back up the world, then add Chimera to the client pack and the server at the same time.
+
 ## Building
 
 ```
