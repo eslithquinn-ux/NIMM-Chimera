@@ -32,7 +32,8 @@ prettiest, Base basic but still a wow). Client only, click or press a key to ski
   spiral inwards trailing violet and blue ribbons, petals of light bloom open, and the fusion rises in god rays with
   motes floating up.
 - **Chaos Fusion** (about 5 s): the screen shakes and glitches, the two slam together and **crack your screen like
-  glass**; the fusion punches a second crack into it and shards fall out into a red void, then the whole broken
+  glass** with their energy alone; a second surge of energy from the fusion cracks it again and shards fall out
+  into a red void, then the whole broken
   screen falls off in pieces so you see the fusion clearly.
 
 ## Chimera Lab (v0.4.0)
@@ -61,6 +62,9 @@ holographic look in v0.6.0 (below).
   speed up, then a flash and sparkles (3.2 s). Separating makes the crystal shake and the rings spin backwards, then
   a crack, a flash, and beams back into both flasks (2.8 s). Drawn only on players' PCs; the server sends one tiny
   message per fusion.
+- **Closing:** every Chimera screen (Lab, animations, album, viewer, inspector, the classic confirm screens) closes
+  with **Escape** at any time and has an **X** in the top-right corner (v0.7.0, Es). Other keys and clicks skip an
+  animation to its end.
 - **In the screen:** fusing plays the animation of the fusion's tier (see "Three fusion tiers"). Separating plays the reverse (the fusion shakes, cracks, and head and body
   fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
 
@@ -319,7 +323,7 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   animations frame by frame (Nidoking > Charmander): FPS during the animations the same as on the Lab screen (9-13 in
   the software-rendered test client). Evolving inside a fusion in every tier: Base Nidoking > Charmander became
   Nidoeleon (body Charmeleon), Chimera Absol > Squirtle became Absortle (Wartortle), Chaos Scizor > Pikachu became
-  Scichu (Raichu); each kept its tier. The Chaos animation's falling pane recorded as a GIF: every piece leaves the screen, the fusion stands clear. Lag: the animations, fonts and screen are client only; server tick 6.1 ms
+  Scichu (Raichu); each kept its tier. The Chaos animation's falling pane recorded as a GIF: every piece leaves the screen, the fusion stands clear. Escape and the X tested on every screen (each closed). Lag: the animations, fonts and screen are client only; server tick 6.1 ms
   average with three fusions made and evolved.
 - **Not tested yet:** the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the

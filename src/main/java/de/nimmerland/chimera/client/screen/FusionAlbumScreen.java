@@ -99,6 +99,7 @@ public class FusionAlbumScreen extends Screen {
 
     @Override
     protected void init() {
+        addRenderableWidget(HoloButton.close(this));
         listX = MARGIN;
         listWidth = Mth.clamp(width / 3, 110, 180);
         searchBox = addRenderableWidget(new EditBox(font, listX, TOP, listWidth, SEARCH_HEIGHT,
@@ -123,7 +124,7 @@ public class FusionAlbumScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawString(font, title, MARGIN, 8, FusionScreenLayout.YELLOW);
         Component count = Component.translatable("gui.fusionmon.album.count", all.size());
-        graphics.drawString(font, count, width - MARGIN - font.width(count), 8, FusionScreenLayout.GRAY);
+        graphics.drawString(font, count, width - MARGIN - 16 - font.width(count), 8, FusionScreenLayout.GRAY);
 
         if (all.isEmpty()) {
             graphics.drawCenteredString(font, Component.translatable("gui.fusionmon.album.empty"), width / 2,

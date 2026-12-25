@@ -76,6 +76,7 @@ abstract class FusionScreenBase extends Screen {
 
     @Override
     protected final void init() {
+        addRenderableWidget(HoloButton.close(this));
         int space = height - 2 * FusionScreenLayout.MARGIN - TOP_FIXED;
         int bottom = bottomHeight(space);
         // Visores lo más grandes posible con todo lo demás en pantalla

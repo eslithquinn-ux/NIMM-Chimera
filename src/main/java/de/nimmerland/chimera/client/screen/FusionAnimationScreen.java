@@ -139,6 +139,7 @@ public class FusionAnimationScreen extends Screen {
 
     @Override
     protected void init() {
+        addRenderableWidget(HoloButton.close(this));
         if (start < 0) {
             start = System.currentTimeMillis();
             play(split ? CobblemonSounds.PC_OFF : CobblemonSounds.FOSSIL_MACHINE_ASSEMBLE);
@@ -172,6 +173,7 @@ public class FusionAnimationScreen extends Screen {
                 FusionPartView part = which == 0 ? head : which == 1 ? body : fusion;
                 view.renderAt(graphics, part.model(), state, x, y, size, yaw, partialTick);
             }, Component.translatable("gui.fusionmon.animation.fused", head.name(), body.name(), fusion.name()));
+            renderClose(graphics, mouseX, mouseY, partialTick);
             return;
         }
         long reveal = split ? SPLIT_OUT : REVEAL;
@@ -256,10 +258,23 @@ public class FusionAnimationScreen extends Screen {
         renderFlash(graphics, t);
         renderText(graphics, t, centerY + big / 2F + 12);
         pose.popPose();
+        renderClose(graphics, mouseX, mouseY, partialTick);
     }
 
     private float circleAngle;
     private long lastFrame;
+
+    /** The X, over everything (the models and effects are drawn in front of the normal GUI layer). */
+    private void renderClose(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.flush();
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 1500);
+        for (var widget : renderables) {
+            widget.render(graphics, mouseX, mouseY, partialTick);
+        }
+        graphics.flush();
+        graphics.pose().popPose();
+    }
 
     /** Brillo detrás de un modelo: cuadrados blancos translúcidos, uno dentro de otro (más fuerte en el centro). */
     private static void glow(GuiGraphics graphics, float x, float y, float radius, float strength) {
@@ -384,11 +399,19 @@ public class FusionAnimationScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         return skipOrClose();
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            // Escape always closes at once (Es), the other keys skip to the end first
+            onClose();
+            return true;
+        }
         return skipOrClose();
     }
 

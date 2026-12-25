@@ -298,5 +298,6 @@
   "gui.nimm_chimera.station.type3.tip": "Un tercer tipo, de las dos partes. Se ofrece cuando entre las dos tienen tres tipos o más. Los tipos exclusivos como Alma siempre vienen y cuentan para los tres.",
   "gui.nimm_chimera.animation.title.base": "Fusión Base",
   "gui.nimm_chimera.animation.title.chimera": "Fusión Quimera",
-  "gui.nimm_chimera.animation.title.chaos": "Fusión Caos"
+  "gui.nimm_chimera.animation.title.chaos": "Fusión Caos",
+  "gui.nimm_chimera.close": "Cerrar"
 }

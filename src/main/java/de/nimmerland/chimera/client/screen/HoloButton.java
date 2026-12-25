@@ -33,6 +33,15 @@ class HoloButton extends Button {
     private int tagColor;
     private Component info;
 
+    /**
+     * The X in the top-right corner that every Chimera screen has (Es, 2026-12-25: always closable with Escape and
+     * with an X).
+     */
+    static HoloButton close(net.minecraft.client.gui.screens.Screen screen) {
+        return new HoloButton(screen.width - 15, 3, 11, 11, Component.translatable("gui.nimm_chimera.close"),
+                Style.CLOSE, button -> screen.onClose());
+    }
+
     HoloButton(float x, float y, float w, float h, Component message, Style style, OnPress onPress) {
         super(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), message, onPress,
                 DEFAULT_NARRATION);

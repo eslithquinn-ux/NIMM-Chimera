@@ -298,5 +298,6 @@
   "gui.nimm_chimera.station.type3.tip": "A third type, from the two parts. Offered when they bring three or more types. Exclusive types like Soul always come along and count towards the three.",
   "gui.nimm_chimera.animation.title.base": "Base Fusion",
   "gui.nimm_chimera.animation.title.chimera": "Chimera Fusion",
-  "gui.nimm_chimera.animation.title.chaos": "Chaos Fusion"
+  "gui.nimm_chimera.animation.title.chaos": "Chaos Fusion",
+  "gui.nimm_chimera.close": "Close"
 }

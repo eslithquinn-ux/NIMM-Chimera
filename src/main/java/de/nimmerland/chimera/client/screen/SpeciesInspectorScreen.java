@@ -93,6 +93,7 @@ public class SpeciesInspectorScreen extends Screen {
 
     @Override
     protected void init() {
+        addRenderableWidget(HoloButton.close(this));
         species = PokemonSpecies.getSpecies().stream()
                 .filter(s -> VaryingModelRepository.INSTANCE.getVariations().containsKey(s.getResourceIdentifier()))
                 .sorted(Comparator.comparingInt(Species::getNationalPokedexNumber))

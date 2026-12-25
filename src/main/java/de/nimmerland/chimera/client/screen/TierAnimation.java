@@ -28,7 +28,7 @@ import net.minecraft.util.Mth;
  * hexagram), the two souls orbit inwards trailing violet and blue ribbons, light petals bloom open, and the fusion
  * rises in god rays with motes floating up.</li>
  * <li><b>Chaos Fusion</b>, chaotic and breaking the fourth wall (about 4.4 s): the screen shakes and glitches, the two
- * slam together and crack the player's screen like glass, the fusion punches a second crack into it, shards fall
+ * slam together and their energy cracks the player's screen like glass, a second surge of energy cracks it again, shards fall
  * out into a red void, and then the whole broken pane falls off the screen so the fusion stands clear.</li>
  * </ul>
  * Client only, drawn with the Lab screen's vector kit. Every shape count is fixed (cracks and particles are made once
@@ -93,7 +93,7 @@ final class TierAnimation {
         if (tier == FusionMode.CHAOS) {
             webs[0] = web(0.5F + (random.nextFloat() - 0.5F) * 0.12F, 0.45F + (random.nextFloat() - 0.5F) * 0.1F,
                     10, CHAOS_IMPACT);
-            webs[1] = web(random.nextBoolean() ? 0.72F : 0.28F, 0.3F + random.nextFloat() * 0.15F, 7, CHAOS_PUNCH);
+            webs[1] = web(random.nextBoolean() ? 0.72F : 0.28F, 0.3F + random.nextFloat() * 0.15F, 7, CHAOS_SURGE);
             for (Web w : webs) {
                 for (int k = 0; k < w.rays.length; k++) {
                     int[] bands = {0, 2, 5, 39};
@@ -120,7 +120,7 @@ final class TierAnimation {
     private static final long CHIMERA_MEET = 2200;
     private static final long CHIMERA_RISE = 2400;
     private static final long CHAOS_IMPACT = 1400;
-    private static final long CHAOS_PUNCH = 2400;
+    private static final long CHAOS_SURGE = 2400;
     /** Es (2026-12-25): the broken screen falls off afterwards, so the fusion can be seen clearly. */
     private static final long CHAOS_COLLAPSE = 3400;
 
@@ -313,7 +313,7 @@ final class TierAnimation {
             float p = t / (float) CHAOS_IMPACT;
             return p * p * 0.35F;
         }
-        float hit = Math.max(Math.max(decay(t - CHAOS_IMPACT, 600), decay(t - CHAOS_PUNCH, 600)),
+        float hit = Math.max(Math.max(decay(t - CHAOS_IMPACT, 600), decay(t - CHAOS_SURGE, 600)),
                 decay(t - CHAOS_COLLAPSE, 300) * 0.4F);
         return Math.max(t < CHAOS_COLLAPSE ? 0.06F : 0, hit);
     }
@@ -354,8 +354,14 @@ final class TierAnimation {
             if (settle < 1 && random.nextFloat() < 0.45F * (1 - settle)) {
                 which = random.nextInt(2);
             }
-            float lunge = decay(t - CHAOS_PUNCH + 120, 300);
-            float fs = big * (0.5F + 0.5F * ease(clamp((t - CHAOS_IMPACT) / 500F))) * (1 + 0.6F * lunge);
+            float fs = big * (0.5F + 0.5F * ease(clamp((t - CHAOS_IMPACT) / 500F)));
+            // the fusion's energy builds up (a flickering red aura) until it bursts and cracks the glass again
+            float charge = clamp((t - (CHAOS_SURGE - 700)) / 700F);
+            if (t < CHAOS_SURGE && charge > 0) {
+                float flicker = 0.75F + 0.25F * random.nextFloat();
+                Holo.glow(g, cx, cy, fs * (0.6F + 0.5F * charge), fs * (0.6F + 0.5F * charge),
+                        Holo.alpha(RED, 0.55F * charge * flicker));
+            }
             float jx = settle < 1 ? (random.nextFloat() - 0.5F) * big * 0.08F * (1 - settle) : 0;
             model(g, stage, which, cx + jx, cy, fs, 30 + (t - CHAOS_IMPACT) * 0.03F);
         }
@@ -560,7 +566,7 @@ final class TierAnimation {
         if (t > CHAOS_COLLAPSE + 200) {
             return;
         }
-        float rate = t < CHAOS_IMPACT ? t / (float) CHAOS_IMPACT : 0.25F + decay(t - CHAOS_PUNCH, 500) * 0.75F;
+        float rate = t < CHAOS_IMPACT ? t / (float) CHAOS_IMPACT : 0.25F + decay(t - CHAOS_SURGE, 500) * 0.75F;
         Random r = new Random(t / 60);
         if (r.nextFloat() > 0.25F + rate) {
             return;
@@ -613,12 +619,16 @@ final class TierAnimation {
             case CHAOS -> {
                 glitch(g, t, width, height);
                 flash(g, t, CHAOS_IMPACT - 40, CHAOS_IMPACT, CHAOS_IMPACT + 220, 0.9F, 0xFFFFE0E4, width, height);
-                flash(g, t, CHAOS_PUNCH - 30, CHAOS_PUNCH, CHAOS_PUNCH + 180, 0.6F, 0xFFFF4050, width, height);
+                // no punch (Es): the energy alone cracks the glass, as waves rolling out from the fusion
+                shockwave(g, t - CHAOS_IMPACT, cx, cy, big, RED);
+                shockwave(g, t - CHAOS_SURGE + 160, cx, cy, big, RED);
+                shockwave(g, t - CHAOS_SURGE + 60, cx, cy, big, CYAN);
+                flash(g, t, CHAOS_SURGE - 60, CHAOS_SURGE, CHAOS_SURGE + 200, 0.35F, 0xFFFF4050, width, height);
                 cracks(g, t, width, height);
                 play(0, t >= CHAOS_IMPACT, SoundEvents.GLASS_BREAK, 0.8F);
                 play(1, t >= CHAOS_IMPACT + 60, SoundEvents.WARDEN_SONIC_BOOM, 1.4F);
-                play(2, t >= CHAOS_PUNCH, SoundEvents.GLASS_BREAK, 0.6F);
-                play(3, t >= CHAOS_PUNCH + 200, CobblemonSounds.EVOLUTION_UI, 0.7F);
+                play(2, t >= CHAOS_SURGE, SoundEvents.GLASS_BREAK, 0.6F);
+                play(3, t >= CHAOS_SURGE + 200, CobblemonSounds.EVOLUTION_UI, 0.7F);
                 play(4, t >= CHAOS_COLLAPSE, SoundEvents.GLASS_BREAK, 1.1F);
             }
         }
