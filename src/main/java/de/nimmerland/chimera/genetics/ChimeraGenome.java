@@ -134,29 +134,31 @@ public record ChimeraGenome(long seed, Rarity rarity) {
     public record Expression(boolean neck, Set<String> majors) {
     }
 
+    /** The head counts as one gene like any other part group: a Chimera doesn't always get the donor's head. */
+    public static final String HEAD = "head";
+
     /**
-     * Picks the inherited parts from the groups that actually FIT this pair (the caller only passes groups the
-     * graft engine found a place for), so a trait that would look broken is never rolled.
+     * Picks the inherited genes from the groups that actually FIT this pair (the caller only passes groups the
+     * graft engine found a place for, the head included), so a trait that would look broken is never rolled.
+     * Every Chimera inherits at least one gene; the colours always mix.
      *
-     *  - Common: the head and colours only, the body keeps all its own parts
-     *  - Uncommon: + head accessories
-     *  - Rare: + one major group (picked by the seed)
-     *  - Epic: + up to two major groups
-     *  - Legendary: everything that fits
+     *  - Common: 1 gene, Uncommon: 2, Rare: 3, Epic: 4, Legendary: every gene that fits
+     *  - head accessories (horns, ears, manes) come with the head gene
      */
     public Expression expression(Collection<String> availableMajors) {
         List<String> majors = new ArrayList<>(availableMajors);
         majors.sort(null); // same order on every client, whatever the map order
         int count = switch (rarity) {
-            case COMMON, UNCOMMON -> 0;
-            case RARE -> 1;
-            case EPIC -> 2;
+            case COMMON -> 1;
+            case UNCOMMON -> 2;
+            case RARE -> 3;
+            case EPIC -> 4;
             case LEGENDARY -> majors.size();
         };
         Random random = new Random(seed);
         java.util.Collections.shuffle(majors, random);
         Set<String> chosen = new java.util.HashSet<>(majors.subList(0, Math.min(count, majors.size())));
-        return new Expression(rarity != Rarity.COMMON, chosen);
+        return new Expression(chosen.contains(HEAD), chosen);
     }
 
     /** A per-trait random value in [0, 1) that never changes for this genome (for sizes, tints...). */

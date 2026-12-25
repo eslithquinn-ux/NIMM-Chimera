@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChimeraGenomeTest {
 
-    private static final List<String> FITTING = List.of("wing", "tail", "fin", "limbs");
+    private static final List<String> FITTING = List.of("wing", "tail", "fin", "limbs", ChimeraGenome.HEAD);
 
     @Test
     void aspectsRoundTrip() {
@@ -31,17 +31,27 @@ class ChimeraGenomeTest {
     @Test
     void sameGenomeAlwaysExpressesTheSame() {
         ChimeraGenome genome = new ChimeraGenome(42L, ChimeraGenome.Rarity.RARE);
-        assertEquals(genome.expression(FITTING), genome.expression(List.of("limbs", "fin", "tail", "wing")));
+        assertEquals(genome.expression(FITTING), genome.expression(List.of("limbs", ChimeraGenome.HEAD, "fin", "tail", "wing")));
     }
 
     @Test
     void rarityGatesParts() {
-        assertTrue(new ChimeraGenome(1L, ChimeraGenome.Rarity.COMMON).expression(FITTING).majors().isEmpty());
-        assertFalse(new ChimeraGenome(1L, ChimeraGenome.Rarity.COMMON).expression(FITTING).neck());
-        assertTrue(new ChimeraGenome(1L, ChimeraGenome.Rarity.UNCOMMON).expression(FITTING).neck());
-        assertEquals(1, new ChimeraGenome(1L, ChimeraGenome.Rarity.RARE).expression(FITTING).majors().size());
-        assertEquals(2, new ChimeraGenome(1L, ChimeraGenome.Rarity.EPIC).expression(FITTING).majors().size());
-        assertEquals(4, new ChimeraGenome(1L, ChimeraGenome.Rarity.LEGENDARY).expression(FITTING).majors().size());
+        assertEquals(1, new ChimeraGenome(1L, ChimeraGenome.Rarity.COMMON).expression(FITTING).majors().size());
+        assertEquals(2, new ChimeraGenome(1L, ChimeraGenome.Rarity.UNCOMMON).expression(FITTING).majors().size());
+        assertEquals(3, new ChimeraGenome(1L, ChimeraGenome.Rarity.RARE).expression(FITTING).majors().size());
+        assertEquals(4, new ChimeraGenome(1L, ChimeraGenome.Rarity.EPIC).expression(FITTING).majors().size());
+        assertEquals(5, new ChimeraGenome(1L, ChimeraGenome.Rarity.LEGENDARY).expression(FITTING).majors().size());
+    }
+
+    @Test
+    void headIsAGeneLikeTheOthers() {
+        int withHead = 0;
+        for (long seed = 0; seed < 500; seed++) {
+            ChimeraGenome.Expression e = new ChimeraGenome(seed, ChimeraGenome.Rarity.COMMON).expression(FITTING);
+            assertEquals(e.majors().contains(ChimeraGenome.HEAD), e.neck(), "accessories go with the head");
+            if (e.neck()) withHead++;
+        }
+        assertTrue(withHead > 50 && withHead < 150, "Common gets the head about 1 in 5: " + withHead);
     }
 
     @Test

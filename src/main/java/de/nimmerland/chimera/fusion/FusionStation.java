@@ -147,9 +147,14 @@ public final class FusionStation {
         if (pair == null) {
             return;
         }
-        FusionPreview preview = FusionSelection.preview(player, pair.head, pair.body);
+        FusionPreview base = FusionSelection.preview(player, pair.head, pair.body);
+        // Head/Body look: the body in the head's colours (see FusionAspects.COLOUR_MODE)
+        java.util.Set<String> colourAspects = new HashSet<>(base.model().getAspects());
+        colourAspects.add(FusionAspects.COLOUR_MODE);
+        FusionPreview preview = new FusionPreview(base.name(), base.types(), base.level(), base.baseStats(),
+                new RenderablePokemon(base.model().getSpecies(), colourAspects, ItemStack.EMPTY), base.discovered());
         ChimeraGenome genome = genomeFor(player, pair.head, pair.body);
-        java.util.Set<String> aspects = new HashSet<>(preview.model().getAspects());
+        java.util.Set<String> aspects = new HashSet<>(base.model().getAspects());
         genome.addAspects(aspects);
         FusionPreview chimera = new FusionPreview(preview.name(), preview.types(), preview.level(),
                 preview.baseStats(),

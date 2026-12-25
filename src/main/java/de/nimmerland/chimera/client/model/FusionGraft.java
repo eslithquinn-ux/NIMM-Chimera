@@ -5,6 +5,8 @@
  */
 package de.nimmerland.chimera.client.model;
 
+import de.nimmerland.chimera.fusion.FusionAspects;
+
 import de.nimmerland.chimera.genetics.ChimeraGenome;
 
 import de.nimmerland.chimera.Chimera;
@@ -346,7 +348,8 @@ public final class FusionGraft {
                          List<Decoration> trunkDecorations, List<Decoration> neckDecorations, HeadBone headTrunk,
                          HeadBone bodyTrunk, HeadBone headSpine, HeadBone bodySpine, List<ModelPart> hidden,
                          List<HeadBone> chains, List<HeadBone> companions, HeadBone top, HeadBone headTop,
-                         List<Limb> attachedLimbs, float[] lift, ChimeraAnatomy.Rules donorRules) {
+                         List<Limb> attachedLimbs, float[] lift, ChimeraAnatomy.Rules donorRules,
+                         boolean withHead) {
     }
 
     /**
@@ -503,6 +506,10 @@ public final class FusionGraft {
 
     /** El modelo con el que pintar la fusión, o null para dejar el de siempre. */
     public static PosableModel bodyModel(ResourceLocation name, PosableState state) {
+        FusionBody colour = colourBody(name, state);
+        if (colour != null) {
+            return colour.resolver().getPoser(colour.state());
+        }
         Graft graft = graft(name, state, false);
         if (graft == null) {
             FusionBody only = onlyBody(name, state);
@@ -514,6 +521,12 @@ public final class FusionGraft {
 
     /** Textura del cuerpo pintada con los colores de la cabeza (estilo Infinite Fusion). */
     public static ResourceLocation bodyTexture(ResourceLocation name, PosableState state) {
+        FusionBody colour = colourBody(name, state);
+        if (colour != null) {
+            // Project Fusion style: the body as it is, repainted in the head's colours
+            return FusionTextures.recolored(colour.resolver().getTexture(colour.state()),
+                    colourHeadTexture(name, state, colour));
+        }
         Graft graft = graft(name, state, false);
         if (graft == null) {
             FusionBody only = onlyBody(name, state);
@@ -525,6 +538,10 @@ public final class FusionGraft {
     }
 
     public static Iterable<ModelLayer> bodyLayers(ResourceLocation name, PosableState state) {
+        FusionBody colour = colourBody(name, state);
+        if (colour != null) {
+            return colour.resolver().getLayers(colour.state());
+        }
         Graft graft = graft(name, state, false);
         if (graft == null) {
             FusionBody only = onlyBody(name, state);
@@ -539,6 +556,37 @@ public final class FusionGraft {
      * cabeza con la que recolorearlo, y es mejor que el muñeco sustituto. En cualquier modo de ver las fusiones.
      * (Al revés, cuerpo sin modelo, ya funciona: el modelo de la cabeza con sus propios colores.)
      */
+    /**
+     * Chimera Head/Body (colour) fusion: the body's own model, animations and layers, with its texture repainted in
+     * the head's colours (like Project Fusion's colour fusions). Nothing is grafted, so it works with every model.
+     * Null if this isn't a colour fusion, or the head has no model to take colours from (then onlyBody applies).
+     */
+    private static FusionBody colourBody(ResourceLocation name, PosableState state) {
+        Set<String> aspects = state.getCurrentAspects();
+        if (!aspects.contains(FusionAspects.COLOUR_MODE) || FusionCustomModels.isCustom(name, aspects)) {
+            return null;
+        }
+        FusionBody body = FusionBody.of(aspects);
+        if (body == null || body.resolver() == null
+                || !VaryingModelRepository.INSTANCE.getVariations().containsKey(name)) {
+            return null;
+        }
+        return body;
+    }
+
+    /** The head's own texture (not recoloured), shiny if either part is, for the colour fusion. */
+    private static ResourceLocation colourHeadTexture(ResourceLocation name, PosableState state, FusionBody body) {
+        Set<String> aspects = new HashSet<>(state.getCurrentAspects());
+        if (body.aspects().contains(SHINY)) {
+            aspects.add(SHINY);
+        }
+        if (textureState == null) {
+            textureState = new FloatingState();
+        }
+        textureState.setCurrentAspects(aspects);
+        return VaryingModelRepository.INSTANCE.getVariations().get(name).getResolvedTexture(textureState);
+    }
+
     private static FusionBody onlyBody(ResourceLocation name, PosableState state) {
         FusionBody body = FusionBody.of(state.getCurrentAspects());
         if (body == null || VaryingModelRepository.INSTANCE.getVariations().containsKey(name)) {
@@ -557,6 +605,10 @@ public final class FusionGraft {
             return null;
         }
         Set<String> aspects = state.getCurrentAspects();
+        // Chimera Head/Body (colour) fusions never graft anything (see colourBody)
+        if (aspects.contains(FusionAspects.COLOUR_MODE)) {
+            return null;
+        }
         // Un pack trae esta fusión hecha a mano: se pinta la suya, sin pegar nada (ver FusionCustomModels)
         if (FusionCustomModels.isCustom(name, aspects)) {
             return null;
@@ -760,6 +812,7 @@ public final class FusionGraft {
             limbs.clear();
             replacedLimbs.clear();
         }
+        boolean withHead = true;
         // Genetics: only part groups the engine found a place for are offered, so the genome can never pick a
         // part that doesn't fit. Without a genome (fusion screen preview, old fusions) everything that fits shows.
         ChimeraGenome genome = ChimeraGenome.fromAspects(state.getCurrentAspects());
@@ -774,9 +827,14 @@ public final class FusionGraft {
             if (!limbs.isEmpty()) {
                 majors.add(LIMBS_GROUP);
             }
+            majors.add(ChimeraGenome.HEAD);
             ChimeraGenome.Expression expression = genome.expression(majors);
-            if (!expression.neck()) {
+            withHead = expression.majors().contains(ChimeraGenome.HEAD);
+            if (!withHead) {
+                // The body keeps its own head (and neck); only the rolled parts come from the donor
                 neckDecorations.clear();
+                allHeads = false;
+                companions = List.of();
             }
             trunkDecorations.removeIf(decoration -> !expression.majors().contains(decoration.category));
             if (!expression.majors().contains(TAIL)) {
@@ -789,7 +847,7 @@ public final class FusionGraft {
         }
 
         List<ModelPart> hidden = new ArrayList<>(replacedLimbs);
-        for (HeadBone bodyHead : bodies) {
+        for (HeadBone bodyHead : withHead ? bodies : List.<HeadBone>of()) {
             hidden.add(bodyHead.part);
         }
         if (allHeads && bodyHeads.spineEnd().part != bodies.get(0).part) {
@@ -818,7 +876,7 @@ public final class FusionGraft {
                 swapTail ? heads.tail() : null, swapTail ? bodyHeads.tail() : null, trunkDecorations,
                 neckDecorations, heads.trunk(), bodyHeads.trunk(), heads.spineEnd(), bodyHeads.spineEnd(), hidden,
                 allHeads ? heads.chains() : List.of(), companions, top, headTop, limbs,
-                limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules);
+                limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules, withHead);
     }
 
     /**
@@ -1389,7 +1447,7 @@ public final class FusionGraft {
         ModelHeads bodyHeads = HEAD_BONES.get(graft.bodyModel);
         boolean clusterBody = bodyHeads != null && !bodyHeads.companions().isEmpty();
         float bodyCluster = clusterBody ? CLUSTER_BODY_SCALE : 1F;
-        for (HeadBone bodyHead : graft.chains.isEmpty() ? graft.bodies : List.<HeadBone>of()) {
+        for (HeadBone bodyHead : graft.chains.isEmpty() && graft.withHead ? graft.bodies : List.<HeadBone>of()) {
             float scale = Math.clamp(soften(bodyCluster * size(bodyHead.part) / pastedSize(graft)), MIN_SCALE, MAX_SCALE)
                     * INFLATE * graft.donorRules.headScale();
             // Quitamos el giro que traía la cabeza del cuerpo y ponemos el de la cabeza en su modelo:
@@ -1431,7 +1489,7 @@ public final class FusionGraft {
                 poseStack.popPose();
             }
         }
-        if (graft.top != null) {
+        if (graft.top != null && graft.withHead) {
             // Un cuerpo-cabeza se queda entero: solo se le ponen los complementos de la cabeza (orejas, pelo...), sea
             // la cabeza normal o también un cuerpo-cabeza (Gengar + Voltorb: Voltorb con las orejas de Gengar)
             renderOnBody(graft, consumer, poseStack, light, overlay, color);

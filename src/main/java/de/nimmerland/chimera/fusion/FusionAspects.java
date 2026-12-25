@@ -7,6 +7,8 @@ package de.nimmerland.chimera.fusion;
 
 import de.nimmerland.chimera.genetics.ChimeraGenome;
 import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
+import de.nimmerland.chimera.genetics.ChimeraOptions;
+import de.nimmerland.chimera.genetics.FusionMode;
 
 import de.nimmerland.chimera.FusionSafety;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
@@ -38,6 +40,8 @@ public final class FusionAspects implements AspectProvider {
     public static final String BODY_SPECIES_PREFIX = "fusionmon-body-";
     // Prefijo distinto (no "fusionmon-body-aspect-") para que ningún aspect de cuerpo se confunda con una especie
     public static final String BODY_ASPECT_PREFIX = "fusionmon-bodyaspect-";
+    /** Chimera: a Head/Body (colour) fusion: the body's model in the head's colours, nothing grafted. */
+    public static final String COLOUR_MODE = "chimera-mode-colour";
 
     @Override
     public Set<String> provide(Pokemon pokemon) {
@@ -54,6 +58,9 @@ public final class FusionAspects implements AspectProvider {
             ChimeraGenome genome = ChimeraGenomeStorage.read(pokemon);
             if (genome != null) {
                 genome.addAspects(aspects);
+            }
+            if (ChimeraOptions.mode(pokemon) == FusionMode.HEAD_BODY) {
+                aspects.add(COLOUR_MODE);
             }
             return aspects;
         } catch (RuntimeException e) {
