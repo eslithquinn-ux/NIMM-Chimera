@@ -609,8 +609,10 @@ public final class FusionGraft {
         if (headModel == bodyModel) {
             return null;
         }
-        ModelHeads heads = HEAD_BONES.computeIfAbsent(headModel, FusionGraft::findHeads);
-        ModelHeads bodyHeads = HEAD_BONES.computeIfAbsent(bodyModel, FusionGraft::findHeads);
+        ModelHeads heads = withOverrides(HEAD_BONES.computeIfAbsent(headModel, FusionGraft::findHeads), headModel,
+                ChimeraAnatomy.of(name));
+        ModelHeads bodyHeads = withOverrides(HEAD_BONES.computeIfAbsent(bodyModel, FusionGraft::findHeads), bodyModel,
+                ChimeraAnatomy.of(body.species()));
         // Normas por familia (cuerpo-cabeza = whole: Voltorb, Gengar... / normal):
         //  - cuerpo normal: se cambia su cabeza por la de la otra especie (o por su modelo entero si es cuerpo-cabeza)
         //  - cuerpo-cabeza: no se le quita nada. Se queda entero, con su cara, y lleva los complementos de la cabeza
@@ -781,6 +783,90 @@ public final class FusionGraft {
                 neckDecorations, heads.trunk(), bodyHeads.trunk(), heads.spineEnd(), bodyHeads.spineEnd(), hidden,
                 allHeads ? heads.chains() : List.of(), companions, top, headTop, limbs,
                 limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules);
+    }
+
+    /**
+     * Chimera: applies a fix file's "head_bone" / "tail_bone" to what the engine found by name. For models whose
+     * bones use unusual names (custom mons, addon packs), so they graft fully instead of falling back to colours.
+     * A bone name that doesn't exist in the model is ignored.
+     */
+    private static ModelHeads withOverrides(ModelHeads found, PosableModel model, ChimeraAnatomy.Rules rules) {
+        if (rules.headBone() == null && rules.tailBone() == null) {
+            return found;
+        }
+        if (!((Object) model.getRootPart() instanceof ModelPart root)) {
+            return found;
+        }
+        try {
+            List<HeadBone> heads = found.heads();
+            boolean whole = found.whole();
+            HeadBone trunk = found.trunk();
+            HeadBone spineEnd = found.spineEnd();
+            List<HeadBone> chains = found.chains();
+            List<HeadBone> companions = found.companions();
+            Tail tail = found.tail();
+            if (rules.tailBone() != null) {
+                HeadBone bone = findBone(root, rules.tailBone());
+                if (bone != null) {
+                    tail = new Tail(List.of(bone), bone);
+                }
+            }
+            if (rules.headBone() != null) {
+                HeadBone bone = findBone(root, rules.headBone());
+                if (bone != null) {
+                    heads = List.of(bone);
+                    whole = false;
+                    chains = List.of();
+                    companions = List.of();
+                    trunk = findTrunk(bone.path, heads, tail);
+                    spineEnd = trunk == null ? null : findSpineEnd(bone.path, trunk);
+                }
+            }
+            return new ModelHeads(heads, whole, found.limbs(), tail, trunk, found.decorations(), spineEnd, chains,
+                    companions, found.top(), found.arms(), found.legs());
+        } catch (RuntimeException e) {
+            Chimera.LOGGER.warn("Chimera: could not apply a head_bone/tail_bone fix: {}", e.toString());
+            return found;
+        }
+    }
+
+    /** The first bone with this name (case-insensitive), with its path from the root; null if there's none. */
+    private static HeadBone findBone(ModelPart root, String wanted) {
+        List<ModelPart> path = new ArrayList<>();
+        path.add(root);
+        return findBone(root, wanted, path);
+    }
+
+    private static HeadBone findBone(ModelPart node, String wanted, List<ModelPart> path) {
+        for (Map.Entry<String, Bone> child : ((Bone) (Object) node).getChildren().entrySet()) {
+            if (!((Object) child.getValue() instanceof ModelPart part)) {
+                continue;
+            }
+            path.add(part);
+            if (child.getKey().equalsIgnoreCase(wanted)) {
+                return new HeadBone(part, List.copyOf(path));
+            }
+            HeadBone deeper = findBone(part, wanted, path);
+            if (deeper != null) {
+                return deeper;
+            }
+            path.remove(path.size() - 1);
+        }
+        return null;
+    }
+
+    /**
+     * Chimera: how well a species' model grafts, for /chimera scan. "full" = head found by name or fix file;
+     * "colours" = no head found, so fusions with it fall back to colours only; "whole" = body-is-head model
+     * (grafted whole, that's fine).
+     */
+    public static String scanModel(String species, PosableModel model) {
+        ModelHeads heads = withOverrides(HEAD_BONES.computeIfAbsent(model, FusionGraft::findHeads), model,
+                ChimeraAnatomy.of(species));
+        if (heads.heads().isEmpty()) {
+            return heads.whole() || heads.top() != null ? "whole" : "colours";
+        }
+        return heads.whole() ? "whole" : "full";
     }
 
     /** El modelo entero como si fuera una cabeza (su raíz, con todos sus huesos). */

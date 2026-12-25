@@ -35,17 +35,51 @@ Resource packs can tune any species with `assets/<namespace>/chimera_anatomy/<sp
   "gives_tail": true,
   "gives_parts": true,
   "never_give": ["tongue"],
-  "keeps": ["wing"]
+  "keeps": ["wing"],
+  "head_bone": "skull_main",
+  "tail_bone": "tail_base"
 }
 ```
 
 `head_scale`, `part_scale`, `tail_scale`, `gives_*` and `never_give` apply when the species is the **donor**;
-`keeps` (part groups such as `wing`, `tail`, `fin`, `limbs`) applies when it is the **host**. All fields are optional.
+`keeps` (part groups such as `wing`, `tail`, `fin`, `limbs`) applies when it is the **host**.
+`head_bone` and `tail_bone` point the engine at the right bones in models with unusual bone names, in both roles.
+All fields are optional.
+
+## Works with any Pokémon
+
+Chimera keeps no species list. It reads whatever Cobblemon has loaded: Cobblemon species (including future ones),
+addon mods, datapack and resource pack mons. Grafting finds parts by **bone names** in the model:
+
+- **Normal bone names:** full graft.
+- **Unusual bone names:** fuses as colours only, until a fix file sets `head_bone` (and `tail_bone`).
+- **No model:** the host in the donor's colours.
+
+It never crashes over a model; it falls back to something simpler.
+
+### `/chimera scan`
+
+A client command. It checks every loaded model and writes `nimm_chimera/scan.txt` in the game folder: how many
+models graft fully, which are grafted whole (body-is-head mons like Voltorb) and which only fuse as **colours**.
+Every species on the colours list needs a fix file.
+
+### Bone names for new models
+
+Models graft best with these bone names (Blockbench group names): `head`, `neck`, `torso` or `body`, `tail`
+(more segments as `tail2`, `tail3`...), `wing_left` / `wing_right`, `arm_left` / `arm_right`,
+`leg_front_left` ... `leg_back_right` (or `leg_left` / `leg_right` for bipeds). Eyes and mouth inside the head bone.
+
+### Checklist: adding a new mon to Nimmerland
+
+1. Load the game with the new mon and run `/chimera scan`.
+2. If the mon is on the colours list, add `chimera_anatomy/<species>.json` with `head_bone` (and `tail_bone`).
+3. Fuse it both ways (as host and as donor) with 2 or 3 different partners and check that it doesn't look off.
+4. Fix sizes with `head_scale` / `part_scale` / `tail_scale` if needed, and note the mon in the changelog.
 
 ## Roadmap
 
 1. **v0.1 Engine on NeoForge:** fusion engine running on NeoForge with Cobblemon 1.8.4.
-2. **v0.2 Genome + "make it better"** (this version): see above.
+2. **v0.2 Genome + "make it better"** (this version): see above. v0.2.1 adds `head_bone` / `tail_bone` and `/chimera scan`.
 3. **v0.3 Visual genetics:** markings, emissives, particles, auras.
 4. **v0.4 Machines:** Chimera Fuser, Genetic Stabilizer, reroll, trait locking.
 5. **v0.5 Wild Chimeras:** spawning, biome donors, notifications.

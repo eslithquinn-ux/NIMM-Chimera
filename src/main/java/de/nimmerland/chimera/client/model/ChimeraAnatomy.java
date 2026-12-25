@@ -32,15 +32,17 @@ import java.util.Set;
  *   "gives_tail": true,         // as donor: may pass its tail on
  *   "gives_parts": true,        // as donor: may pass wings/fins/crests/limbs on
  *   "never_give": ["tongue"],   // as donor: bone names never passed on
- *   "keeps": ["wing"]           // as host: part groups it always keeps (never replaced)
+ *   "keeps": ["wing"],          // as host: part groups it always keeps (never replaced)
+ *   "head_bone": "skull_main",  // both roles: the model's head bone, when it isn't found by name
+ *   "tail_bone": "tail_base"    // both roles: the model's tail bone, when it isn't found by name
  * }
  * </pre>
  */
 public final class ChimeraAnatomy {
 
     public record Rules(float headScale, float partScale, float tailScale, boolean givesTail, boolean givesParts,
-                        Set<String> neverGive, Set<String> keeps) {
-        static final Rules DEFAULT = new Rules(1F, 1F, 1F, true, true, Set.of(), Set.of());
+                        Set<String> neverGive, Set<String> keeps, String headBone, String tailBone) {
+        static final Rules DEFAULT = new Rules(1F, 1F, 1F, true, true, Set.of(), Set.of(), null, null);
     }
 
     private static final String FOLDER = "chimera_anatomy";
@@ -89,7 +91,9 @@ public final class ChimeraAnatomy {
                 bool(json, "gives_tail"),
                 bool(json, "gives_parts"),
                 strings(json, "never_give"),
-                strings(json, "keeps"));
+                strings(json, "keeps"),
+                text(json, "head_bone"),
+                text(json, "tail_bone"));
     }
 
     private static float number(JsonObject json, String key) {
@@ -98,6 +102,15 @@ public final class ChimeraAnatomy {
 
     private static float clampScale(float value) {
         return Math.clamp(value, 0.1F, 3F);
+    }
+
+    private static String text(JsonObject json, String key) {
+        return json.has(key) && json.get(key).isJsonPrimitive() ? json.get(key).getAsString().toLowerCase(Locale.ROOT) : null;
+    }
+
+    /** Species that have a fix file (for /chimera scan). */
+    public static Set<String> species() {
+        return rules.keySet();
     }
 
     private static boolean bool(JsonObject json, String key) {

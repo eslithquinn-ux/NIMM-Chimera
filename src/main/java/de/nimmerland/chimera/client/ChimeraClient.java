@@ -193,6 +193,13 @@ public class ChimeraClient {
 
 		// Las texturas de fusión se generan a partir de las de Cobblemon: si se recargan los recursos
 		// (F3+T, otro resource pack), hay que volver a generarlas
+		// Chimera: /chimera scan lists every loaded model that would only fuse as colours (client-side, on demand)
+		NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> event.getDispatcher().register(
+				Commands.literal("chimera").then(Commands.literal("scan").executes(context -> {
+					feedback(context.getSource(), ChimeraScan.run());
+					return 1;
+				}))));
+
 		modBus.addListener(RegisterClientReloadListenersEvent.class, event -> event.registerReloadListener(
 				(ResourceManagerReloadListener) (ResourceManager resourceManager) -> {
 					FusionTextures.clear();
