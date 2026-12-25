@@ -293,6 +293,7 @@ public final class FusionData {
     public static void clear(Pokemon visible) {
         visible.getPersistentData().remove(KEY);
         ChimeraGenomeStorage.clear(visible);
+        de.nimmerland.chimera.genetics.ChimeraOptions.clear(visible);
         visible.onChange(null);
         visible.updateAspects();
     }

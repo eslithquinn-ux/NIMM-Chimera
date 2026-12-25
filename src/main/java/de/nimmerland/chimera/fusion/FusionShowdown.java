@@ -13,6 +13,7 @@ import com.cobblemon.mod.common.api.battles.model.actor.BattleActor;
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.cobblemon.mod.common.api.pokemon.stats.Stat;
 import com.cobblemon.mod.common.api.types.ElementalType;
+import de.nimmerland.chimera.genetics.ChimeraOptions;
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon;
 import com.cobblemon.mod.common.battles.runner.ShowdownService;
 import com.cobblemon.mod.common.pokemon.FormData;
@@ -59,6 +60,11 @@ public final class FusionShowdown {
         return "fusionmon" + head.showdownId() + "x" + body.showdownId();
     }
 
+    /** The battle species of this fusion: with a custom typing (Fusion Station) it is its own species. */
+    public static String speciesId(Pokemon pokemon, FormData head, FormData body) {
+        return speciesId(head, body) + ChimeraOptions.typingSuffix(pokemon);
+    }
+
     /** Si se puede decir a Showdown que esta fusión es su propia especie (si no, peleará como su cabeza). */
     public static boolean isUsable(String speciesId) {
         return !FAILED.contains(speciesId);
@@ -79,13 +85,13 @@ public final class FusionShowdown {
                 if (head == null || body == null) {
                     continue;
                 }
-                String id = speciesId(head, body);
+                String id = speciesId(pokemon, head, body);
                 if (species.containsKey(id)) {
                     continue;
                 }
                 // Cada fusión por separado: una que falle no deja sin registrar a las demás
                 try {
-                    species.put(id, speciesJson(head, body, id, null));
+                    species.put(id, speciesJson(head, body, id, null, "Mega", ChimeraOptions.customTypes(pokemon)));
                     FAILED.remove(id);
                 } catch (RuntimeException e) {
                     FAILED.add(id);
@@ -136,7 +142,7 @@ public final class FusionShowdown {
         String targetId = speciesId(mega.head(), mega.body());
         if (!species.containsKey(targetId)) {
             species.put(targetId, speciesJson(mega.head(), mega.body(), targetId, mega.part(),
-                    mega.ultra() ? "Ultra" : "Mega"));
+                    mega.ultra() ? "Ultra" : "Mega", null));
         }
         JsonObject entry = new JsonObject();
         entry.addProperty("target", targetId);
@@ -157,11 +163,9 @@ public final class FusionShowdown {
      *                 puede teracristalizar...), y de la forma mega de esa parte las habilidades (al megaevolucionar,
      *                 Showdown pone la primera: Sequía, Impulso...) y la piedra (requiredItem, el mensaje)
      */
-    private static String speciesJson(FormData head, FormData body, String id, FusionPart megaPart) {
-        return speciesJson(head, body, id, megaPart, "Mega");
-    }
-
-    private static String speciesJson(FormData head, FormData body, String id, FusionPart megaPart, String forme) {
+    /** @param customTypes the typing chosen in the Fusion Station, or null for the calculated one */
+    private static String speciesJson(FormData head, FormData body, String id, FusionPart megaPart, String forme,
+                                      List<ElementalType> customTypes) {
         JsonObject headJson = showdownJson(head);
         JsonObject bodyJson = showdownJson(body);
 
@@ -183,7 +187,7 @@ public final class FusionShowdown {
         }
 
         JsonArray types = new JsonArray();
-        for (ElementalType type : FusionCalculator.types(head, body)) {
+        for (ElementalType type : customTypes != null ? customTypes : FusionCalculator.types(head, body)) {
             types.add(showdownTypeName(type, head, headJson, body, bodyJson));
         }
         fused.add("types", types);

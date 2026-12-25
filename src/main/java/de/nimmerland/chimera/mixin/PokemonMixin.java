@@ -5,6 +5,8 @@
  */
 package de.nimmerland.chimera.mixin;
 
+import de.nimmerland.chimera.genetics.ChimeraOptions;
+
 import de.nimmerland.chimera.FusionSafety;
 import de.nimmerland.chimera.fusion.FusionBodyForm;
 import de.nimmerland.chimera.fusion.FusionCalculator;
@@ -94,7 +96,7 @@ public abstract class PokemonMixin {
             FormData head = FusionData.activeHeadForm(self);
             FormData body = FusionData.bodyForm(self);
             if (head != null && body != null) {
-                String id = FusionShowdown.speciesId(head, body);
+                String id = FusionShowdown.speciesId(self, head, body);
                 // Si no se pudo registrar en Showdown, que pelee como su cabeza antes que romper el combate
                 if (FusionShowdown.isUsable(id)) {
                     cir.setReturnValue(id);
@@ -173,7 +175,12 @@ public abstract class PokemonMixin {
             Pokemon self = (Pokemon) (Object) this;
             FormData head = FusionData.activeHeadForm(self);
             FormData body = FusionData.bodyForm(self);
-            return head != null && body != null ? FusionCalculator.types(head, body) : null;
+            if (head == null || body == null) {
+                return null;
+            }
+            // A typing picked in the Fusion Station wins over the calculated one
+            List<ElementalType> custom = ChimeraOptions.customTypes(self);
+            return custom != null ? custom : FusionCalculator.types(head, body);
         } catch (RuntimeException e) {
             // Los tipos de la cabeza
             FusionSafety.failed("los tipos de una fusión", e);

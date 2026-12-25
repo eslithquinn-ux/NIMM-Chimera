@@ -59,23 +59,26 @@ public final class FusionConfig {
                 + " recolored instead of head-on-body (a server forces it on every player). creatorTools = true, for"
                 + " videos and screenshots: /fusionmon spawn and /fusionmon forget for operators on the server, and"
                 + " /fusionviewer (every fusion, P saves a transparent PNG to fusionmon/renders) in your game. Restart to"
-                + " apply changes.";
+                + " apply changes. classicSelector = true: the Fusion Injector opens the old step-by-step party pickers"
+                + " instead of the Fusion Station screen.";
         int statBonusPercent = 0;
         boolean unfuseConsumesInjector = true;
         boolean reverseConsumesInjector = true;
         List<String> disabledMixins = new ArrayList<>();
         boolean forceColorsMode = false;
         boolean creatorTools = false;
+        boolean classicSelector = false;
     }
 
     private static final String[] KEYS = {"statBonusPercent", "unfuseConsumesInjector", "reverseConsumesInjector",
-            "disabledMixins", "forceColorsMode", "creatorTools"};
+            "disabledMixins", "forceColorsMode", "creatorTools", "classicSelector"};
 
     private static int statBonusPercent = 0;
     private static boolean unfuseConsumesInjector = true;
     private static boolean reverseConsumesInjector = true;
     private static boolean forceColorsMode = false;
     private static boolean creatorTools = false;
+    private static boolean classicSelector = false;
     /**
      * El statBonusPercent del servidor al que está conectado este juego (FusionRulesPayload), o null si no hay. Los
      * stats también se calculan en el cliente (el resumen de Cobblemon pide getStat a FusionStatProvider): con el
@@ -129,6 +132,11 @@ public final class FusionConfig {
      * Herramientas para creadores de contenido (vídeos, miniaturas): ver Chimera.recordingTools. Apagado por defecto:
      * la gracia del mod es descubrir las fusiones jugando, y esto enseña todas.
      */
+    /** The old party-picker flow instead of the Fusion Station (server side). */
+    public static boolean classicSelector() {
+        return classicSelector;
+    }
+
     public static boolean creatorTools() {
         return creatorTools;
     }
@@ -156,6 +164,7 @@ public final class FusionConfig {
             LOGGER.info("Chimera: modo colores forzado por {}", FILE_NAME);
         }
         creatorTools = data.creatorTools;
+        classicSelector = data.classicSelector;
         if (creatorTools) {
             LOGGER.info("Chimera: herramientas para creadores activadas por {}", FILE_NAME);
         }

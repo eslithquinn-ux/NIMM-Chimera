@@ -279,6 +279,8 @@ public final class FusionGraft {
     private static final Set<PosableModel> WARNED = Collections.newSetFromMap(new WeakHashMap<>());
     /** Parejas cuyo graft ha fallado al montarse (ver graft): se pintan en modo colores hasta recargar recursos. */
     private static final Set<String> FAILED = new HashSet<>();
+    /** Chimera: pairs whose full graft failed; they get the head-only safe graft (see buildGraft). */
+    private static final Set<String> SAFE = new HashSet<>();
 
     // NAME_RESULTS: lo que se deduce del nombre de un hueso (o de la ruta de un cubo) no cambia nunca, y se pregunta
     // muchísimo: skull() mira cada cubo de cada cabeza pegada en cada fotograma. Calcularlo cada vez (partir el
@@ -565,13 +567,27 @@ public final class FusionGraft {
             return cached.graft();
         }
         Graft graft = null;
-        if (FAILED.isEmpty() || !FAILED.contains(failureKey(name, state))) {
+        String key = FAILED.isEmpty() && SAFE.isEmpty() ? null : failureKey(name, state);
+        if (key == null || !FAILED.contains(key)) {
+            boolean safe = key != null && SAFE.contains(key);
             try {
-                graft = buildGraft(name, state);
+                graft = buildGraft(name, state, safe);
             } catch (RuntimeException e) {
-                String key = failureKey(name, state);
-                FAILED.add(key);
-                Chimera.LOGGER.warn("No se pudo montar la fusión {}: se pinta solo con colores", key, e);
+                key = failureKey(name, state);
+                if (!safe) {
+                    // Chimera: one step down before giving up. Head only, which almost any model can do
+                    SAFE.add(key);
+                    Chimera.LOGGER.warn("Fusion {} failed to build, trying head only", key, e);
+                    try {
+                        graft = buildGraft(name, state, true);
+                    } catch (RuntimeException again) {
+                        FAILED.add(key);
+                        Chimera.LOGGER.warn("Fusion {} still failed: colours only", key, again);
+                    }
+                } else {
+                    FAILED.add(key);
+                    Chimera.LOGGER.warn("No se pudo montar la fusión {}: se pinta solo con colores", key, e);
+                }
             }
         }
         // También se guarda "sin graft" (null): no es fusión, no se puede o ha fallado
@@ -579,9 +595,22 @@ public final class FusionGraft {
         return graft;
     }
 
+    /** A pair whose graft failed while rendering: head only next time, or colours if that already failed. */
+    private static void downgrade(PosableState state) {
+        CachedGraft cached = GRAFTS.remove(state);
+        if (cached == null) {
+            return;
+        }
+        String key = failureKey(cached.name(), state);
+        if (!SAFE.add(key)) {
+            FAILED.add(key);
+        }
+    }
+
     /** Al recargar recursos: los modelos son otros, así que se vuelve a intentar con las parejas que fallaron. */
     public static void clearFailures() {
         FAILED.clear();
+        SAFE.clear();
         // Los modelos son otros: los montajes guardados apuntan a los de antes
         graftVersion++;
     }
@@ -591,7 +620,14 @@ public final class FusionGraft {
         return name + " " + new TreeSet<>(state.getCurrentAspects());
     }
 
-    private static Graft buildGraft(ResourceLocation name, PosableState state) {
+    /**
+     * @param safe Chimera "safe graft": only the donor's head (no accessories, tail or limbs). Used for a pair whose
+     *             full graft failed to build or render, so an odd or broken model still gives a proper fusion with a
+     *             head instead of a headless body or a plain recolour.
+     */
+    private static Graft buildGraft(ResourceLocation name, PosableState state, boolean safe) {
+        boolean useTails = tails && !safe;
+        boolean useDecorations = decorations && !safe;
         FusionBody body = FusionBody.of(state.getCurrentAspects());
         if (body == null) {
             return null;
@@ -633,7 +669,7 @@ public final class FusionGraft {
             return null;
         }
         // Cola por cola si hay en los dos lados
-        boolean swapTail = tails && heads.tail() != null && bodyHeads.tail() != null;
+        boolean swapTail = useTails && heads.tail() != null && bodyHeads.tail() != null;
         List<Decoration> trunkDecorations = new ArrayList<>();
         List<Decoration> neckDecorations = new ArrayList<>();
         // Un cuerpo-cabeza hace de tronco entero (ver ballSpace), también en la especie de la cabeza (los brazos de
@@ -644,13 +680,13 @@ public final class FusionGraft {
         // Varias cabezas (Dodrio, Doduo, Scovillain...): van todas igual, cada una con su cuello, donde empezaba el
         // cuello del cuerpo, que se quita. Si el cuerpo ya tiene varias cabezas, cada una lleva la principal: más
         // serían demasiadas
-        boolean allHeads = decorations && !whole && bodies.size() == 1 && !heads.chains().isEmpty()
+        boolean allHeads = useDecorations && !whole && bodies.size() == 1 && !heads.chains().isEmpty()
                 && bodyHeads.spineEnd() != null;
         // Un racimo de cabezas (Exeggutor) va entero con la principal, con la misma regla
-        List<HeadBone> companions = decorations && !whole && bodies.size() <= 1 ? heads.companions() : List.of();
+        List<HeadBone> companions = useDecorations && !whole && bodies.size() <= 1 ? heads.companions() : List.of();
         // Al pegar un modelo entero, sus adornos ya van con él
         if (!whole) {
-            if (decorations) {
+            if (useDecorations) {
                 for (Decoration decoration : heads.decorations()) {
                     // Los brazos van aparte (abajo): solo a un cuerpo-cabeza sin brazos
                     if (decoration.category.equals(ARM)) {
@@ -671,7 +707,7 @@ public final class FusionGraft {
         }
         // Si el cuerpo no tiene cola no hay una donde engancharla: se coloca sobre su tronco como un adorno. También
         // la de un cuerpo-cabeza pegado entero, que no la lleva consigo (ver withoutParts)
-        if (tails && heads.tail() != null && bodyHeads.tail() == null) {
+        if (useTails && heads.tail() != null && bodyHeads.tail() == null) {
             for (HeadBone root : heads.tail().roots()) {
                 trunkDecorations.add(new Decoration(TAIL, root, false));
             }
@@ -683,7 +719,7 @@ public final class FusionGraft {
         // Van en puntos fijos de su bloque principal (ver renderLimbs): no hace falta tronco
         List<ModelPart> replacedLimbs = new ArrayList<>();
         List<Limb> limbs = new ArrayList<>();
-        if (decorations && top != null) {
+        if (useDecorations && top != null) {
             if (!heads.arms().isEmpty()) {
                 limbs.addAll(attachedLimbs(heads.arms(), false));
                 for (HeadBone arm : bodyHeads.arms()) {
@@ -974,10 +1010,12 @@ public final class FusionGraft {
         try {
             renderHeads(model, graft, state, buffers, poseStack, light, overlay, color);
         } catch (RuntimeException e) {
-            // Es un prototipo: si algo falla con una pareja, mejor una fusión sin cabeza que un crash
+            // Never a crash. Chimera: and never a headless body for long either. The pair steps down (full graft ->
+            // head only -> colours) and is rebuilt on the next frame
             if (WARNED.add(graft.headModel)) {
                 Chimera.LOGGER.warn("No se pudo pintar la cabeza pegada de una fusión", e);
             }
+            downgrade(state);
         } finally {
             restoreLift();
         }

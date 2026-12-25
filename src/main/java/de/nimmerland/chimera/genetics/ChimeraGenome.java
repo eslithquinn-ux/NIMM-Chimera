@@ -77,6 +77,27 @@ public record ChimeraGenome(long seed, Rarity rarity) {
         return new ChimeraGenome(seed, Rarity.roll(new Random(seed ^ 0x5DEECE66DL)));
     }
 
+    /**
+     * The genome a pair always gets in the Fusion Station: fixed per head + body (and per world, through the salt), so
+     * the preview shows exactly what the fusion will be, and separating and fusing again can't reroll it. Swapping
+     * head and body is a different pair, so a different genome.
+     */
+    public static ChimeraGenome forPair(long salt, java.util.UUID head, java.util.UUID body) {
+        long mixed = salt;
+        mixed = mix(mixed ^ head.getMostSignificantBits());
+        mixed = mix(mixed ^ head.getLeastSignificantBits());
+        mixed = mix(mixed ^ Long.rotateLeft(body.getMostSignificantBits(), 17));
+        mixed = mix(mixed ^ Long.rotateLeft(body.getLeastSignificantBits(), 31));
+        return new ChimeraGenome(mixed, Rarity.roll(new Random(mixed ^ 0x5DEECE66DL)));
+    }
+
+    /** SplitMix64 finaliser. */
+    private static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
     // ---- Aspects (what clients see) ----
 
     public void addAspects(Set<String> aspects) {

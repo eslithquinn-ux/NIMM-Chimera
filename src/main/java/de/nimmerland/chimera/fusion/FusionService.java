@@ -5,6 +5,11 @@
  */
 package de.nimmerland.chimera.fusion;
 
+import de.nimmerland.chimera.genetics.ChimeraGenome;
+import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
+import de.nimmerland.chimera.genetics.ChimeraOptions;
+import de.nimmerland.chimera.genetics.FusionMode;
+
 import de.nimmerland.chimera.Chimera;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.CobblemonNetwork;
@@ -52,8 +57,18 @@ public final class FusionService {
     private FusionService() {
     }
 
+    /** What the player picked in the Fusion Station: mode and custom typing (empty = calculated). */
+    public record Options(FusionMode mode, List<String> types, ChimeraGenome genome) {
+        public static final Options DEFAULT = new Options(FusionMode.CHIMERA, List.of(), null);
+    }
+
     public static void fuse(ServerPlayer player, Pokemon head, Pokemon body,
                             boolean natureFromBody, boolean abilityFromBody) {
+        fuse(player, head, body, natureFromBody, abilityFromBody, Options.DEFAULT);
+    }
+
+    public static void fuse(ServerPlayer player, Pokemon head, Pokemon body,
+                            boolean natureFromBody, boolean abilityFromBody, Options options) {
         // Las partes se fusionan en su forma normal (ver FusionMegas) y, si alguna estaba en mega, la fusión vuelve a
         // megaevolucionar al final. Antes de la clave del Fusion Album: así no se apunta la forma mega (las copias
         // guardadas tampoco la llevan)
@@ -66,7 +81,7 @@ public final class FusionService {
         boolean ultra = FusionUltra.revert(head) | FusionUltra.revert(body);
         // La clave antes de fusionar: después, la cabeza ya es la fusión
         String discovered = FusionDiscovery.key(head, body);
-        combine(player, head, body, natureFromBody, abilityFromBody, ItemStack.EMPTY);
+        combine(player, head, body, natureFromBody, abilityFromBody, ItemStack.EMPTY, options);
         // La mega se mantiene: la fusión vuelve a megaevolucionar con la piedra que se ha quedado (la de la cabeza o
         // la del cuerpo; FusionMegas decide cuál de las dos partes cambia). Antes de mandarla: llega ya en mega
         if (headMega || bodyMega) {
@@ -96,6 +111,13 @@ public final class FusionService {
      */
     public static void reverse(ServerPlayer player, Pokemon fused, Parts parts, boolean swapped,
                                boolean natureFromBody, boolean abilityFromBody) {
+        // Same mode as before; the typing is recalculated (the old pick may not fit the new head/body order)
+        reverse(player, fused, parts, swapped, natureFromBody, abilityFromBody,
+                new Options(ChimeraOptions.mode(fused), List.of(), null));
+    }
+
+    public static void reverse(ServerPlayer player, Pokemon fused, Parts parts, boolean swapped,
+                               boolean natureFromBody, boolean abilityFromBody, Options options) {
         // Por defecto (sin intercambiar) la cabeza nueva es el cuerpo de antes
         Pokemon head = swapped ? parts.head() : parts.body();
         Pokemon body = swapped ? parts.body() : parts.head();
@@ -116,7 +138,7 @@ public final class FusionService {
 
         // Se monta la fusión nueva antes de tocar el equipo: si algo fallase, la fusión de antes sigue en su sitio
         String discovered = FusionDiscovery.key(head, body);
-        combine(player, head, body, natureFromBody, abilityFromBody, item);
+        combine(player, head, body, natureFromBody, abilityFromBody, item, options);
         // Como al fusionar: si estaba en mega, la fusión nueva vuelve a megaevolucionar con la misma piedra. Aún fuera
         // del equipo: así entra ya en mega y el cliente no recibe cambios de forma de un Pokémon que no tiene
         if (wasMega) {
@@ -162,7 +184,7 @@ public final class FusionService {
      *                      vacío
      */
     private static void combine(ServerPlayer player, Pokemon head, Pokemon body, boolean natureFromBody,
-                                boolean abilityFromBody, ItemStack inheritedItem) {
+                                boolean abilityFromBody, ItemStack inheritedItem, Options options) {
         // El cuerpo vuelve a su Poké Ball antes de tocar sus objetos (ver hasta que se fusione: va a salir del equipo)
         body.recall();
         // Una animación de Mega Showdown del cuerpo (dar o quitar un objeto justo antes) ya no acabará: su entidad se
@@ -191,12 +213,29 @@ public final class FusionService {
         }
 
         makeFusion(player.registryAccess(), head, body, natureFromBody, abilityFromBody);
+        applyOptions(head, options);
 
         // El objeto, ya con las copias guardadas, y la forma que le dé (las megas las vuelve a poner quien llama)
         if (!kept.isEmpty()) {
             head.swapHeldItem(kept, false, true);
             FusionItemForms.applyToFusion(player, head);
         }
+    }
+
+    /**
+     * Mode and typing from the Fusion Station. Head/Body fusions have no genome (every fitting part shows); Chimera
+     * fusions keep the genome FusionData.write gave them. The typing was already checked by the caller.
+     */
+    private static void applyOptions(Pokemon fusion, Options options) {
+        if (options.mode() == FusionMode.HEAD_BODY) {
+            ChimeraGenomeStorage.clear(fusion);
+        } else if (options.genome() != null) {
+            // The genome the station preview showed for this pair
+            ChimeraGenomeStorage.write(options.genome(), fusion);
+        }
+        ChimeraOptions.write(fusion, options.mode(), options.types());
+        fusion.onChange(null);
+        fusion.updateAspects();
     }
 
     /** Le quita el objeto sin avisar a nadie (sin eventos: ver combine) y lo devuelve; vacío si no llevaba. */
@@ -280,11 +319,22 @@ public final class FusionService {
      * devuelve null; no toca nada. Para separar (prepareUnfuse) e invertir, que no necesita sitio.
      */
     public static Parts readParts(ServerPlayer player, Pokemon fused) {
+        return readParts(player, fused, false);
+    }
+
+    /** Like readParts, without telling the player (Fusion Station list and previews). */
+    public static Parts readPartsQuietly(ServerPlayer player, Pokemon fused) {
+        return readParts(player, fused, true);
+    }
+
+    private static Parts readParts(ServerPlayer player, Pokemon fused, boolean quiet) {
         // La especie de una parte puede venir de un mod que ya no está (p. ej. AllTheMons): la fusión no se toca,
         // y vuelve a funcionar si se reinstala
         String missing = FusionData.missingSpecies(fused);
         if (missing != null) {
-            player.sendSystemMessage(Component.translatable("message.fusionmon.missing_species", missing));
+            if (!quiet) {
+                player.sendSystemMessage(Component.translatable("message.fusionmon.missing_species", missing));
+            }
             return null;
         }
 
@@ -305,7 +355,9 @@ public final class FusionService {
             // Datos dañados o de un formato que Cobblemon ya no entiende: mejor no separar que perder una parte
             Chimera.LOGGER.error("No se han podido leer las partes de la fusión {} de {}",
                     fused.getUuid(), player.getName().getString(), e);
-            player.sendSystemMessage(Component.translatable("message.fusionmon.unfuse_failed"));
+            if (!quiet) {
+                player.sendSystemMessage(Component.translatable("message.fusionmon.unfuse_failed"));
+            }
             return null;
         }
     }

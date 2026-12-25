@@ -7,6 +7,8 @@ package de.nimmerland.chimera.item;
 
 import de.nimmerland.chimera.fusion.FusionDiscovery;
 import de.nimmerland.chimera.fusion.FusionSelection;
+import de.nimmerland.chimera.fusion.FusionStation;
+import de.nimmerland.chimera.FusionConfig;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -33,7 +35,13 @@ public class FusionInjectorItem extends Item {
             if (serverPlayer.isShiftKeyDown()) {
                 FusionDiscovery.open(serverPlayer);
             } else {
-                FusionSelection.start(serverPlayer);
+                // Chimera: the Fusion Station screen does everything (fuse, separate, re-fuse). The old step-by-step
+                // party pickers stay available with "classicSelector": true in the config
+                if (FusionConfig.classicSelector()) {
+                    FusionSelection.start(serverPlayer);
+                } else {
+                    FusionStation.open(serverPlayer);
+                }
             }
         }
 

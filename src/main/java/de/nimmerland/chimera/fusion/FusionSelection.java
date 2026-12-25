@@ -165,7 +165,7 @@ public final class FusionSelection {
     }
 
     /** "+Ataque  −At. Esp." o "Neutra" si la naturaleza no cambia ningún stat. */
-    private static Component natureEffect(Nature nature) {
+    static Component natureEffect(Nature nature) {
         Stat increased = nature.getIncreasedStat();
         Stat decreased = nature.getDecreasedStat();
         if (increased == null || decreased == null) {
@@ -232,10 +232,15 @@ public final class FusionSelection {
 
     private static void fuseNow(ServerPlayer player, Pokemon head, Pokemon body,
                                 boolean natureFromBody, boolean abilityFromBody) {
+        fuseNow(player, head, body, natureFromBody, abilityFromBody, FusionService.Options.DEFAULT);
+    }
+
+    static void fuseNow(ServerPlayer player, Pokemon head, Pokemon body,
+                        boolean natureFromBody, boolean abilityFromBody, FusionService.Options options) {
         // Los nombres se leen antes de fusionar: después el cuerpo ya no está en el equipo
         Component headName = head.getDisplayName(false);
         Component bodyName = body.getDisplayName(false);
-        FusionService.fuse(player, head, body, natureFromBody, abilityFromBody);
+        FusionService.fuse(player, head, body, natureFromBody, abilityFromBody, options);
         player.sendSystemMessage(Component.translatable("message.fusionmon.fused", headName, bodyName));
     }
 
@@ -245,6 +250,12 @@ public final class FusionSelection {
      */
     private static boolean fuseAfterAnimation(ServerPlayer player, UUID headId, UUID bodyId,
                                               boolean natureFromBody, boolean abilityFromBody) {
+        return fuseAfterAnimation(player, headId, bodyId, natureFromBody, abilityFromBody,
+                FusionService.Options.DEFAULT);
+    }
+
+    static boolean fuseAfterAnimation(ServerPlayer player, UUID headId, UUID bodyId,
+                                      boolean natureFromBody, boolean abilityFromBody, FusionService.Options options) {
         Pokemon head = findValid(player, headId);
         Pokemon body = findValid(player, bodyId);
         if (head == null || body == null || BattleRegistry.getBattleByParticipatingPlayer(player) != null) {
@@ -257,7 +268,7 @@ public final class FusionSelection {
             FusionInjectorItem.refundOne(player);
             return false;
         }
-        fuseNow(player, head, body, natureFromBody, abilityFromBody);
+        fuseNow(player, head, body, natureFromBody, abilityFromBody, options);
         return true;
     }
 
@@ -381,7 +392,7 @@ public final class FusionSelection {
         PENDING_REVERSES.remove(player.getUUID());
     }
 
-    private static FusionPreview preview(ServerPlayer player, Pokemon head, Pokemon body) {
+    static FusionPreview preview(ServerPlayer player, Pokemon head, Pokemon body) {
         FormData headForm = head.getForm();
         FormData bodyForm = body.getForm();
 
@@ -415,7 +426,7 @@ public final class FusionSelection {
      * Si alguno está a mitad de una animación de cambio de forma (FusionMegas.isChangingForm), avisa al jugador y
      * devuelve true: hay que esperar a que acabe. Antes de gastar el inyector.
      */
-    private static boolean changingForm(ServerPlayer player, Pokemon... pokemon) {
+    static boolean changingForm(ServerPlayer player, Pokemon... pokemon) {
         for (Pokemon candidate : pokemon) {
             if (FusionMegas.isChangingForm(candidate)) {
                 player.sendSystemMessage(Component.translatable("message.fusionmon.form_changing",
@@ -427,19 +438,19 @@ public final class FusionSelection {
     }
 
     /** El Pokémon con ese UUID si sigue en el equipo y no es una fusión; si no, null. */
-    private static Pokemon findValid(ServerPlayer player, UUID id) {
+    static Pokemon findValid(ServerPlayer player, UUID id) {
         PlayerPartyStore party = Cobblemon.INSTANCE.getStorage().getParty(player);
         Pokemon pokemon = party.get(id);
         return pokemon != null && !FusionData.isFusion(pokemon) ? pokemon : null;
     }
 
     /** La fusión con ese UUID si sigue en el equipo; si no, null. */
-    private static Pokemon findFusion(ServerPlayer player, UUID id) {
+    static Pokemon findFusion(ServerPlayer player, UUID id) {
         Pokemon pokemon = Cobblemon.INSTANCE.getStorage().getParty(player).get(id);
         return pokemon != null && FusionData.isFusion(pokemon) ? pokemon : null;
     }
 
-    private static List<Pokemon> partyOf(ServerPlayer player) {
+    static List<Pokemon> partyOf(ServerPlayer player) {
         List<Pokemon> result = new ArrayList<>();
         for (Pokemon pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
             result.add(pokemon);

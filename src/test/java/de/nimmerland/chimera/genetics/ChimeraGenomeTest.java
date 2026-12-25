@@ -74,4 +74,32 @@ class ChimeraGenomeTest {
         assertTrue(legendary > 100 && legendary < 320, "legendary ~1%: " + legendary);
         assertTrue(common > 9000 && common < 11000, "common ~50%: " + common);
     }
+
+    @Test
+    void stationGenomeIsFixedPerPairAndDiffersWhenSwapped() {
+        java.util.UUID a = new java.util.UUID(1, 2);
+        java.util.UUID b = new java.util.UUID(3, 4);
+        assertEquals(ChimeraGenome.forPair(99, a, b), ChimeraGenome.forPair(99, a, b), "preview == result");
+        assertFalse(ChimeraGenome.forPair(99, a, b).equals(ChimeraGenome.forPair(99, b, a)), "swap = other genome");
+        assertFalse(ChimeraGenome.forPair(99, a, b).equals(ChimeraGenome.forPair(100, a, b)), "other world");
+    }
+
+    @Test
+    void stationGenomeRaritiesStillFollowWeights() {
+        Random random = new Random(3);
+        int legendary = 0;
+        for (int i = 0; i < 20000; i++) {
+            java.util.UUID head = new java.util.UUID(random.nextLong(), random.nextLong());
+            java.util.UUID body = new java.util.UUID(random.nextLong(), random.nextLong());
+            if (ChimeraGenome.forPair(12345, head, body).rarity() == ChimeraGenome.Rarity.LEGENDARY) legendary++;
+        }
+        assertTrue(legendary > 100 && legendary < 320, "legendary ~1%: " + legendary);
+    }
+
+    @Test
+    void unknownModeFallsBackToChimera() {
+        assertEquals(FusionMode.CHIMERA, FusionMode.byOrdinal(-1));
+        assertEquals(FusionMode.CHIMERA, FusionMode.byOrdinal(42));
+        assertEquals(FusionMode.HEAD_BODY, FusionMode.byOrdinal(0));
+    }
 }

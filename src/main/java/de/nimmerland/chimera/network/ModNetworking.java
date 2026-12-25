@@ -10,6 +10,7 @@ import de.nimmerland.chimera.FusionSafety;
 import de.nimmerland.chimera.fusion.FusionDiscovery;
 import de.nimmerland.chimera.fusion.FusionMegas;
 import de.nimmerland.chimera.fusion.FusionSelection;
+import de.nimmerland.chimera.fusion.FusionStation;
 import de.nimmerland.chimera.fusion.FusionWorldAnimation;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,6 +40,8 @@ public final class ModNetworking {
         default void openFusionAlbum(OpenFusionAlbumPayload payload) { }
         default void fusionResult(FusionResultPayload payload) { }
         default void rules(FusionRulesPayload payload) { }
+        default void openStation(OpenStationPayload payload) { }
+        default void stationPreview(StationPreviewPayload payload) { }
     }
 
     private ModNetworking() {
@@ -58,6 +61,14 @@ public final class ModNetworking {
                     (payload, context) -> clientHandlers.fusionResult(payload));
             registrar.playToClient(FusionRulesPayload.TYPE, FusionRulesPayload.CODEC,
                     (payload, context) -> clientHandlers.rules(payload));
+            registrar.playToClient(OpenStationPayload.TYPE, OpenStationPayload.CODEC,
+                    (payload, context) -> clientHandlers.openStation(payload));
+            registrar.playToClient(StationPreviewPayload.TYPE, StationPreviewPayload.CODEC,
+                    (payload, context) -> clientHandlers.stationPreview(payload));
+            registrar.playToServer(StationPreviewRequestPayload.TYPE, StationPreviewRequestPayload.CODEC,
+                    (payload, context) -> withPlayer(context, player -> FusionStation.handlePreview(player, payload)));
+            registrar.playToServer(StationActionPayload.TYPE, StationActionPayload.CODEC,
+                    (payload, context) -> withPlayer(context, player -> FusionStation.handleAction(player, payload)));
             // NeoForge runs these on the main server thread (same as Fabric did): the party can be touched directly
             registrar.playToServer(FusionChoicePayload.TYPE, FusionChoicePayload.CODEC,
                     (payload, context) -> withPlayer(context, player -> FusionSelection.handleChoice(player, payload)));
@@ -68,6 +79,7 @@ public final class ModNetworking {
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 FusionSelection.forget(player);
+                FusionStation.forget(player);
                 // Una fusión animándose en el mundo se hace ya: el inyector está gastado
                 FusionWorldAnimation.finishFor(player);
             }

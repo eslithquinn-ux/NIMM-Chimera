@@ -19,6 +19,9 @@ import de.nimmerland.chimera.network.FusionResultPayload;
 import de.nimmerland.chimera.network.FusionRulesPayload;
 import de.nimmerland.chimera.network.OpenFusionAlbumPayload;
 import de.nimmerland.chimera.network.OpenFusionScreenPayload;
+import de.nimmerland.chimera.network.OpenStationPayload;
+import de.nimmerland.chimera.network.StationPreviewPayload;
+import de.nimmerland.chimera.client.screen.FusionStationScreen;
 import de.nimmerland.chimera.network.OpenUnfuseScreenPayload;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import de.nimmerland.chimera.network.ModNetworking;
@@ -69,6 +72,23 @@ public class ChimeraClient {
 			public void fusionResult(FusionResultPayload payload) {
 				// La fusión aceptada ya está hecha: animación de pantalla, o ninguna si se ve en el mundo
 				FusionAnimationScreen.onResult(Minecraft.getInstance(), payload.inWorld());
+			}
+
+			@Override
+			public void openStation(OpenStationPayload payload) {
+				Minecraft client = Minecraft.getInstance();
+				if (client.screen instanceof FusionStationScreen station) {
+					station.accept(payload);
+				} else if (!payload.refresh()) {
+					client.setScreen(new FusionStationScreen(payload));
+				}
+			}
+
+			@Override
+			public void stationPreview(StationPreviewPayload payload) {
+				if (Minecraft.getInstance().screen instanceof FusionStationScreen station) {
+					station.acceptPreview(payload);
+				}
 			}
 
 			@Override
