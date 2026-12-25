@@ -2,6 +2,10 @@
   <img src="docs/nimm-chimera.png" alt="NIMM Chimera — Nimmerland SMP" width="100%">
 </p>
 
+<p align="center">
+  <img src="src/main/resources/assets/nimm_chimera/icon.png" alt="NIMM Chimera icon" width="96">
+</p>
+
 # NIMM Chimera
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
