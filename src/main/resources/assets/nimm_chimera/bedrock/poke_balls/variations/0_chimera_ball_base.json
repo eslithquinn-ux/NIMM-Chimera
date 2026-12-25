@@ -1,0 +1,13 @@
+{
+  "pokeball": "nimm_chimera:chimera_ball",
+  "order": 0,
+  "variations": [
+    {
+      "aspects": [],
+      "poser": "cobblemon:poke_ball",
+      "model": "cobblemon:poke_ball.geo",
+      "texture": "nimm_chimera:textures/poke_balls/chimera_ball.png",
+      "layers": []
+    }
+  ]
+}
