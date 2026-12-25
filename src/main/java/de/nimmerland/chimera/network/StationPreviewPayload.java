@@ -20,7 +20,7 @@ import java.util.List;
  */
 public record StationPreviewPayload(int requestId, FusionPreview preview, FusionPreview chimeraPreview,
                                     List<String> allowedTypes, String rarity, long priceBase,
-                                    long priceChimera, long priceChaos) implements CustomPacketPayload {
+                                    long priceChimera, long priceChaos, int maxTypes) implements CustomPacketPayload {
 
     public static final Type<StationPreviewPayload> TYPE = new Type<>(Chimera.id("station_preview"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StationPreviewPayload> CODEC =
@@ -38,6 +38,7 @@ public record StationPreviewPayload(int requestId, FusionPreview preview, Fusion
         buf.writeVarLong(priceBase);
         buf.writeVarLong(priceChimera);
         buf.writeVarLong(priceChaos);
+        buf.writeVarInt(maxTypes);
     }
 
     private static StationPreviewPayload read(RegistryFriendlyByteBuf buf) {
@@ -50,7 +51,7 @@ public record StationPreviewPayload(int requestId, FusionPreview preview, Fusion
             types.add(buf.readUtf(64));
         }
         return new StationPreviewPayload(requestId, preview, chimera, types, buf.readUtf(32), buf.readVarLong(),
-                buf.readVarLong(), buf.readVarLong());
+                buf.readVarLong(), buf.readVarLong(), buf.readVarInt());
     }
 
     @Override

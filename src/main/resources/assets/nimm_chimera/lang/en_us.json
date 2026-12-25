@@ -14,7 +14,7 @@
   "gui.fusionmon.unfuse.reverse.tooltip": "Swap head and body: fuse both parts again the other way round (you'll choose nature and ability again)",
   "gui.fusionmon.reverse.title": "Reverse the fusion?",
   "gui.fusionmon.reverse.accept": "Reverse",
-  "message.fusionmon.reversed": "Fusion reversed! Now %s (head) + %s (body).",
+  "message.fusionmon.reversed": "Fusion reversed! Now %s (donor) + %s (base).",
   "gui.fusionmon.info.fusion": "Fusion",
   "gui.fusionmon.info.head": "Head: %s",
   "gui.fusionmon.info.body": "Body: %s",
@@ -48,7 +48,7 @@
   "message.fusionmon.selection_changed": "Your party changed during selection. Try again.",
   "message.fusionmon.form_changing": "%s is changing form. Wait for it to finish and try again.",
   "message.fusionmon.no_injector": "You need a Fusion Injector in your inventory.",
-  "message.fusionmon.fused": "%s (head) and %s (body) have fused!",
+  "message.fusionmon.fused": "%s (donor) and %s (base) have fused!",
   "message.fusionmon.no_room": "There's no room for %s in your party or your PC. Free up a slot to split this fusion.",
   "message.fusionmon.missing_species": "This fusion contains %s, which isn't installed. Reinstall the mod that adds it to split this fusion.",
   "message.fusionmon.unfuse_failed": "This fusion's data couldn't be read, so it hasn't been split. Nothing was lost; please report it.",
@@ -293,5 +293,7 @@
   "gui.nimm_chimera.role.base.tip_chimera": "Base: its whole form, skeleton and animations stay. The donor's features merge into it.",
   "gui.nimm_chimera.role.donor.tip_chaos": "Donor: random parts of it replace the base's, its head, horns and ears included.",
   "gui.nimm_chimera.role.base.tip_chaos": "Base: its skeleton and animations stay. Rolled donor parts replace its own.",
-  "gui.nimm_chimera.part.crown": "%s (head)"
+  "gui.nimm_chimera.part.crown": "%s (head)",
+  "gui.nimm_chimera.station.type3.label": "Type 3",
+  "gui.nimm_chimera.station.type3.tip": "A third type, from the two parts. Offered when they bring three or more types. Exclusive types like Soul always come along and count towards the three."
 }

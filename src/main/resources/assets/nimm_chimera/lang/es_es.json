@@ -14,7 +14,7 @@
   "gui.fusionmon.unfuse.reverse.tooltip": "Cambiar cabeza y cuerpo: vuelve a fusionar las dos partes al revés (eliges otra vez naturaleza y habilidad)",
   "gui.fusionmon.reverse.title": "¿Invertir la fusión?",
   "gui.fusionmon.reverse.accept": "Invertir",
-  "message.fusionmon.reversed": "¡Fusión invertida! Ahora %s (cabeza) + %s (cuerpo).",
+  "message.fusionmon.reversed": "¡Fusión invertida! Ahora %s (donante) + %s (base).",
   "gui.fusionmon.info.fusion": "Fusión",
   "gui.fusionmon.info.head": "Cabeza: %s",
   "gui.fusionmon.info.body": "Cuerpo: %s",
@@ -48,7 +48,7 @@
   "message.fusionmon.selection_changed": "Tu equipo ha cambiado durante la selección. Vuelve a intentarlo.",
   "message.fusionmon.form_changing": "%s está cambiando de forma. Espera a que termine y vuelve a intentarlo.",
   "message.fusionmon.no_injector": "Necesitas un Inyector de Fusión en el inventario.",
-  "message.fusionmon.fused": "¡%s (cabeza) y %s (cuerpo) se han fusionado!",
+  "message.fusionmon.fused": "¡%s (donante) y %s (base) se han fusionado!",
   "message.fusionmon.no_room": "No hay sitio para %s ni en tu equipo ni en tu PC. Libera un hueco para separar esta fusión.",
   "message.fusionmon.missing_species": "Esta fusión contiene %s, que no está instalado. Reinstala el mod que lo añade para separarla.",
   "message.fusionmon.unfuse_failed": "No se han podido leer los datos de esta fusión y no se ha separado. No se ha perdido nada; por favor, avísanos.",
@@ -293,5 +293,7 @@
   "gui.nimm_chimera.role.base.tip_chimera": "Base: su forma, esqueleto y animaciones se quedan. Los rasgos del donante se funden con ella.",
   "gui.nimm_chimera.role.donor.tip_chaos": "Donante: partes suyas al azar sustituyen a las de la base, incluidas su cabeza, cuernos y orejas.",
   "gui.nimm_chimera.role.base.tip_chaos": "Base: su esqueleto y animaciones se quedan. Las partes del donante sustituyen a las suyas.",
-  "gui.nimm_chimera.part.crown": "%s (cabeza)"
+  "gui.nimm_chimera.part.crown": "%s (cabeza)",
+  "gui.nimm_chimera.station.type3.label": "Tipo 3",
+  "gui.nimm_chimera.station.type3.tip": "Un tercer tipo, de las dos partes. Se ofrece cuando entre las dos tienen tres tipos o más. Los tipos exclusivos como Alma siempre vienen y cuentan para los tres."
 }

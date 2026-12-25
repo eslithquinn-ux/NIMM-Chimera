@@ -137,17 +137,26 @@ world and there's no lag spike:
 - With Project Fusion still installed, none of this runs, so both can sit in a test pack.
 - **Before the switch:** back up the world and try it on a copy first.
 
-## Megas and Soulbond on fusions (v0.3.1)
+## Megas, Soulbond, typing and evolution on fusions (v0.3.1, v0.7.0)
 
-- **Mega Evolution** (needs Mega Showdown): a fusion mega evolves if either part has a mega and holds its stone.
-  The part with the stone turns mega *inside* the fusion: a mega head is grafted in its mega form, a mega body
-  becomes the mega body with the other head on it. Typing, stats and the battle species follow the mega.
+- **Mega Evolution** (needs Mega Showdown): a fusion mega evolves if either part has a mega and holds its stone,
+  in every tier. **Both parts go mega (v0.7.0, Es's rule):** the stone's part turns mega, and the other part turns
+  into its own mega too if it has one (its first mega stone's form, e.g. Mega Charizard X), with no second stone
+  needed. Out of battle, in battle (the battle species is both megas fused) and when re-fusing parts that were mega.
+  Everything turns back together. Typing, stats and the battle species follow the megas. Tested in the cloud
+  client with Mega Showdown 1.4: Charizard > Venusaur holding Charizardite X became Mega Charizard X > Mega Venusaur,
+  Blastoise > Charizard holding Charizardite Y became Mega Blastoise > Mega Charizard Y, both turned back.
 - **Soulbond** (needs a Nimmermore build with the Soulbond hook, `dev.nimmermore.SoulbondProvider`): a fusion can
   Soulbond if either part is a Soulbond mon. Nimmermore does the rest exactly like for a normal Soulbond mon
   (255 friendship, battle button, wheel, `/soulbond`, Soul Evolution effect, turning back after battle). Chimera
   changes the right part: the head transforms in place, or the body gets its Soulbond form under the other head,
   and the fusion gets the Dreambound ability (its old ability comes back when it turns back). In battle it becomes
   its own Soulbond fusion species. Without Nimmermore, or with an older one, nothing changes.
+- **Up to three types (v0.7.0):** the Lab offers a third type field when the two parts bring three or more different
+  types. You pick up to three, in order; exclusive types (below) always come along and count towards the three, so
+  a fusion never has more than three types. The battle species carries the picked typing.
+- **Evolving:** a fusion that can still evolve evolves through its parts: the donor or the base evolves inside the
+  fusion and it stays fused (in every tier).
 - **Exclusive typings stay:** a part with an extra typing (Nimmermore's Soul on Soulbond mons, or any third type
   a mod adds to a form) passes it on to the fusion, as head or as body, in and out of battle, whatever typing was
   picked in the Fusion Station.

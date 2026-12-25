@@ -234,7 +234,8 @@ public final class FusionStation {
             chaosPrice = FusionPrice.refuse(chaosPrice);
         }
         ModNetworking.send(player, new StationPreviewPayload(request.requestId(), preview, chimera, allowed,
-                genome.rarity().id(), basePrice, chimeraPrice, chaosPrice));
+                genome.rarity().id(), basePrice, chimeraPrice, chaosPrice,
+                ChimeraOptions.maxPicks(pair.head, pair.body)));
     }
 
     private static boolean allowPreview(ServerPlayer player) {
@@ -324,7 +325,8 @@ public final class FusionStation {
                                                  Pokemon body) {
         FusionMode mode = FusionMode.byOrdinal(action.mode());
         // Only types of the two parts; anything else (a cheating client) falls back to the calculated typing
-        List<String> types = ChimeraOptions.validTypes(head, body, action.primaryType(), action.secondaryType());
+        List<String> types = ChimeraOptions.validTypes(head, body, action.primaryType(), action.secondaryType(),
+                action.tertiaryType());
         return new FusionService.Options(mode, types,
                 mode.genetic() ? genomeFor(player, head, body) : null);
     }

@@ -69,6 +69,16 @@ public abstract class MegaShowdownMegaGimmickMixin {
         }
     }
 
+    /** Chimera: after Mega Showdown mega evolved the head, the body follows if it has a mega (Es: both parts). */
+    @Inject(method = "megaEvolve", require = 0, at = @At("RETURN"))
+    private static void chimera$bodyFollowsHead(Pokemon pokemon, CallbackInfo ci) {
+        try {
+            FusionMegas.afterHeadMega(pokemon);
+        } catch (RuntimeException | LinkageError e) {
+            FusionSafety.failed("mega del cuerpo tras la cabeza", e);
+        }
+    }
+
     /**
      * En combate (Showdown ya ha cambiado la fusión a su especie en mega, ver FusionShowdownMegas): si la mega es la
      * del cuerpo, la ponemos en el cuerpo; si no, Mega Showdown megaevoluciona la cabeza como siempre.

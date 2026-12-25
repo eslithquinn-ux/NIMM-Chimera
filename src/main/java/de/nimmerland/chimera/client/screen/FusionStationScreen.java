@@ -71,6 +71,8 @@ public final class FusionStationScreen extends Screen {
     /** Chosen typing by type id; null = calculated. */
     private String primaryType;
     private String secondaryType;
+    /** Third type (Es: three typings when the parts allow it, see ChimeraOptions.maxPicks). */
+    private String tertiaryType;
     private boolean natureFromBody;
     private boolean abilityFromBody;
 
@@ -155,6 +157,10 @@ public final class FusionStationScreen extends Screen {
             }
             if (secondaryType != null && !payload.allowedTypes().contains(secondaryType)) {
                 secondaryType = null;
+            }
+            if (secondaryType == null || payload.maxTypes() < 3
+                    || tertiaryType != null && !payload.allowedTypes().contains(tertiaryType)) {
+                tertiaryType = null;
             }
             rebuildWidgets();
         }
@@ -261,6 +267,7 @@ public final class FusionStationScreen extends Screen {
         mode = FusionMode.byOrdinal(entry.mode());
         primaryType = null;
         secondaryType = null;
+        tertiaryType = null;
         selectionChanged();
     }
 
@@ -398,26 +405,47 @@ public final class FusionStationScreen extends Screen {
         float fh = 14 * u;
         float r1 = y(283);
         float r2 = y(299.5F);
-        addRenderableWidget(new HoloButton(x0, r1, half, fh, primaryType != null ? typeName(primaryType)
+        // Typing: two fields, or three when the parts allow a third type
+        boolean three = preview != null && preview.maxTypes() >= 3;
+        float tw = three ? third : half;
+        float ts = tw + 3 * u;
+        addRenderableWidget(new HoloButton(x0, r1, tw, fh, primaryType != null ? typeName(primaryType)
                 : Component.translatable("gui.nimm_chimera.station.type.auto"), HoloButton.Style.FIELD, button -> {
                     primaryType = cycle(allowed, primaryType, null, true);
                     if (primaryType == null || primaryType.equals(secondaryType)) {
                         secondaryType = null;
+                    }
+                    if (secondaryType == null || primaryType.equals(tertiaryType)) {
+                        tertiaryType = null;
                     }
                     rebuildWidgets();
                 })
                 .label(Component.translatable("gui.nimm_chimera.station.type1.label").getString())
                 .enabled(ready && !allowed.isEmpty())
                 .info(Component.translatable("gui.nimm_chimera.station.type.tip")));
-        addRenderableWidget(new HoloButton(x0 + half + 3 * u, r1, half, fh, secondaryType != null
+        addRenderableWidget(new HoloButton(x0 + ts, r1, tw, fh, secondaryType != null
                 ? typeName(secondaryType) : Component.translatable("gui.nimm_chimera.station.type.none"),
                 HoloButton.Style.FIELD, button -> {
                     secondaryType = cycle(allowed, secondaryType, primaryType, true);
+                    if (secondaryType == null || secondaryType.equals(tertiaryType)) {
+                        tertiaryType = null;
+                    }
                     rebuildWidgets();
                 })
                 .label(Component.translatable("gui.nimm_chimera.station.type2.label").getString())
                 .enabled(ready && primaryType != null && allowed.size() > 1)
                 .info(Component.translatable("gui.nimm_chimera.station.type2.tip")));
+        if (three) {
+            addRenderableWidget(new HoloButton(x0 + 2 * ts, r1, tw, fh, tertiaryType != null
+                    ? typeName(tertiaryType) : Component.translatable("gui.nimm_chimera.station.type.none"),
+                    HoloButton.Style.FIELD, button -> {
+                        tertiaryType = cycle3(allowed, tertiaryType, primaryType, secondaryType);
+                        rebuildWidgets();
+                    })
+                    .label(Component.translatable("gui.nimm_chimera.station.type3.label").getString())
+                    .enabled(ready && secondaryType != null && allowed.size() > 2)
+                    .info(Component.translatable("gui.nimm_chimera.station.type3.tip")));
+        }
         addRenderableWidget(new HoloButton(x0, r2, half, fh, natureSource != null ? natureSource.nature()
                 : Component.literal("-"), HoloButton.Style.FIELD, button -> {
                     natureFromBody = !natureFromBody;
@@ -565,10 +593,23 @@ public final class FusionStationScreen extends Screen {
     private void send(StationActionPayload.Action action, UUID head, UUID body, boolean swapped) {
         ClientNet.send(new StationActionPayload(action, head, body, swapped, mode.ordinal(),
                 primaryType != null ? primaryType : "", secondaryType != null ? secondaryType : "",
-                natureFromBody, abilityFromBody));
+                tertiaryType != null ? tertiaryType : "", natureFromBody, abilityFromBody));
     }
 
     // ---- Labels ----
+
+    /** The next third type: none, then every allowed type that isn't one of the first two. */
+    private static String cycle3(List<String> allowed, String current, String first, String second) {
+        List<String> options = new ArrayList<>();
+        options.add(null);
+        for (String type : allowed) {
+            if (!type.equals(first) && !type.equals(second)) {
+                options.add(type);
+            }
+        }
+        int index = options.indexOf(current);
+        return options.get((index + 1) % options.size());
+    }
 
     private static String cycle(List<String> allowed, String current, String skip, boolean withNone) {
         List<String> options = new ArrayList<>();
@@ -657,9 +698,8 @@ public final class FusionStationScreen extends Screen {
         List<Component> types = preview.types();
         if (primaryType != null) {
             types = new ArrayList<>();
-            types.add(typeName(primaryType));
-            if (secondaryType != null) {
-                types.add(typeName(secondaryType));
+            for (String id : fusionTypeIds()) {
+                types.add(typeName(id));
             }
         }
         return new FusionPartView(preview.name(), preview.level(), types, preview.model());
@@ -668,22 +708,40 @@ public final class FusionStationScreen extends Screen {
     /** Type ids shown on the fusion's chips: the picked typing, or the preview's (by name, from the parts). */
     private List<String> fusionTypeIds() {
         List<String> ids = new ArrayList<>();
+        FusionPreview preview = modePreview();
         if (primaryType != null) {
             ids.add(primaryType);
             if (secondaryType != null) {
                 ids.add(secondaryType);
             }
+            if (tertiaryType != null) {
+                ids.add(tertiaryType);
+            }
+            // Exclusive types (Soul...) always come along: the preview's types that can't be picked
+            StationPreviewPayload payload = preview();
+            if (preview != null && payload != null) {
+                for (String id : idsOf(preview.types())) {
+                    if (!payload.allowedTypes().contains(id) && !ids.contains(id)) {
+                        ids.add(id);
+                    }
+                }
+            }
             return ids;
         }
-        FusionPreview preview = modePreview();
         if (preview == null) {
             return ids;
         }
-        for (Component name : preview.types()) {
+        ids.addAll(idsOf(preview.types()));
+        return ids;
+    }
+
+    private static List<String> idsOf(List<Component> names) {
+        List<String> ids = new ArrayList<>();
+        for (Component name : names) {
             String match = null;
             for (ElementalType type : ElementalTypes.all()) {
                 if (type.getDisplayName().getString().equals(name.getString())) {
-                    match = type.getShowdownId();
+                    match = type.getName();
                     break;
                 }
             }

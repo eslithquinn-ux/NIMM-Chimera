@@ -64,7 +64,7 @@ public final class ChimeraOptions {
             return null;
         }
         List<ElementalType> types = new ArrayList<>(2);
-        for (int i = 0; i < list.size() && types.size() < 2; i++) {
+        for (int i = 0; i < list.size() && types.size() < MAX_TYPES; i++) {
             ElementalType type = ElementalTypes.get(list.getString(i));
             if (type != null && !types.contains(type)) {
                 types.add(type);
@@ -80,32 +80,65 @@ public final class ChimeraOptions {
         }
     }
 
-    /** The types a fusion of these two may pick from (server check against cheating clients). */
+    /** A fusion has at most three types (Es, 2026-12-25: "choose 3 typings if the mons allow it"). */
+    public static final int MAX_TYPES = 3;
+
+    /**
+     * Types a part's form carries beyond its normal two (Nimmermore's Soul on Soulbond mons, an Astral third type):
+     * an exclusive typing always comes with the Pokémon, so they are always on the fusion and never picked.
+     */
+    public static Set<ElementalType> forcedTypes(Pokemon head, Pokemon body) {
+        Set<ElementalType> forced = new LinkedHashSet<>();
+        for (Pokemon part : new Pokemon[]{head, body}) {
+            int index = 0;
+            for (ElementalType type : part.getForm().getTypes()) {
+                if (index++ >= 2 && type != null) {
+                    forced.add(type);
+                }
+            }
+        }
+        return forced;
+    }
+
+    /** The types a fusion of these two may pick from (server check against cheating clients): their normal types. */
     public static Set<ElementalType> allowedTypes(Pokemon head, Pokemon body) {
         Set<ElementalType> allowed = new LinkedHashSet<>();
         head.getForm().getTypes().forEach(allowed::add);
         body.getForm().getTypes().forEach(allowed::add);
+        allowed.removeAll(forcedTypes(head, body));
         return allowed;
     }
 
     /**
-     * A valid custom typing from the client's request: 1 or 2 different types, all from the two parts. Returns an
-     * empty list (= calculated typing) for anything else.
+     * How many types the player may pick: up to three when the two parts bring three or more different types, minus
+     * the exclusive types that come anyway (so a fusion never has more than three). At least one.
      */
-    public static List<String> validTypes(Pokemon head, Pokemon body, String primary, String secondary) {
+    public static int maxPicks(Pokemon head, Pokemon body) {
+        int free = MAX_TYPES - forcedTypes(head, body).size();
+        return Math.max(1, Math.min(free, allowedTypes(head, body).size()));
+    }
+
+    /**
+     * A valid custom typing from the client's request: 1 to maxPicks different types, all from the two parts, in the
+     * picked order. Returns an empty list (= calculated typing) for anything else.
+     */
+    public static List<String> validTypes(Pokemon head, Pokemon body, String... picked) {
         Set<ElementalType> allowed = allowedTypes(head, body);
-        ElementalType first = primary == null || primary.isEmpty() ? null : ElementalTypes.get(primary);
-        ElementalType second = secondary == null || secondary.isEmpty() ? null : ElementalTypes.get(secondary);
-        if (first == null || !allowed.contains(first)) {
-            return List.of();
+        int max = maxPicks(head, body);
+        List<String> types = new ArrayList<>();
+        for (String name : picked) {
+            if (name == null || name.isEmpty()) {
+                break;
+            }
+            ElementalType type = ElementalTypes.get(name);
+            if (type == null || !allowed.contains(type)) {
+                return types.isEmpty() ? List.of() : List.copyOf(types);
+            }
+            if (!types.contains(type.getName()) && types.size() < max) {
+                types.add(type.getName());
+            }
         }
-        if (second == null || second == first) {
-            return List.of(first.getName());
-        }
-        if (!allowed.contains(second)) {
-            return List.of();
-        }
-        return List.of(first.getName(), second.getName());
+        return List.copyOf(types);
     }
 
     /** Short tag for the battle species id, so two fusions of the same pair with different typings don't clash. */

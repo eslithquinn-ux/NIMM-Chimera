@@ -17,7 +17,8 @@ import java.util.UUID;
  * headId. CLOSE: the screen was closed. primaryType/secondaryType: "" = calculated typing.
  */
 public record StationActionPayload(Action action, UUID headId, UUID bodyId, boolean swapped, int mode,
-                                   String primaryType, String secondaryType, boolean natureFromBody,
+                                   String primaryType, String secondaryType, String tertiaryType,
+                                   boolean natureFromBody,
                                    boolean abilityFromBody) implements CustomPacketPayload {
 
     public enum Action { FUSE, REFUSE, SEPARATE, CLOSE }
@@ -27,8 +28,8 @@ public record StationActionPayload(Action action, UUID headId, UUID bodyId, bool
             StreamCodec.ofMember(StationActionPayload::write, StationActionPayload::read);
 
     public static StationActionPayload close() {
-        return new StationActionPayload(Action.CLOSE, new UUID(0, 0), new UUID(0, 0), false, 0, "", "", false,
-                false);
+        return new StationActionPayload(Action.CLOSE, new UUID(0, 0), new UUID(0, 0), false, 0, "", "", "",
+                false, false);
     }
 
     private void write(RegistryFriendlyByteBuf buf) {
@@ -39,13 +40,15 @@ public record StationActionPayload(Action action, UUID headId, UUID bodyId, bool
         buf.writeVarInt(mode);
         buf.writeUtf(primaryType, 64);
         buf.writeUtf(secondaryType, 64);
+        buf.writeUtf(tertiaryType, 64);
         buf.writeBoolean(natureFromBody);
         buf.writeBoolean(abilityFromBody);
     }
 
     private static StationActionPayload read(RegistryFriendlyByteBuf buf) {
         return new StationActionPayload(buf.readEnum(Action.class), buf.readUUID(), buf.readUUID(), buf.readBoolean(),
-                buf.readVarInt(), buf.readUtf(64), buf.readUtf(64), buf.readBoolean(), buf.readBoolean());
+                buf.readVarInt(), buf.readUtf(64), buf.readUtf(64), buf.readUtf(64), buf.readBoolean(),
+                buf.readBoolean());
     }
 
     @Override

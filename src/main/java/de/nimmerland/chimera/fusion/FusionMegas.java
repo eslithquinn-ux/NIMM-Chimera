@@ -223,6 +223,8 @@ public final class FusionMegas {
                 revert(fusion);
                 return;
             }
+            // Es (2026-12-25): both parts change to their mega if they have one
+            megaOtherHead(fusion);
             // persistentData solo llega al cliente con el Pokémon entero (el resumen calcula los stats con ella)
             FusionService.resendToClient(owner, fusion);
             Chimera.LOGGER.info("Chimera: el cuerpo de la fusión de {} ha megaevolucionado ({})",
@@ -255,6 +257,7 @@ public final class FusionMegas {
                     : megaBody(player, fusion, plan.aspects()));
             if (done) {
                 markMega(fusion);
+                megaOtherPart(player.registryAccess(), fusion, plan.part());
             }
         } catch (RuntimeException | LinkageError e) {
             Chimera.LOGGER.warn("Chimera: la fusión no ha podido volver a megaevolucionar", e);
@@ -302,6 +305,107 @@ public final class FusionMegas {
         return data != null && data.getBoolean(IS_MEGA);
     }
 
+    // ---- NIMM Chimera: both parts go mega (Es, 2026-12-25) ----
+
+    /** Marca nuestra: en combate la cabeza se megaevolucionó junto con el cuerpo, se deshace al acabar. */
+    private static final String BATTLE_HEAD_MEGA = "nimm_chimera_battle_head_mega";
+    /** Species name -> the aspects of its (first) mega stone, read once from Mega Showdown's items. */
+    private static java.util.Map<String, List<String>> megaAspects;
+
+    /**
+     * The aspects that mega evolve this species, from any mega stone that names it (the first one found, e.g. Mega
+     * Charizard X), Rayquaza's Dragon Ascent mega, or null if it has no mega. Built once from the item registry on
+     * the first mega, then a map lookup.
+     */
+    static List<String> megaAspectsFor(String species) {
+        if (!ENABLED || species == null) {
+            return null;
+        }
+        if (RAYQUAZA.equals(species)) {
+            return RAYQUAZA_MEGA;
+        }
+        java.util.Map<String, List<String>> map = megaAspects;
+        if (map == null) {
+            map = new java.util.HashMap<>();
+            for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                MegaShowdown.Stone stone;
+                try {
+                    stone = MegaShowdown.stone(new ItemStack(item));
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                if (stone == null || stone.applyAspects().isEmpty()) {
+                    continue;
+                }
+                for (Object name : stone.pokemons()) {
+                    map.putIfAbsent(String.valueOf(name), List.copyOf(stone.applyAspects()));
+                }
+            }
+            megaAspects = map;
+        }
+        return map.get(species);
+    }
+
+    /** After the body's mega: the head goes mega too if it has one (on the fusion itself, like Mega Showdown does). */
+    private static boolean megaOtherHead(Pokemon fusion) {
+        List<String> aspects = megaAspectsFor(fusion.getSpecies().getName());
+        return aspects != null && applyStone(fusion, aspects);
+    }
+
+    /** After the head's mega: the body goes mega too if it has one (its mega layer). */
+    private static boolean megaOtherBody(RegistryAccess registryAccess, Pokemon fusion) {
+        FormData body = FusionData.bodyForm(fusion);
+        if (body == null || FusionData.hasBodyMega(fusion)) {
+            return false;
+        }
+        List<String> aspects = megaAspectsFor(body.getSpecies().getName());
+        return aspects != null && megaBody(registryAccess, fusion, aspects);
+    }
+
+    private static boolean megaOtherPart(RegistryAccess registryAccess, Pokemon fusion, FusionPart done) {
+        try {
+            return done == FusionPart.HEAD ? megaOtherBody(registryAccess, fusion) : megaOtherHead(fusion);
+        } catch (RuntimeException | LinkageError e) {
+            FusionSafety.failed("mega de la otra parte", e);
+            return false;
+        }
+    }
+
+    /**
+     * Out of battle, after Mega Showdown mega evolved the head (megaEvolve): the body follows once the head has really
+     * changed (Mega Showdown changes it at the flash of its animation). Checked a few times, then given up.
+     */
+    public static void afterHeadMega(Pokemon fusion) {
+        if (!ENABLED || !FusionData.isFusion(fusion)) {
+            return;
+        }
+        MegaPlan plan = plan(fusion);
+        ServerPlayer owner = fusion.getOwnerPlayer();
+        if (plan == null || plan.part() != FusionPart.HEAD || owner == null) {
+            return;
+        }
+        // Before Mega Showdown's change: the normal form (without an animation it has already changed)
+        FormData before = fusion.getSpecies().getStandardForm();
+        bodyWhenHeadChanged(owner, fusion, before, 0);
+    }
+
+    private static void bodyWhenHeadChanged(ServerPlayer owner, Pokemon fusion, FormData before, int tries) {
+        afterOnServer(0.25F, () -> {
+            if (!FusionData.isFusion(fusion) || !isMega(fusion)) {
+                return;
+            }
+            if (fusion.getForm() == before) {
+                if (tries < 40) {
+                    bodyWhenHeadChanged(owner, fusion, before, tries + 1);
+                }
+                return;
+            }
+            if (megaOtherPart(owner.registryAccess(), fusion, FusionPart.HEAD)) {
+                FusionService.resendToClient(owner, fusion);
+            }
+        });
+    }
+
     /** Qué parte de una fusión megaevoluciona y con qué características ("mega_evolution=mega_x"). */
     private record MegaPlan(FusionPart part, List<String> aspects) {
     }
@@ -343,6 +447,16 @@ public final class FusionMegas {
         }
         FormData headForm = head ? part.getForm() : FusionData.activeHeadForm(fusion);
         FormData bodyForm = head ? FusionData.bodyForm(fusion) : part.getForm();
+        // Both parts go mega (Es): the other part's mega form too, if it has one
+        Pokemon other = head ? FusionData.readBody(fusion, registryAccess) : FusionData.readHead(fusion, registryAccess);
+        List<String> otherAspects = megaAspectsFor(other.getSpecies().getName());
+        if (otherAspects != null && applyStone(other, otherAspects)) {
+            if (head) {
+                bodyForm = other.getForm();
+            } else {
+                headForm = other.getForm();
+            }
+        }
         return headForm == null || bodyForm == null ? null
                 : new BattleMega(plan.part(), headForm, bodyForm, item, dragonAscent ? DRAGON_ASCENT : null, false);
     }
@@ -369,6 +483,9 @@ public final class FusionMegas {
                     return;
                 }
                 setBattleAbility(fusion, FusionData.bodyForm(fusion));
+                if (megaOtherHead(fusion)) {
+                    fusion.getPersistentData().putBoolean(BATTLE_HEAD_MEGA, true);
+                }
                 // La interfaz del combate (forma, nombre, habilidad) y el Pokémon entero (el resumen)
                 MegaShowdown.updateBattlePackets(battlePokemon);
                 ServerPlayer owner = fusion.getOwnerPlayer();
@@ -405,6 +522,14 @@ public final class FusionMegas {
         if (applyStone(head, plan.aspects())) {
             setBattleAbility(fusion, head.getForm());
         }
+        // Both parts go mega (Es): the body's mega layer for this battle, removed at its end (revertBattle)
+        if (megaOtherPart(DistributionUtilsKt.server().registryAccess(), fusion, FusionPart.HEAD)) {
+            fusion.getPersistentData().putBoolean(BATTLE_MEGA, true);
+            ServerPlayer owner = fusion.getOwnerPlayer();
+            if (owner != null) {
+                FusionService.resendToClient(owner, fusion);
+            }
+        }
     }
 
     /**
@@ -436,11 +561,17 @@ public final class FusionMegas {
      */
     public static void revertBattle(Pokemon pokemon) {
         CompoundTag data = pokemon.getPersistentData();
-        if (data == null || !data.getBoolean(BATTLE_MEGA) && !data.contains(BATTLE_ABILITY)) {
+        if (data == null || !data.getBoolean(BATTLE_MEGA) && !data.contains(BATTLE_ABILITY)
+                && !data.getBoolean(BATTLE_HEAD_MEGA)) {
             return;
         }
         boolean changed = data.getBoolean(BATTLE_MEGA) && FusionData.clearBodyMega(pokemon);
         data.remove(BATTLE_MEGA);
+        if (data.getBoolean(BATTLE_HEAD_MEGA)) {
+            data.remove(BATTLE_HEAD_MEGA);
+            new StringSpeciesFeature(MEGA_FEATURE, "none").apply(pokemon);
+            changed = true;
+        }
         if (data.contains(BATTLE_ABILITY)) {
             CompoundTag saved = data.getCompound(BATTLE_ABILITY);
             data.remove(BATTLE_ABILITY);
