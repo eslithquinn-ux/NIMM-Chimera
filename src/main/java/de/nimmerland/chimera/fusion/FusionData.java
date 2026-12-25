@@ -321,16 +321,42 @@ public final class FusionData {
         }
 
         CompoundTag data = data(visible);
-        ResourceLocation speciesId = ResourceLocation.tryParse(data.getString(speciesKey));
-        if (speciesId == null) {
-            return null;
+        String speciesName = data.getString(speciesKey);
+        String formName = data.getString(formKey);
+        // v0.7.0 performance pass: types, names, hitboxes and evolutions ask for the parts' forms many times per
+        // tick. The answer is kept per fusion data tag (by identity, weakly) and checked against the saved names, so
+        // an evolved part (new names) is looked up again; a datapack reload clears it (clearFormCache).
+        int slot = speciesKey.equals(HEAD_SPECIES) ? 0 : 1;
+        FormCache[] cached = FORM_CACHE.get(data);
+        if (cached != null && cached[slot] != null && cached[slot].species().equals(speciesName)
+                && cached[slot].form().equals(formName)) {
+            return cached[slot].result();
         }
 
-        Species species = PokemonSpecies.getByIdentifier(speciesId);
-        if (species == null) {
-            return null;
+        FormData result = null;
+        ResourceLocation speciesId = ResourceLocation.tryParse(speciesName);
+        Species species = speciesId == null ? null : PokemonSpecies.getByIdentifier(speciesId);
+        if (species != null) {
+            result = species.getFormByName(formName);
         }
-        return species.getFormByName(data.getString(formKey));
+        if (cached == null) {
+            cached = new FormCache[2];
+            FORM_CACHE.put(data, cached);
+        }
+        cached[slot] = new FormCache(speciesName, formName, result);
+        return result;
+    }
+
+    private record FormCache(String species, String form, FormData result) {
+    }
+
+    /** Fusion data tag (by identity, weak) -> its head and body forms. Server and client threads both read it. */
+    private static final java.util.concurrent.ConcurrentMap<CompoundTag, FormCache[]> FORM_CACHE =
+            new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** Species can change on a datapack reload (server) or a new server (client): forget the looked-up forms. */
+    public static void clearFormCache() {
+        FORM_CACHE.clear();
     }
 
     private static CompoundTag data(Pokemon visible) {

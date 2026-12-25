@@ -107,7 +107,10 @@ public class ChimeraClient {
 			}
 		};
 		ServerRules.init();
-		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> ServerRules.reset());
+		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> {
+			ServerRules.reset();
+			de.nimmerland.chimera.fusion.FusionData.clearFormCache();
+		});
 		// "Fusion" in the tooltip: EMI/JEI search tooltips, so typing "fusion" finds the Lab, injector and ball
 		NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class, event -> {
 			net.minecraft.world.item.ItemStack stack = event.getItemStack();

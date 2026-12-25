@@ -23,10 +23,10 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
 
 - Fonts: **Marcellus** and **Marcellus SC** (Brian J. Bonislawsky, Astigmatic), in `assets/nimm_chimera/font/`, SIL
   Open Font License 1.1 (text in [licenses/OFL-Marcellus.txt](licenses/OFL-Marcellus.txt), also in the jar's
-  `font/OFL.txt`), shipped unchanged (Reserved Font Name "Marcellus"), not sold on their own. Since v0.7.0.
+  `licenses/OFL-fonts.txt`), shipped unchanged (Reserved Font Name "Marcellus"), not sold on their own. Since v0.7.0.
 - Fonts: **Cinzel** and **Cinzel Decorative** (The Cinzel Project Authors, Natanael Gama), in
   `assets/nimm_chimera/font/`, licensed under the SIL Open Font License 1.1 (text in
-  [licenses/OFL-Cinzel.txt](licenses/OFL-Cinzel.txt), also shipped in the jar next to the fonts). Cinzel is cut to a
+  [licenses/OFL-Cinzel.txt](licenses/OFL-Cinzel.txt), also in the jar as `licenses/OFL-fonts.txt`). Cinzel is cut to a
   semibold and a bold instance and to Latin characters (until v0.6; v0.7.0 ships only Cinzel Decorative); Cinzel
   Decorative (Reserved Font Name "Cinzel") is shipped unchanged. They are not sold on their own.
 - The screen background `gui/lab/holo_bg.png` is Chimera's own art (MIT, v0.6.0; the star-chart version v0.7.0).

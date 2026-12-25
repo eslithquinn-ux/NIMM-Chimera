@@ -560,6 +560,9 @@ public final class FusionGraft {
 
     /** El modelo con el que pintar la fusión, o null para dejar el de siempre. */
     public static PosableModel bodyModel(ResourceLocation name, PosableState state) {
+        if (!isFusion(state)) {
+            return null; // every Pokémon drawn passes here: non-fusions leave at once (v0.7.0 performance pass)
+        }
         FusionBody colour = colourBody(name, state);
         if (colour != null) {
             return colour.resolver().getPoser(colour.state());
@@ -575,6 +578,9 @@ public final class FusionGraft {
 
     /** Textura del cuerpo pintada con los colores de la cabeza (estilo Infinite Fusion). */
     public static ResourceLocation bodyTexture(ResourceLocation name, PosableState state) {
+        if (!isFusion(state)) {
+            return null; // every Pokémon drawn passes here: non-fusions leave at once (v0.7.0 performance pass)
+        }
         FusionBody colour = colourBody(name, state);
         if (colour != null) {
             // Project Fusion style: the body as it is, repainted in the head's colours
@@ -592,6 +598,9 @@ public final class FusionGraft {
     }
 
     public static Iterable<ModelLayer> bodyLayers(ResourceLocation name, PosableState state) {
+        if (!isFusion(state)) {
+            return null; // every Pokémon drawn passes here: non-fusions leave at once (v0.7.0 performance pass)
+        }
         FusionBody colour = colourBody(name, state);
         if (colour != null) {
             return colour.resolver().getLayers(colour.state());
@@ -615,6 +624,11 @@ public final class FusionGraft {
      * the head's colours (like Project Fusion's colour fusions). Nothing is grafted, so it works with every model.
      * Null if this isn't a colour fusion, or the head has no model to take colours from (then onlyBody applies).
      */
+    /** Cheap first check for the render hooks: only fusions carry this aspect. */
+    private static boolean isFusion(PosableState state) {
+        return state != null && state.getCurrentAspects().contains(FusionAspects.FUSION);
+    }
+
     private static FusionBody colourBody(ResourceLocation name, PosableState state) {
         Set<String> aspects = state.getCurrentAspects();
         if (FusionCustomModels.isCustom(name, aspects)) {

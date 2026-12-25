@@ -67,6 +67,9 @@ public class Chimera {
 				event -> event.enqueueWork(de.nimmerland.chimera.compat.NimmermoreSoulbondCompat::register));
 
 		NeoForge.EVENT_BUS.addListener(ServerStartingEvent.class, event -> checkStatProvider());
+		// Species may change on /reload: the cached part forms are looked up again
+		NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.OnDatapackSyncEvent.class,
+				event -> de.nimmerland.chimera.fusion.FusionData.clearFormCache());
 		// Enganches opcionales que no se han podido aplicar (ver MixinHealth): al log
 		NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> MixinHealth.check());
 

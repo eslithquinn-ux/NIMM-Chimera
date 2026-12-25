@@ -271,7 +271,11 @@ ticks while it is open. The Chimera Lab never ticks: its core has an empty block
 draw the crystal, rings and animations (only while the Lab is on screen, up to 48 blocks away); the server sends
 one small message per fusion or defusion to players near that Lab, nothing else. Prices are only worked out when you pick a pair or press a button. The Project Fusion switch-over works
 as chunks and players load (one scheduled tick per old machine, one look through a player's party and PCs at login),
-never by scanning the world. Every version is tested for server lag (spark) before it goes
+never by scanning the world. The v0.7.0 check (2026-12-25): normal Pokémon leave Chimera's render hooks after one
+check, a fusion's part forms are looked up once and remembered (cleared on /reload and when leaving a server), the
+tier animations and the screen run only on the player's PC. With 80 Pokémon around (21 of them fusions) plus the
+three tests' fusions and evolutions, a stack sampler put Chimera's code at about 0.4 % of the server thread; on the
+client most of Chimera's time is drawing the grafted parts themselves. Every version is tested for server lag (spark) before it goes
 on the live server, and anything that lags gets reworked until it runs smooth.
 
 ## Testing before the live server
@@ -325,6 +329,12 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   Nidoeleon (body Charmeleon), Chimera Absol > Squirtle became Absortle (Wartortle), Chaos Scizor > Pikachu became
   Scichu (Raichu); each kept its tier. The Chaos animation's falling pane recorded as a GIF: every piece leaves the screen, the fusion stands clear. Escape and the X tested on every screen (each closed). Lag: the animations, fonts and screen are client only; server tick 6.1 ms
   average with three fusions made and evolved.
+- **0.7.0 full check, 2026-12-25 (same cloud test client):** code review for lag and errors; fixed one load error
+  (the font licence file sat at an invalid resource path, now `licenses/OFL-fonts.txt`), added the fast exit for
+  normal Pokémon and the form cache. Crowd test: 80 Pokémon spawned in front of the player (21 fusion copies of all
+  three tiers, 59 normal), Lab screen opened on top: server tick 8.3-12.4 ms average (the same crowd without
+  fusions 7.9-9.9 ms, the difference is mostly noise between runs; the sampler found Chimera in 13-16 of about
+  3,300 samples), no warnings or errors from Chimera in the log, every hook applied.
 - **Not tested yet:** the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
