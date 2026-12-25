@@ -31,6 +31,5 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
   Decorative (Reserved Font Name "Cinzel") is shipped unchanged. They are not sold on their own.
 - The screen background `gui/lab/holo_bg.png` is Chimera's own art (MIT, v0.6.0; the star-chart version v0.7.0).
 - The mod icon `assets/nimm_chimera/icon.png` is a simpler version of the v0.5 icon with the NIMM ribbon, own art (MIT).
-- The README banner `docs/nimm-chimera.png` is original NIMM Chimera artwork (MIT).
 
 Thank you to Rupikola and the Fusionmon contributors.
