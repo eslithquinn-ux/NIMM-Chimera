@@ -1,0 +1,380 @@
+# Technical notes
+
+How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
+For normal use, the [README](README.md) is enough.
+
+## What's new in v0.7.1
+
+- **No idle work:** Chimera does nothing while nothing happens to a fusion: no timers, no scans. A fusion works out
+  its types, name, forms and evolutions once and remembers them until it changes (see Performance).
+- **Restart check:** after a server restart each player's fusions are checked once, when the player first joins;
+  broken parts (a species from a mod that was removed) go to the server log only, players get no message.
+
+## What's new in v0.7.0
+
+- **Three tiers** (Base, Chimera, Chaos) with their own price bands and their own fusion animations (below).
+- **Both parts go mega**, up to **three types**, evolution inside every tier.
+- **Alchemy look** for every screen (Marcellus font, gold frames, star chart); every screen closes with **Escape**
+  and has an **X**.
+
+## Three fusion tiers (v0.7.0)
+
+Es's tiers (2026-12-25). Every tier uses a **Donor** and a **Base** (no more "Head/Body"):
+
+| Tier | What it does | Price band |
+|---|---|---|
+| **Base Fusion** | Exactly like Project Fusion: the base's own model, shape and animations, painted in the donor's colours. Nothing grafted, works with every model. | 0 .. 100,000 |
+| **Chimera Fusion** | The Infinite Fusion look ("Darkzor"): the base keeps its **whole form** (model, skeleton, animations), takes the donor's colours, and the donor's **features grow onto it**: horns, ears, hair, manes, crests on its own head; wings, spikes, fins on its back; the donor's tail. Each feature keeps its spot on the skull, stretched to the base's skull and sized to its head. The genome decides how many (Common 1 .. Legendary all). The base's own feature of the same kind (its horns, its ears) makes room. Works with almost every pair; a pair where nothing fits is still the base in the donor's colours. | 100,000 .. 500,000 |
+| **Chaos Fusion** | Anything goes: the donor's head, tail, arms & legs, every kind of extra part, and **horns, ears, hair, crests as their own genes** (so the donor's horns can sit on the base's own head). The donor's whole head and single head features exclude each other (the head brings its own). **+10 % base stats** (`chaosStatBonusPercent` in `config/nimm_chimera.json`, on top of `statBonusPercent`; synced to players, used in battles and the summary). | 500,000 .. 1,000,000 |
+
+Fusions saved before the tiers keep their look: old Head/Body fusions are Base Fusions, old Chimera fusions are
+Chaos Fusions (saved names `BASE`, `MERGE` = Chimera, `CHAOS`). The Lab screen picks the tier with three buttons
+(Base mint, Chimera lavender, Chaos rose); the Gene Analysis lists head features as e.g. "Horns (head)".
+
+**Every tier has its own fusion animation** (v0.7.0, Es: Chaos chaotic and breaking the 4th wall, Chimera the
+prettiest, Base basic but still a wow). Client only, click or press a key to skip:
+
+- **Base Fusion** (about 3 s): donor and base stand on two gold rings, the donor dissolves into streams of light that
+  pour into the base, a gold shockwave pops, the fusion bounces out and a gleam of light sweeps across it.
+- **Chimera Fusion** (about 5 s): a transmutation circle draws itself (Roman numerals, hexagram), the two souls
+  spiral inwards trailing violet and blue ribbons, petals of light bloom open, and the fusion rises in god rays with
+  motes floating up.
+- **Chaos Fusion** (about 5 s): the screen shakes and glitches, the two slam together and **crack your screen like
+  glass** with their energy alone; a second surge of energy from the fusion cracks it again and shards fall out
+  into a red void, then the whole broken
+  screen falls off in pieces so you see the fusion clearly.
+
+## Chimera Lab (v0.4.0)
+
+Chimera replaces **Project Fusion** on Nimmerland. Fusing happens at the **Chimera Lab**, a 3 wide x 2 tall machine
+(placed as one block), or anywhere with the **Fusion Injector**, its portable version. Both open the same screen and
+**cost Poké dollars** (CobbleDollars). Search **fusion** in EMI/JEI to find everything (tooltip line, and the item
+tag `#nimm_chimera:fusion`).
+
+| Recipe | Pattern |
+|---|---|
+| **Helix Core** | diamond block in the middle, echo shards in the corners, amethyst shards on the sides |
+| **Chimera Lab** | tinted glass / Helix Core / tinted glass, netherite ingot / Cobblemon Healing Machine / netherite ingot, 3 iron blocks |
+| **Fusion Injector** | echo shard on top, amethyst / diamond / amethyst, netherite ingot handle at the bottom (reusable, not used up) |
+| **Chimera Ball** x4 | 4 Ultra Balls around 1 echo shard |
+
+**Look (v0.5.0, "dark alchemy", Es's pick):** the Lab is an alchemist's altar: two round glass flasks (head =
+lavender, body = blue) held by gold claws, glass tubes into a gothic gold arch, and a floating crystal on a
+transmutation circle with three rings turning around it. Round parts are built from 16-sided pieces. The injector
+(32 px), the Chimera Ball and the mod icon match it (gold filigree on a night sky). The screen got its own
+holographic look in v0.6.0 (below).
+
+**Animations (v0.5.0):**
+
+- **At the Lab, for everyone nearby:** fusing makes both flasks pour beams of light into the crystal while the rings
+  speed up, then a flash and sparkles (3.2 s). Separating makes the crystal shake and the rings spin backwards, then
+  a crack, a flash, and beams back into both flasks (2.8 s). Drawn only on players' PCs; the server sends one tiny
+  message per fusion.
+- **Closing:** every Chimera screen (Lab, animations, album, viewer, inspector, the classic confirm screens) closes
+  with **Escape** at any time and has an **X** in the top-right corner (v0.7.0, Es). Other keys and clicks skip an
+  animation to its end.
+- **In the screen:** fusing plays the animation of the fusion's tier (see "Three fusion tiers"). Separating plays the reverse (the fusion shakes, cracks, and head and body
+  fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
+
+**The alchemy look (v0.7.0, Es: "easy to read but not Minecraft font", "more alchemy style and less modern"):** text
+is **Marcellus** (normal upper and lower case, easy to read) with **Marcellus SC** small caps for labels and panel
+headers, titles stay **Cinzel Decorative** (all SIL Open Font License, shipped in the mod). Panels have a double
+gold frame with a flourish in every corner and a centred header between filigree lines, buttons are engraved plates
+(the Fuse button is gold), and the background is a warm ink night sky with a faint engraved star chart. The mod's
+own fonts are drawn with smooth (linear) filtering so thin letter strokes don't drop out at small sizes.
+
+**The screen (v0.6.0, "cyberpunk alchemy, holographic", Es's pick)** fills the whole game window: a night-sky
+background, glass panels with thin glowing edges, holograms, in the **Chimera Lab block's own colours** (gold
+frames, ink-blue glass, lavender for the donor/head, blue for the base/body, mint for the fusion), and smooth vector shapes instead of pixel art. Text
+was **Cinzel** and **Cinzel Decorative** in v0.6 (Marcellus since v0.7.0), small so the models get the room. It scales to any window size and GUI scale (checked at 1280x720, 1920x1080
+at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
+
+- **Party (left):** each Pokémon shows its **head portrait** like Cobblemon's own party. In Chimera mode the buttons
+  say **Donor** and **Base**, in Head/Body mode **Head** and **Body** (written out, not single letters). **Edit**
+  opens a fusion. Fusions show what they are made of.
+- **Stage (centre):** the donor and the base stand as holograms on their own pads, the fusion big on a turning
+  holographic transmutation circle (drag a model to turn it, scroll to zoom). Below: name, level, type chips, and
+  the **Fuse** button with the **price on it** (Swap and Cancel beside it; on a fusion: Back, Swap, Re-fuse,
+  Separate, Cancel). Fusions you never made show as a silhouette.
+- **Gene Analysis (right):**
+  - **Mode:** **Head/Body** is like Project Fusion's colour fusions: the **body's model and animations, painted in
+    the head's colours** (palette matching), nothing grafted, works with every model. **Chimera** is random
+    body-part genes: the **Base** keeps its body, skeleton and animations, the **Donor** gives parts. The genome
+    (fixed per pair, so preview = result, no reroll) picks how many: Common 1 part, Uncommon 2, Rare 3, Epic 4,
+    Legendary all that fit. **The head is a part too.** Head accessories (horns, ears, manes) come with the head.
+  - **Genome rarity** with five marks.
+  - **Body parts:** which part comes from which Pokémon (head, tail, wings, arms & legs, fins..., body & skeleton,
+    colours), read from the real preview model, so it always matches what you see.
+  - **Base stats** of donor, base and fusion side by side.
+  - **Typing** (Auto or any two types of the parts), **nature** and **ability** (from donor or base).
+- **Top and bottom:** the title "Chimera Lab" with the subtitle "Fuse two souls", and "Nimmerland SMP" at the
+  bottom.
+- **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen.
+  It never covers the models or the result.
+- **Separating is always free.** Re-fusing costs part of a fusion's price (`refusePercent`).
+- Creative mode is free. Without CobbleDollars installed, fusing is free.
+- Sneak + right-click with the injector still opens the Fusion Album.
+
+### Prices
+
+Expensive on purpose. Since v0.7.0 every tier has its own **price band** (Es: "set prices ... can vary in between
+that range"), and every number is in `config/nimm_chimera_prices.json`:
+
+| Tier | Default band (keys) |
+|---|---|
+| Base Fusion | 0 .. 100,000 (`baseMin`, `baseMax`) |
+| Chimera Fusion | 100,000 .. 500,000 (`chimeraMin`, `chimeraMax`) |
+| Chaos Fusion | 500,000 .. 1,000,000 (`chaosMin`, `chaosMax`) |
+
+Where a pair lands inside its band comes from its strength:
+
+```
+strength = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
+           x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x genome rarity
+price    = bandMin + min(1, strength / strengthForMax) x (bandMax - bandMin), rounded
+```
+
+Defaults: base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8,
+`strengthForMax` 1,000,000. Weak low-level pairs sit near the bottom of their band, strong legendary or shiny pairs
+reach the top. The server checks and takes the money in one step when you press Fuse, and gives it back if the
+fusion can't happen after the animation.
+
+### Chimera Ball
+
+A Cobblemon Poké Ball in the Lab's look. Its only perk: **3x catch rate on every Pokémon** (an Ultra Ball is 2x).
+Pokémon caught in Project Fusion's Fusion Ball show the Chimera Ball once PF is removed.
+
+## Replacing Project Fusion (v0.4.0)
+
+Remove the Project Fusion jar and add Chimera. Everything happens when chunks and players load, so nothing scans the
+world and there's no lag spike:
+
+- **PF fusions** in a player's party and PCs become **Chimera Head/Body fusions** when they log in (same slot, same
+  level, nickname, moves, friendship, held item, ball and id).
+- **PF Fusers become Chimera Labs** on the same spot, facing the same way. Pokémon inside go to the owner's **PC**
+  (also while they're offline). A finished fusion comes back once; otherwise head and body. Each one is removed
+  from the machine as soon as it's in the PC, so nothing is copied or lost. If the PC is full or the owner unknown,
+  the machine waits and tries again later. If a Lab doesn't fit, a barrel with the Lab item stands there.
+- **Mutation Chambers** become barrels with everything that was inside.
+- **Every other PF block, item and fluid** becomes a vanilla one (ores → stone, splicestone → stone family,
+  chimerite gear → netherite gear with enchantments and trims kept, fluids → water...). The full list is in
+  `config/nimm_chimera_pf_replacements.json`, written on first start; edit a line to change it.
+- Wild fusion spawns, ores, liquids, genomes and the Geneticist villager are gone (villagers become jobless).
+- With Project Fusion still installed, none of this runs, so both can sit in a test pack.
+- **Before the switch:** back up the world and try it on a copy first.
+
+## Megas, Soulbond, typing and evolution on fusions (v0.3.1, v0.7.0)
+
+- **Mega Evolution** (needs Mega Showdown): a fusion mega evolves if either part has a mega and holds its stone,
+  in every tier. **Both parts go mega (v0.7.0, Es's rule):** the stone's part turns mega, and the other part turns
+  into its own mega too if it has one (its first mega stone's form, e.g. Mega Charizard X), with no second stone
+  needed. Out of battle, in battle (the battle species is both megas fused) and when re-fusing parts that were mega.
+  Everything turns back together. Typing, stats and the battle species follow the megas. Tested in the cloud
+  client with Mega Showdown 1.4: Charizard > Venusaur holding Charizardite X became Mega Charizard X > Mega Venusaur,
+  Blastoise > Charizard holding Charizardite Y became Mega Blastoise > Mega Charizard Y, both turned back.
+- **Soulbond** (needs a Nimmermore build with the Soulbond hook, `dev.nimmermore.SoulbondProvider`): a fusion can
+  Soulbond if either part is a Soulbond mon. Nimmermore does the rest exactly like for a normal Soulbond mon
+  (255 friendship, battle button, wheel, `/soulbond`, Soul Evolution effect, turning back after battle). Chimera
+  changes the right part: the head transforms in place, or the body gets its Soulbond form under the other head,
+  and the fusion gets the Dreambound ability (its old ability comes back when it turns back). In battle it becomes
+  its own Soulbond fusion species. Without Nimmermore, or with an older one, nothing changes.
+- **Up to three types (v0.7.0):** the Lab offers a third type field when the two parts bring three or more different
+  types. You pick up to three, in order; exclusive types (below) always come along and count towards the three, so
+  a fusion never has more than three types. The battle species carries the picked typing.
+- **Evolving:** a fusion that can still evolve evolves through its parts: the donor or the base evolves inside the
+  fusion and it stays fused (in every tier).
+- **Exclusive typings stay:** a part with an extra typing (Nimmermore's Soul on Soulbond mons, or any third type
+  a mod adds to a form) passes it on to the fusion, as head or as body, in and out of battle, whatever typing was
+  picked in the Fusion Station.
+
+## What's new in v0.2
+
+- **Genome:** every new Chimera gets a permanent seed and a genetic rarity (Common 50%, Uncommon 28%, Rare 15%,
+  Epic 6%, Legendary 1%). The rarity decides how many of the donor's parts show:
+  Common = head + colours, Uncommon = + horns/ears/manes, Rare = + one part group (wings, tail, fins, limbs...),
+  Epic = + two, Legendary = everything that fits. Only parts that fit the host are ever picked.
+  Same two Pokémon, different seed, different Chimera. `/fusionmon info <slot>` shows the genome.
+- **Fit checks:** inherited parts can't grow far past the grafted head's size (no more giant fins and shells on
+  bulky hosts), and head accessories on round "body-is-head" hosts are capped.
+- **Animations follow the host:** donor parts play the donor's walk/fly/swim/sleep animation when the host does,
+  instead of always the standing idle.
+- **Colour fix:** big white areas (Voltorb, Togekiss...) now carry over to the fusion.
+- **Per-species fix files:** see below.
+
+## Per-species fix files
+
+Resource packs can tune any species with `assets/<namespace>/chimera_anatomy/<species>.json`:
+
+```json
+{
+  "head_scale": 0.8,
+  "part_scale": 0.7,
+  "tail_scale": 1.0,
+  "gives_tail": true,
+  "gives_parts": true,
+  "never_give": ["tongue"],
+  "keeps": ["wing"],
+  "head_bone": "skull_main",
+  "tail_bone": "tail_base"
+}
+```
+
+`head_scale`, `part_scale`, `tail_scale`, `gives_*` and `never_give` apply when the species is the **donor**;
+`keeps` (part groups such as `wing`, `tail`, `fin`, `limbs`) applies when it is the **host**.
+`head_bone` and `tail_bone` point the engine at the right bones in models with unusual bone names, in both roles.
+All fields are optional.
+
+## Works with any Pokémon
+
+Chimera keeps no species list. It reads whatever Cobblemon has loaded: Cobblemon species (including future ones),
+addon mods, datapack and resource pack mons. Grafting finds parts by **bone names** in the model:
+
+- **Normal bone names:** full graft.
+- **Unusual bone names:** fuses as colours only, until a fix file sets `head_bone` (and `tail_bone`).
+- **No model:** the host in the donor's colours.
+
+It never crashes over a model, and it never leaves a broken one on screen. If a pair's full graft fails to build
+or to draw (odd rig, missing bones, a broken model from a pack), Chimera steps down by itself, per pair:
+**full graft → head only → colours only**. So a weird model gives a clean head-on-body fusion instead of a headless
+body or floating parts. Both modes (Chimera and Head/Body) use the same engine, so this works the same in both.
+The log names every pair that stepped down; add a fix file for that species to get its full graft back.
+
+### `/chimera scan`
+
+A client command. It checks every loaded model and writes `nimm_chimera/scan.txt` in the game folder: how many
+models graft fully, which are grafted whole (body-is-head mons like Voltorb) and which only fuse as **colours**.
+Every species on the colours list needs a fix file.
+
+### Bone names for new models
+
+Models graft best with these bone names (Blockbench group names): `head`, `neck`, `torso` or `body`, `tail`
+(more segments as `tail2`, `tail3`...), `wing_left` / `wing_right`, `arm_left` / `arm_right`,
+`leg_front_left` ... `leg_back_right` (or `leg_left` / `leg_right` for bipeds). Eyes and mouth inside the head bone.
+
+### Checklist: adding a new mon to Nimmerland
+
+1. Load the game with the new mon and run `/chimera scan`.
+2. If the mon is on the colours list, add `chimera_anatomy/<species>.json` with `head_bone` (and `tail_bone`).
+3. Fuse it both ways (as host and as donor) with 2 or 3 different partners and check that it doesn't look off.
+4. Fix sizes with `head_scale` / `part_scale` / `tail_scale` if needed, and note the mon in the changelog.
+
+## Roadmap
+
+1. **v0.1 Engine on NeoForge:** fusion engine running on NeoForge with Cobblemon 1.8.4.
+2. **v0.2 Genome + "make it better"**: see above. v0.2.1 adds `head_bone` / `tail_bone` and `/chimera scan`.
+3. **v0.3 Fusion Station:** all-in-one screen, Chimera / Head-Body modes, custom typing, safe fallback grafts.
+4. **v0.4 Chimera Lab:** Lab machine, Poké dollar prices, PF-style colour fusions, head as a gene,
+   Chimera Ball, Project Fusion switch-over.
+5. **v0.5 Dark alchemy Lab:** new Lab model, fusion and defusion animations at the Lab and on screen.
+6. **v0.6 Holographic Lab screen:** full-screen screen, party portraits, Donor/Base words, hover info.
+7. **v0.7 Three tiers:** Base / Chimera / Chaos, tier animations, both parts mega, three types, alchemy look,
+   Escape + X everywhere. **v0.7.1:** no idle work, restart check (this version).
+8. No wild fusion spawns (Es, 2026-12-25).
+9. **Next:** both parts Soulbond (today only one part), the 3-type picker tested with a real Nimmermore Soul/Astral
+   mon, Astral/Lucid/Fakemon/Alpha support checks.
+10. **v1.0:** dedicated server with 2+ players, spark profile, the Project Fusion switch-over on a copy of the live
+    world, then the live server.
+
+## Performance
+
+Performance is the top priority for Chimera, as for every Nimmerland mod. The server never scans or ticks all
+Pokémon: genetics only run when something is fused, spawned or inspected, and normal Pokémon cost nothing. Visuals
+are built once per Chimera on the client and cached. The Fusion Station sends nothing while you look at it: one
+small preview request per pair you pick (cached, and capped at 8 per second per player on the server), and nothing
+ticks while it is open. The Chimera Lab never ticks: its core has an empty block entity only so players' PCs can
+draw the crystal, rings and animations (only while the Lab is on screen, up to 48 blocks away); the server sends
+one small message per fusion or defusion to players near that Lab, nothing else. Prices are only worked out when you pick a pair or press a button. The Project Fusion switch-over works
+as chunks and players load (one scheduled tick per old machine, one look through a player's party and PCs at login),
+never by scanning the world. The v0.7.0 check (2026-12-25): normal Pokémon leave Chimera's render hooks after one
+check, a fusion's part forms are looked up once and remembered (cleared on /reload and when leaving a server), the
+tier animations and the screen run only on the player's PC. With 80 Pokémon around (21 of them fusions) plus the
+three tests' fusions and evolutions, a stack sampler put Chimera's code at about 0.4 % of the server thread; on the
+client most of Chimera's time is drawing the grafted parts themselves.
+
+**Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
+It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
+Cobblemon itself keeps asking every Pokémon for its types, name, stats and evolutions (evolutions once a second for
+each party member); for a fusion these answers are worked out once and remembered until the fusion changes
+(`FusionFacts`), so asking again costs a few pointer compares. Normal Pokémon cost one lookup. After a server
+restart, each player's fusions are looked at once, the first time the player joins (when Cobblemon loads their party
+and PCs anyway): a fusion with a part from a mod that is no longer installed is reported in the server log only
+(player, fusion and missing species; players get no message, they can't fix it anyway); the fusion is kept and works
+again once the mod is back; the others get their look refreshed. Nothing else until
+the next restart. Every version is tested for server lag (spark) before it goes
+on the live server, and anything that lags gets reworked until it runs smooth.
+
+## Testing before the live server
+
+1. **Singleplayer** (copy of the Prism instance): boots, log shows `0 sin aplicar` (all hooks attached), craft and
+   place the Chimera Lab (all 4 directions, breaking any part drops it once), the screen (fuse in both modes, prices
+   with and without enough money, creative free, separate free, swap, re-fuse, typing in a battle), Head/Body colour
+   look on several models, Chimera head gene, Chimera Ball catch, injector away from the Lab, genome via
+   `/fusionmon info`, survives relog / PC / evolution, `/chimera scan`.
+2. **Project Fusion switch-over on a copy of the live world:** party/PC fusions converted, a Fuser with Pokémon inside
+   (owner online and offline), a Mutation Chamber with items, PF blocks in a build, PF items in chests and inventories,
+   a Fusion Ball Pokémon.
+3. **Test server with 2 players:** both see the same look, trading keeps look and seed with no duplication,
+   **spark profile shows no extra tick lag** with several Chimeras out.
+4. **Release:** back up the world, then add Chimera to the client pack and the server at the same time.
+
+### Test log
+
+- **0.4.1-alpha, 2026-12-25 (cloud test client, integrated server, Chimera + Cobblemon 1.8.4 + CobbleDollars):**
+  boots with all hooks attached; Lab places (6 parts), renders, breaking one part removes all; screen opens from
+  the Lab in both modes with prices; Head/Body fusion charged 8,800, two level-100 legendaries hit the 1,000,000 cap;
+  not enough money refused with a message; separating free; walking away from the Lab refused; Head/Body fusion
+  renders as the body in the head's colours in the world; Chimera Ball registered with 3x; PF ids load as their
+  replacements (blocks, items, a parsed item stack); an old fuser with two Pokémon became a Lab and both Pokémon went
+  to the PC; an old chamber became a barrel with its (converted) item; a PF fusion in the party became a Chimera
+  Head/Body fusion keeping nickname and level. Server tick during the whole test: 7.3 ms average, 49 ms worst
+  (world creation), no lag from Chimera. Screen checked at 1280x720 and 1920x1080.
+- **0.5.0-alpha, 2026-12-25 (same cloud test client):** new alchemy Lab model loads and renders (all 16-sided
+  parts, crystal and rings turning), the fusion and defusion animations play at the Lab (beams, flash, particles,
+  sounds), the alchemy screen in both modes at 1280x720 and 1920x1080 (bigger result preview), the screen's fusion
+  and split animations, new injector/ball/Lab icons in the hotbar. Server tick during the test 11.8 ms average on
+  the integrated server with world creation (the Lab adds no server work); the test client renders in software,
+  so its FPS (25) says nothing about real PCs.
+- **0.6.0-alpha, 2026-12-25 (same cloud test client):** the full-screen holographic Lab screen in Chimera and
+  Head/Body mode, with an undiscovered pair (silhouette) and a fusion being edited, at 1280x720 (GUI scale 2 and 3),
+  1920x1080 (GUI scale 3 and 4) and 2560x1080; party head portraits; Donor/Base and Head/Body words; the body-parts
+  list matched the preview model (e.g. Mewtwo donor + Lugia base: head and tail from Mewtwo); stats compared;
+  hover box. Lag: the screen is client-only and sends nothing while open; the test client (software rendering)
+  ran the open screen at the same FPS as the plain world (13 vs 12), turning the six portraits off changed nothing
+  measurable, and server tick stayed 11.1 ms average. The shapes are batched into a few dozen draw calls a frame.
+- **0.7.0 work in progress, 2026-12-25 (same cloud test client):** the three tiers in the Lab screen. Chimera
+  Fusions tested with Nidoking > Charmander (horn, ears, tail, all at Legendary), Absol > Scizor (horn, hair) and
+  Pikachu > Squirtle (ears, tail); Chaos with head features on the base's own head; Base Fusion recolours. Head
+  features follow the base's head when it moves. Lag: features are placed once per pair (cached) and drawn as a few
+  extra model parts; server tick 6.7 ms average during the test. JUnit tests for price bands, saved tier names and
+  head-vs-head-feature genes pass.
+- **0.7.0, 2026-12-25 (same cloud test client):** both parts mega (Mega Showdown 1.4 loaded): battle and out of
+  battle, both plans, revert. The alchemy screen at 1280x720 and 1920x1080 (GUI scale auto and 2). The three tier
+  animations frame by frame (Nidoking > Charmander): FPS during the animations the same as on the Lab screen (9-13 in
+  the software-rendered test client). Evolving inside a fusion in every tier: Base Nidoking > Charmander became
+  Nidoeleon (body Charmeleon), Chimera Absol > Squirtle became Absortle (Wartortle), Chaos Scizor > Pikachu became
+  Scichu (Raichu); each kept its tier. The Chaos animation's falling pane recorded as a GIF: every piece leaves the screen, the fusion stands clear. Escape and the X tested on every screen (each closed). Lag: the animations, fonts and screen are client only; server tick 6.1 ms
+  average with three fusions made and evolved.
+- **0.7.0 full check, 2026-12-25 (same cloud test client):** code review for lag and errors; fixed one load error
+  (the font licence file sat at an invalid resource path, now `licenses/OFL-fonts.txt`), added the fast exit for
+  normal Pokémon and the form cache. Crowd test: 80 Pokémon spawned in front of the player (21 fusion copies of all
+  three tiers, 59 normal), Lab screen opened on top: server tick 8.3-12.4 ms average (the same crowd without
+  fusions 7.9-9.9 ms, the difference is mostly noise between runs; the sampler found Chimera in 13-16 of about
+  3,300 samples), no warnings or errors from Chimera in the log, every hook applied.
+- **0.7.1, 2026-12-25 (same cloud test client):** remembered fusion answers and the restart check. Same crowd test
+  (80 Pokémon, 21 fusions, Lab screen): the sampler found Chimera in 8-9 of about 3,400 server samples (before:
+  13-16), server tick 10.4-11.7 ms crowd, 8.3-10.0 ms with the Lab screen (noise between runs, as before). All three
+  fusions evolved and their names, types and looks followed (Absortle, Scichu, Nidoeleon), so remembered answers are
+  renewed on change. Restart check: 3 fusions checked, 0 problems; with one part set to a species that doesn't
+  exist it reported "1 with problems" in the log, and the fusion was fine again once
+  the species was back.
+- **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
+  mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
+  switch-over on Es's real world copy, Iris shaders.
+
+## Building
+
+```
+./gradlew build
+```
+
+The jar ends up in `build/libs/`.
