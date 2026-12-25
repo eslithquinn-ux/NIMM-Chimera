@@ -745,9 +745,8 @@ public final class FusionStationScreen extends Screen {
 
         renderStageBack(g);
 
-        // Motto (text: also sends out the shapes drawn so far, before the widgets)
-        Holo.draw(g, font, "One World.  One Community.  Endless Stories.", Holo.XS, centerX, y(350), Holo.DIM, 1.2F,
-                0);
+        // Server name (text: also sends out the shapes drawn so far, before the widgets)
+        Holo.draw(g, font, "Nimmerland SMP", Holo.XS, centerX, y(350), Holo.SOFT, 2.5F, 0);
     }
 
     /** Holographic pads, light cones, the transmutation circle and the links: everything behind the models. */

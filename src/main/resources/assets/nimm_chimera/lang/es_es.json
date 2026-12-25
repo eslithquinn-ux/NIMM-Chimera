@@ -220,7 +220,7 @@
   "message.nimm_chimera.station_gone": "Te has alejado del Laboratorio Quimera (o has guardado el inyector).",
   "message.nimm_chimera.pf_fuser_returned": "Tu antiguo fusionador de Project Fusion ahora es un Laboratorio Quimera. Los Pokémon de dentro están en tu PC.",
   "message.nimm_chimera.pf_converted": "%s de tus fusiones de Project Fusion ahora son fusiones de Chimera.",
-  "gui.nimm_chimera.station.subtitle": "Transmuta dos almas en una",
+  "gui.nimm_chimera.station.subtitle": "Fusiona dos almas",
   "gui.nimm_chimera.station.essence": "Esencia",
   "gui.nimm_chimera.station.pick_head_short": "?",
   "gui.nimm_chimera.station.pick_body_short": "?",

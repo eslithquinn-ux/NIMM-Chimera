@@ -63,6 +63,8 @@ at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
     colours), read from the real preview model, so it always matches what you see.
   - **Base stats** of donor, base and fusion side by side.
   - **Typing** (Auto or any two types of the parts), **nature** and **ability** (from donor or base).
+- **Top and bottom:** the title "Chimera Lab" with the subtitle "Fuse two souls", and "Nimmerland SMP" at the
+  bottom.
 - **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen.
   It never covers the models or the result.
 - **Separating is always free.** Re-fusing costs part of a fusion's price (`refusePercent`).
