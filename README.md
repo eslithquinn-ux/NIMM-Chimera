@@ -86,6 +86,13 @@ Models graft best with these bone names (Blockbench group names): `head`, `neck`
 6. **v0.6 Nimmermore:** Astral, Lucid, Fakemon, Alpha, Mega and Dreambond support.
 7. **v1.0:** multiplayer testing and docs.
 
+## Performance
+
+Performance is the top priority for Chimera, as for every Nimmerland mod. The server never scans or ticks all
+Pokémon: genetics only run when something is fused, spawned or inspected, and normal Pokémon cost nothing. Visuals
+are built once per Chimera on the client and cached. Every version is tested for server lag (spark) before it goes
+on the live server, and anything that lags gets reworked until it runs smooth.
+
 ## Building
 
 ```
