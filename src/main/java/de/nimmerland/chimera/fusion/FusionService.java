@@ -60,7 +60,7 @@ public final class FusionService {
     /** What the player picked in the Fusion Station: mode and custom typing (empty = calculated). */
     /** paid: Poke dollars taken for this fusion (given back if it can't happen after the animation). */
     public record Options(FusionMode mode, List<String> types, ChimeraGenome genome, long paid) {
-        public static final Options DEFAULT = new Options(FusionMode.CHIMERA, List.of(), null, 0);
+        public static final Options DEFAULT = new Options(FusionMode.CHAOS, List.of(), null, 0);
 
         public Options(FusionMode mode, List<String> types, ChimeraGenome genome) {
             this(mode, types, genome, 0);
@@ -236,7 +236,7 @@ public final class FusionService {
      * fusions keep the genome FusionData.write gave them. The typing was already checked by the caller.
      */
     private static void applyOptions(Pokemon fusion, Options options) {
-        if (options.mode() == FusionMode.HEAD_BODY) {
+        if (options.mode() == FusionMode.BASE) {
             ChimeraGenomeStorage.clear(fusion);
         } else if (options.genome() != null) {
             // The genome the station preview showed for this pair

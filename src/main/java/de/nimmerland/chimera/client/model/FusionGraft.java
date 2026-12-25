@@ -349,7 +349,21 @@ public final class FusionGraft {
                          HeadBone bodyTrunk, HeadBone headSpine, HeadBone bodySpine, List<ModelPart> hidden,
                          List<HeadBone> chains, List<HeadBone> companions, HeadBone top, HeadBone headTop,
                          List<Limb> attachedLimbs, float[] lift, ChimeraAnatomy.Rules donorRules,
-                         boolean withHead) {
+                         boolean withHead, List<Crown> crowns, HeadBone crownSkull, Matrix4f crownRestInverse) {
+    }
+
+    /** Genes for head features (Chaos and Chimera Fusions) are named "crown_" + the feature class: "crown_horn". */
+    public static final String CROWN = "crown_";
+
+    /**
+     * NIMM Chimera: one of the donor's head features (horn, ear, mane, crest...) that grows on the BASE's own head
+     * (Es, 2026-12-25: the donor's horns on the base's head). Placed once, in both models' rest poses: the spot it has
+     * on the donor's skull, stretched to the base's skull. Every frame it then follows the base's skull.
+     *
+     * @param rest where it sits in the base model's rest pose (with its size), or null on a head-body base (Voltorb),
+     *             which uses renderOnBody instead
+     */
+    private record Crown(String category, HeadBone piece, Matrix4f rest) {
     }
 
     /**
@@ -385,6 +399,9 @@ public final class FusionGraft {
         }
         if (!graft.attachedLimbs().isEmpty()) {
             parts.add(LIMBS_GROUP);
+        }
+        for (Crown crown : graft.crowns()) {
+            parts.add(CROWN + crown.category());
         }
         return new Recipe(graft.withHead(), parts);
     }
@@ -600,7 +617,14 @@ public final class FusionGraft {
      */
     private static FusionBody colourBody(ResourceLocation name, PosableState state) {
         Set<String> aspects = state.getCurrentAspects();
-        if (!aspects.contains(FusionAspects.COLOUR_MODE) || FusionCustomModels.isCustom(name, aspects)) {
+        if (FusionCustomModels.isCustom(name, aspects)) {
+            return null;
+        }
+        // A Chimera Fusion that can't grow anything (no graft for this pair) is still its base in the donor's
+        // colours, never the donor's own model
+        boolean colours = aspects.contains(FusionAspects.COLOUR_MODE)
+                || aspects.contains(FusionAspects.MERGE_MODE) && graft(name, state, false) == null;
+        if (!colours) {
             return null;
         }
         FusionBody body = FusionBody.of(aspects);
@@ -850,6 +874,40 @@ public final class FusionGraft {
             replacedLimbs.clear();
         }
         boolean withHead = true;
+        // Chimera Fusion (tier 2, the Infinite Fusion look): the base's whole form stays. No head, limbs or extra heads
+        // from the donor; only its features grow on (head features, extra parts, tail), in its colours
+        boolean merge = state.getCurrentAspects().contains(FusionAspects.MERGE_MODE);
+        if (merge) {
+            withHead = false;
+            neckDecorations.clear();
+            allHeads = false;
+            companions = List.of();
+            limbs.clear();
+            replacedLimbs.clear();
+        }
+        // Head features of the donor that can grow on the base's own head (Chaos and Chimera Fusions)
+        List<Crown> crowns = new ArrayList<>();
+        HeadBone crownSkull = null;
+        Matrix4f crownRestInverse = null;
+        HeadBone baseHead = bodies.size() == 1 ? bodies.get(0) : null;
+        if (useDecorations && !whole && (baseHead != null || top != null)) {
+            HeadExtras donorExtras = EXTRAS.computeIfAbsent(head.part, part -> findExtras(head));
+            if (baseHead != null) {
+                HeadExtras baseExtras = EXTRAS.computeIfAbsent(baseHead.part, part -> findExtras(baseHead));
+                crownSkull = baseExtras.skull;
+                crowns = placeCrowns(donorExtras, baseExtras, head, baseHead, donorRules);
+                crownRestInverse = restAlong(crownSkull.path).invert();
+            } else {
+                for (HeadBone piece : donorExtras.accessories) {
+                    String category = category(name(piece));
+                    if (category != null) {
+                        crowns.add(new Crown(category, piece, null));
+                    }
+                }
+            }
+            crowns.removeIf(crown -> donorRules.neverGive().contains(name(crown.piece))
+                    || hostRules.keeps().contains(crown.category) || !donorRules.givesParts());
+        }
         // Genetics: only part groups the engine found a place for are offered, so the genome can never pick a
         // part that doesn't fit. Without a genome (fusion screen preview, old fusions) everything that fits shows.
         ChimeraGenome genome = ChimeraGenome.fromAspects(state.getCurrentAspects());
@@ -864,9 +922,15 @@ public final class FusionGraft {
             if (!limbs.isEmpty()) {
                 majors.add(LIMBS_GROUP);
             }
-            majors.add(ChimeraGenome.HEAD);
+            for (Crown crown : crowns) {
+                majors.add(CROWN + crown.category);
+            }
+            if (!merge) {
+                majors.add(ChimeraGenome.HEAD);
+            }
             ChimeraGenome.Expression expression = genome.expression(majors);
-            withHead = expression.majors().contains(ChimeraGenome.HEAD);
+            withHead = !merge && expression.majors().contains(ChimeraGenome.HEAD);
+            crowns.removeIf(crown -> !expression.majors().contains(CROWN + crown.category));
             if (!withHead) {
                 // The body keeps its own head (and neck); only the rolled parts come from the donor
                 neckDecorations.clear();
@@ -883,7 +947,26 @@ public final class FusionGraft {
             }
         }
 
+        if (withHead) {
+            // The donor's whole head comes with its own features
+            crowns = List.of();
+        } else if (genome == null && !merge) {
+            // A Chaos preview without genetics: the donor's head (above), not its features on the base's
+            crowns = List.of();
+        }
         List<ModelPart> hidden = new ArrayList<>(replacedLimbs);
+        if (!crowns.isEmpty() && baseHead != null) {
+            // Horn for horn, ear for ear: the base loses its own features of the classes it gets from the donor
+            Set<String> grown = new HashSet<>();
+            for (Crown crown : crowns) {
+                grown.add(crown.category);
+            }
+            for (HeadBone own : EXTRAS.get(baseHead.part).accessories) {
+                if (grown.contains(category(name(own)))) {
+                    hidden.add(own.part);
+                }
+            }
+        }
         for (HeadBone bodyHead : withHead ? bodies : List.<HeadBone>of()) {
             hidden.add(bodyHead.part);
         }
@@ -913,7 +996,8 @@ public final class FusionGraft {
                 swapTail ? heads.tail() : null, swapTail ? bodyHeads.tail() : null, trunkDecorations,
                 neckDecorations, heads.trunk(), bodyHeads.trunk(), heads.spineEnd(), bodyHeads.spineEnd(), hidden,
                 allHeads ? heads.chains() : List.of(), companions, top, headTop, limbs,
-                limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules, withHead);
+                limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules, withHead,
+                List.copyOf(crowns), crownSkull, crownRestInverse);
     }
 
     /**
@@ -1526,7 +1610,10 @@ public final class FusionGraft {
                 poseStack.popPose();
             }
         }
-        if (graft.top != null && graft.withHead) {
+        if (graft.crownSkull != null && !graft.crowns.isEmpty()) {
+            renderCrowns(graft, consumer, poseStack, light, overlay, color);
+        }
+        if (graft.top != null && (graft.withHead || !graft.crowns.isEmpty())) {
             // Un cuerpo-cabeza se queda entero: solo se le ponen los complementos de la cabeza (orejas, pelo...), sea
             // la cabeza normal o también un cuerpo-cabeza (Gengar + Voltorb: Voltorb con las orejas de Gengar)
             renderOnBody(graft, consumer, poseStack, light, overlay, color);
@@ -1705,6 +1792,13 @@ public final class FusionGraft {
                                      int overlay, int color) {
         HeadExtras extras = EXTRAS.computeIfAbsent(graft.head.part, part -> findExtras(graft.head));
         List<HeadBone> pieces = extras.accessories;
+        if (!graft.withHead) {
+            // Only the head features the genome picked
+            pieces = new ArrayList<>();
+            for (Crown crown : graft.crowns) {
+                pieces.add(crown.piece);
+            }
+        }
         float[] skull = boxInModel(extras.skull);
         float[] body = coreBox(graft.top.part);
         if (pieces.isEmpty() || skull[0] > skull[3] || body[0] > body[3]) {
@@ -1742,6 +1836,102 @@ public final class FusionGraft {
                 poseStack.popPose();
             }
         }
+    }
+
+    /**
+     * NIMM Chimera: places the donor's head features on the base's skull (see Crown). Both skulls are measured in their
+     * models' rest poses (the pose the model file gives, before any animation), so the result doesn't depend on what
+     * either model was doing when the fusion was first drawn. Each feature keeps its spot relative to its skull,
+     * stretched to the base's skull, its own rest angle, and the size of the base's head against the donor's.
+     */
+    private static List<Crown> placeCrowns(HeadExtras donor, HeadExtras base, HeadBone donorHead, HeadBone baseHead,
+                                           ChimeraAnatomy.Rules donorRules) {
+        List<Crown> crowns = new ArrayList<>();
+        if (donor.accessories.isEmpty()) {
+            return crowns;
+        }
+        float[] from = restBox(donor.skull);
+        float[] to = restBox(base.skull);
+        if (from[0] > from[3] || to[0] > to[3]) {
+            return crowns;
+        }
+        float scale = Math.clamp(ACCESSORY_SCALE * size(baseHead.part) / size(donorHead.part), MIN_PIECE_SCALE,
+                MAX_ACCESSORY_SCALE) * donorRules.partScale();
+        for (HeadBone piece : donor.accessories) {
+            String category = category(name(piece));
+            if (category == null) {
+                continue;
+            }
+            Matrix4f rest = restAlong(piece.path);
+            Vector3f pivot = rest.getTranslation(new Vector3f());
+            // A little outside the skull is fine (ears and horns often start at its edge)
+            Vector3f placed = new Vector3f(
+                    remap(pivot.x, from, to, 0, -0.25F, 1.25F),
+                    remap(pivot.y, from, to, 1, -0.25F, 1.25F),
+                    remap(pivot.z, from, to, 2, -0.25F, 1.25F));
+            Matrix4f matrix = new Matrix4f().translation(placed)
+                    .rotate(rest.getNormalizedRotation(new Quaternionf()))
+                    .scale(scale);
+            crowns.add(new Crown(category, piece, matrix));
+        }
+        return crowns;
+    }
+
+    /** Draws the donor's head features on the base's skull, following it as it moves (see Crown). */
+    private static void renderCrowns(Graft graft, VertexConsumer consumer, PoseStack poseStack, int light,
+                                     int overlay, int color) {
+        // From the skull's rest pose to where it is now, in the base model
+        Matrix4f now = matrixAlong(graft.crownSkull.path).mul(graft.crownRestInverse);
+        for (Crown crown : graft.crowns) {
+            ModelPart part = crown.piece.part;
+            if (!part.visible || crown.rest == null) {
+                continue;
+            }
+            PartPose saved = part.storePose();
+            poseStack.pushPose();
+            try {
+                poseStack.mulPose(new Matrix4f(now).mul(crown.rest));
+                // Its position and angle are in the matrix already
+                part.setPos(0, 0, 0);
+                part.setRotation(0, 0, 0);
+                part.render(poseStack, consumer, light, overlay, color);
+            } finally {
+                part.loadPose(saved);
+                poseStack.popPose();
+            }
+        }
+    }
+
+    /** Like matrixAlong, in the rest pose of every bone on the way (their initial pose from the model file). */
+    private static Matrix4f restAlong(List<ModelPart> path) {
+        PoseStack stack = new PoseStack();
+        for (ModelPart part : path) {
+            PartPose saved = part.storePose();
+            try {
+                part.loadPose(part.getInitialPose());
+                part.translateAndRotate(stack);
+            } finally {
+                part.loadPose(saved);
+            }
+        }
+        return new Matrix4f(stack.last().pose());
+    }
+
+    /** Box of a bone's own cubes in its model, in the rest pose (see restAlong). */
+    private static float[] restBox(HeadBone bone) {
+        float[] own = ownBox(bone.part);
+        float[] box = emptyBox();
+        if (own[0] > own[3]) {
+            return box;
+        }
+        Matrix4f matrix = restAlong(bone.path);
+        for (int corner = 0; corner < 8; corner++) {
+            include(box, matrix.transformPosition(new Vector3f(
+                    own[(corner & 1) == 0 ? 0 : 3],
+                    own[(corner & 2) == 0 ? 1 : 4],
+                    own[(corner & 4) == 0 ? 2 : 5])));
+        }
+        return box;
     }
 
     /**

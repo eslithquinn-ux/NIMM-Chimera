@@ -32,14 +32,16 @@ public final class ServerRules {
         FusionGraft.setForcedColors(FusionConfig.forceColorsMode());
     }
 
-    static void set(int bonusPercent, boolean serverForcesColors) {
+    static void set(int bonusPercent, boolean serverForcesColors, int chaosBonusPercent) {
         FusionConfig.setSyncedStatBonusPercent(bonusPercent);
+        FusionConfig.setSyncedChaosStatBonusPercent(chaosBonusPercent);
         FusionGraft.setForcedColors(FusionConfig.forceColorsMode() || serverForcesColors);
     }
 
     /** Al desconectarse: el siguiente servidor manda las suyas (uno sin Chimera actualizado no manda nada). */
     static void reset() {
         FusionConfig.setSyncedStatBonusPercent(null);
+        FusionConfig.setSyncedChaosStatBonusPercent(null);
         FusionGraft.setForcedColors(FusionConfig.forceColorsMode());
     }
 }

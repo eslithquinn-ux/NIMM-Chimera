@@ -34,7 +34,7 @@ public final class ChimeraOptions {
      */
     public static void write(Pokemon fusion, FusionMode mode, List<String> types) {
         CompoundTag tag = new CompoundTag();
-        tag.putString(MODE, mode.name());
+        tag.putString(MODE, mode.storageName());
         ListTag list = new ListTag();
         for (String type : types) {
             list.add(StringTag.valueOf(type));
@@ -45,14 +45,12 @@ public final class ChimeraOptions {
 
     public static FusionMode mode(Pokemon fusion) {
         CompoundTag data = fusion.getPersistentData();
+        // Fusions from before the Lab (no options) are parts swaps: Chaos
         if (data == null || !data.contains(KEY)) {
-            return FusionMode.CHIMERA;
+            return FusionMode.CHAOS;
         }
-        try {
-            return FusionMode.valueOf(data.getCompound(KEY).getString(MODE));
-        } catch (IllegalArgumentException e) {
-            return FusionMode.CHIMERA;
-        }
+        FusionMode mode = FusionMode.byName(data.getCompound(KEY).getString(MODE));
+        return mode == null ? FusionMode.CHAOS : mode;
     }
 
     /** The custom typing, or null if the fusion uses the calculated one. */

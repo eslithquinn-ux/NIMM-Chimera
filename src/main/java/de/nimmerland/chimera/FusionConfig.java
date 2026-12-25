@@ -60,8 +60,10 @@ public final class FusionConfig {
                 + " videos and screenshots: /fusionmon spawn and /fusionmon forget for operators on the server, and"
                 + " /fusionviewer (every fusion, P saves a transparent PNG to fusionmon/renders) in your game. Restart to"
                 + " apply changes. classicSelector: no longer used since 0.4.0 (fusions cost Poke dollars, see"
-                + " nimm_chimera_prices.json).";
+                + " nimm_chimera_prices.json). chaosStatBonusPercent: extra % on every base stat of Chaos Fusions (tier 3),"
+                + " added to statBonusPercent.";
         int statBonusPercent = 0;
+        int chaosStatBonusPercent = 10;
         boolean unfuseConsumesInjector = true;
         boolean reverseConsumesInjector = true;
         List<String> disabledMixins = new ArrayList<>();
@@ -70,10 +72,12 @@ public final class FusionConfig {
         boolean classicSelector = false;
     }
 
-    private static final String[] KEYS = {"statBonusPercent", "unfuseConsumesInjector", "reverseConsumesInjector",
+    private static final String[] KEYS = {"statBonusPercent", "chaosStatBonusPercent", "unfuseConsumesInjector", "reverseConsumesInjector",
             "disabledMixins", "forceColorsMode", "creatorTools", "classicSelector"};
 
     private static int statBonusPercent = 0;
+    private static int chaosStatBonusPercent = 10;
+    private static volatile Integer syncedChaosStatBonusPercent = null;
     private static boolean unfuseConsumesInjector = true;
     private static boolean reverseConsumesInjector = true;
     private static boolean forceColorsMode = false;
@@ -98,6 +102,27 @@ public final class FusionConfig {
     public static int statBonusPercent() {
         Integer synced = syncedStatBonusPercent;
         return synced != null ? synced : statBonusPercent;
+    }
+
+    /**
+     * The stat bonus of a fusion in this mode: Es (2026-12-25) "Chaos will get a buff too at its stats". The server's
+     * values when connected (like statBonusPercent), so the summary, the Lab and battles agree.
+     */
+    public static int statBonusPercent(de.nimmerland.chimera.genetics.FusionMode mode) {
+        int bonus = statBonusPercent();
+        if (mode == de.nimmerland.chimera.genetics.FusionMode.CHAOS) {
+            Integer synced = syncedChaosStatBonusPercent;
+            bonus += synced != null ? synced : chaosStatBonusPercent;
+        }
+        return Math.min(bonus, MAX_STAT_BONUS);
+    }
+
+    public static int configuredChaosStatBonusPercent() {
+        return chaosStatBonusPercent;
+    }
+
+    public static void setSyncedChaosStatBonusPercent(Integer value) {
+        syncedChaosStatBonusPercent = value;
     }
 
     /** El del archivo de este lado: lo que el servidor manda a los jugadores. */
@@ -151,6 +176,7 @@ public final class FusionConfig {
         if (statBonusPercent > 0) {
             LOGGER.info("Stats base de las fusiones: +{} %", statBonusPercent);
         }
+        chaosStatBonusPercent = Math.clamp(data.chaosStatBonusPercent, 0, MAX_STAT_BONUS);
         unfuseConsumesInjector = data.unfuseConsumesInjector;
         if (!unfuseConsumesInjector) {
             LOGGER.info("Chimera: separar no gasta inyector ({})", FILE_NAME);

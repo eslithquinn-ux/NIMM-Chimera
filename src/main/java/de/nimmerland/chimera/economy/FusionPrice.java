@@ -32,9 +32,20 @@ public final class FusionPrice {
 
     /** Config file. Defaults are Claude's picks, tuned to make fusing a big late-game money sink. */
     public static final class Prices {
-        String _comment = "Fusion prices in Poke dollars (CobbleDollars). price = base x level x stats x every bonus"
-                + " that applies, then clamped to min..max. Creative mode is free. Separating is always free."
-                + " refusePercent: share of the fusion's price that re-fusing costs.";
+        String _comment = "Fusion prices in Poke dollars (CobbleDollars). Each tier has its own band (baseMin..baseMax,"
+                + " chimeraMin..chimeraMax, chaosMin..chaosMax). Where a pair lands inside its band: strength = base x"
+                + " level x stats x every bonus that applies (legendary, shiny, rarity for Chimera/Chaos...), and"
+                + " strength / strengthForMax is the share of the band (strengthForMax or more = the band's max)."
+                + " Creative mode is free. Separating is always free. refusePercent: share of the fusion's price that"
+                + " re-fusing costs.";
+        long baseMin = 0;
+        long baseMax = 100_000;
+        long chimeraMin = 100_000;
+        long chimeraMax = 500_000;
+        long chaosMin = 500_000;
+        long chaosMax = 1_000_000;
+        /** The strength (see _comment) that reaches the top of a band. */
+        double strengthForMax = 1_000_000;
         long base = 5_000;
         /** Multiplier per average level: 1 + level / levelDivisor (level 100 = x5 with 25). */
         double levelDivisor = 25;
@@ -54,9 +65,6 @@ public final class FusionPrice {
         double chimeraRare = 2.5;
         double chimeraEpic = 4;
         double chimeraLegendary = 8;
-        double headBody = 1;
-        long min = 2_500;
-        long max = 1_000_000;
         int refusePercent = 50;
     }
 
@@ -98,7 +106,7 @@ public final class FusionPrice {
         if (hasExclusive(head) || hasExclusive(body)) {
             price *= p.exclusiveType;
         }
-        if (mode == FusionMode.CHIMERA && genome != null) {
+        if (mode.genetic() && genome != null) {
             price *= switch (genome.rarity()) {
                 case COMMON -> p.chimeraCommon;
                 case UNCOMMON -> p.chimeraUncommon;
@@ -106,10 +114,30 @@ public final class FusionPrice {
                 case EPIC -> p.chimeraEpic;
                 case LEGENDARY -> p.chimeraLegendary;
             };
-        } else {
-            price *= p.headBody;
         }
-        return round(Math.max(p.min, Math.min(p.max, price)));
+        return inBand(price, mode, p);
+    }
+
+    /**
+     * Es (2026-12-25): set price bands per tier, "can vary in between that range": Base 0-100k, Chimera 100k-500k,
+     * Chaos 500k-1M (all in the config). The strength picks the spot inside the band.
+     */
+    static long inBand(double strength, FusionMode mode, Prices p) {
+        long min = switch (mode) {
+            case BASE -> p.baseMin;
+            case CHIMERA -> p.chimeraMin;
+            case CHAOS -> p.chaosMin;
+        };
+        long max = switch (mode) {
+            case BASE -> p.baseMax;
+            case CHIMERA -> p.chimeraMax;
+            case CHAOS -> p.chaosMax;
+        };
+        if (max < min) {
+            max = min;
+        }
+        double share = Math.clamp(strength / Math.max(1, p.strengthForMax), 0, 1);
+        return Math.min(max, Math.max(min, round(min + share * (max - min))));
     }
 
     /** Es, 2026-12-25: "unfusing should always be free". */

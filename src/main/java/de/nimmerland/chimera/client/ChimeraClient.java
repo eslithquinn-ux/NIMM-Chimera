@@ -103,7 +103,7 @@ public class ChimeraClient {
 			@Override
 			public void rules(FusionRulesPayload payload) {
 				// Opciones del servidor (bonus de stats): al entrar; al salir se olvidan
-				ServerRules.set(payload.statBonusPercent(), payload.forceColorsMode());
+				ServerRules.set(payload.statBonusPercent(), payload.forceColorsMode(), payload.chaosStatBonusPercent());
 			}
 		};
 		ServerRules.init();

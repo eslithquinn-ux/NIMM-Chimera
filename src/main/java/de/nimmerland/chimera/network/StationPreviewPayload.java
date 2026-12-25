@@ -13,13 +13,14 @@ import java.util.List;
 
 /**
  * Server to client: the preview for a request. preview = calculated typing, base stats, name and the 3D model
- * (Head/Body look); chimeraModel = the same with the genome this pair WILL get in Chimera mode (the genome is fixed
- * per pair, so what you see is what you get). allowedTypes = the types the typing picker may offer. rarity = the
+ * (Base Fusion look); chimeraPreview = the same with the genome this pair WILL get (Chaos look; the client adds the
+ * merge aspect for the Chimera Fusion look). The genome is fixed per pair, so what you see is what you get.
+ * Prices: one per tier. allowedTypes = the types the typing picker may offer. rarity = the
  * genome's rarity id.
  */
 public record StationPreviewPayload(int requestId, FusionPreview preview, FusionPreview chimeraPreview,
-                                    List<String> allowedTypes, String rarity, long priceHeadBody,
-                                    long priceChimera) implements CustomPacketPayload {
+                                    List<String> allowedTypes, String rarity, long priceBase,
+                                    long priceChimera, long priceChaos) implements CustomPacketPayload {
 
     public static final Type<StationPreviewPayload> TYPE = new Type<>(Chimera.id("station_preview"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StationPreviewPayload> CODEC =
@@ -34,8 +35,9 @@ public record StationPreviewPayload(int requestId, FusionPreview preview, Fusion
             buf.writeUtf(type, 64);
         }
         buf.writeUtf(rarity, 32);
-        buf.writeVarLong(priceHeadBody);
+        buf.writeVarLong(priceBase);
         buf.writeVarLong(priceChimera);
+        buf.writeVarLong(priceChaos);
     }
 
     private static StationPreviewPayload read(RegistryFriendlyByteBuf buf) {
@@ -48,7 +50,7 @@ public record StationPreviewPayload(int requestId, FusionPreview preview, Fusion
             types.add(buf.readUtf(64));
         }
         return new StationPreviewPayload(requestId, preview, chimera, types, buf.readUtf(32), buf.readVarLong(),
-                buf.readVarLong());
+                buf.readVarLong(), buf.readVarLong());
     }
 
     @Override

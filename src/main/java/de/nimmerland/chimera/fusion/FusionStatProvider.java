@@ -51,7 +51,8 @@ public class FusionStatProvider implements StatProvider {
         }
 
         // Misma fórmula que Cobblemon (la de los juegos), cambiando solo el stat base
-        int base = FusionCalculator.baseStat(head, body, stat, FusionConfig.statBonusPercent());
+        int base = FusionCalculator.baseStat(head, body, stat,
+                FusionConfig.statBonusPercent(FusionAspects.modeOf(pokemon.getAspects())));
         int iv = pokemon.getIvs().getEffectiveBattleIV(stat);
         int ev = pokemon.getEvs().getOrDefault(stat);
         int level = pokemon.getLevel();

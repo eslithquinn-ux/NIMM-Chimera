@@ -9,6 +9,23 @@ Every Chimera is built from a **host** (body, skeleton, animations) and a **dono
 colours). A permanent genetic seed decides which traits get inherited, so the same two Pokémon can give
 different Chimeras.
 
+## Three fusion tiers (v0.7.0, in progress)
+
+Es's tiers (2026-12-25). Every tier uses a **Donor** and a **Base** (no more "Head/Body"):
+
+| Tier | What it does | Price band |
+|---|---|---|
+| **Base Fusion** | Exactly like Project Fusion: the base's own model, shape and animations, painted in the donor's colours. Nothing grafted, works with every model. | 0 .. 100,000 |
+| **Chimera Fusion** | The Infinite Fusion look ("Darkzor"): the base keeps its **whole form** (model, skeleton, animations), takes the donor's colours, and the donor's **features grow onto it**: horns, ears, hair, manes, crests on its own head; wings, spikes, fins on its back; the donor's tail. Each feature keeps its spot on the skull, stretched to the base's skull and sized to its head. The genome decides how many (Common 1 .. Legendary all). The base's own feature of the same kind (its horns, its ears) makes room. Works with almost every pair; a pair where nothing fits is still the base in the donor's colours. | 100,000 .. 500,000 |
+| **Chaos Fusion** | Anything goes: the donor's head, tail, arms & legs, every kind of extra part, and **horns, ears, hair, crests as their own genes** (so the donor's horns can sit on the base's own head). The donor's whole head and single head features exclude each other (the head brings its own). **+10 % base stats** (`chaosStatBonusPercent` in `config/nimm_chimera.json`, on top of `statBonusPercent`; synced to players, used in battles and the summary). | 500,000 .. 1,000,000 |
+
+Fusions saved before the tiers keep their look: old Head/Body fusions are Base Fusions, old Chimera fusions are
+Chaos Fusions (saved names `BASE`, `MERGE` = Chimera, `CHAOS`). The Lab screen picks the tier with three buttons
+(Base mint, Chimera lavender, Chaos rose); the Gene Analysis lists head features as e.g. "Horns (head)".
+
+Still to come in 0.7: up to 3 typings (Nimmermore), megas and Soul evo on every fusion with both parts going mega,
+the alchemy screen restyle, and one fusion animation per tier.
+
 ## Chimera Lab (v0.4.0)
 
 Chimera replaces **Project Fusion** on Nimmerland. Fusing happens at the **Chimera Lab**, a 3 wide x 2 tall machine
@@ -74,17 +91,27 @@ at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
 
 ### Prices
 
-Very expensive on purpose, and every number is in `config/nimm_chimera_prices.json`:
+Expensive on purpose. Since v0.7.0 every tier has its own **price band** (Es: "set prices ... can vary in between
+that range"), and every number is in `config/nimm_chimera_prices.json`:
+
+| Tier | Default band (keys) |
+|---|---|
+| Base Fusion | 0 .. 100,000 (`baseMin`, `baseMax`) |
+| Chimera Fusion | 100,000 .. 500,000 (`chimeraMin`, `chimeraMax`) |
+| Chaos Fusion | 500,000 .. 1,000,000 (`chaosMin`, `chaosMax`) |
+
+Where a pair lands inside its band comes from its strength:
 
 ```
-price = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
-        x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x Chimera rarity
-clamped to min .. max (default 2,500 .. 1,000,000), rounded
+strength = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
+           x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x genome rarity
+price    = bandMin + min(1, strength / strengthForMax) x (bandMax - bandMin), rounded
 ```
 
-Defaults (Es: the most expensive fusion costs 1 million): base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8. Two
-level 50 commons cost around 15,000; strong legendary, shiny or Glitch/Soul pairs reach the 1 million cap. The server checks and takes
-the money in one step when you press Fuse, and gives it back if the fusion can't happen after the animation.
+Defaults: base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8,
+`strengthForMax` 1,000,000. Weak low-level pairs sit near the bottom of their band, strong legendary or shiny pairs
+reach the top. The server checks and takes the money in one step when you press Fuse, and gives it back if the
+fusion can't happen after the animation.
 
 ### Chimera Ball
 
@@ -258,6 +285,12 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   hover box. Lag: the screen is client-only and sends nothing while open; the test client (software rendering)
   ran the open screen at the same FPS as the plain world (13 vs 12), turning the six portraits off changed nothing
   measurable, and server tick stayed 11.1 ms average. The shapes are batched into a few dozen draw calls a frame.
+- **0.7.0 work in progress, 2026-12-25 (same cloud test client):** the three tiers in the Lab screen. Chimera
+  Fusions tested with Nidoking > Charmander (horn, ears, tail, all at Legendary), Absol > Scizor (horn, hair) and
+  Pikachu > Squirtle (ears, tail); Chaos with head features on the base's own head; Base Fusion recolours. Head
+  features follow the base's head when it moves. Lag: features are placed once per pair (cached) and drawn as a few
+  extra model parts; server tick 6.7 ms average during the test. JUnit tests for price bands, saved tier names and
+  head-vs-head-feature genes pass.
 - **Not tested yet:** the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 

@@ -136,6 +136,8 @@ public record ChimeraGenome(long seed, Rarity rarity) {
 
     /** The head counts as one gene like any other part group: a Chimera doesn't always get the donor's head. */
     public static final String HEAD = "head";
+    /** Head-feature genes (same prefix as FusionGraft.CROWN). */
+    public static final String CROWN_PREFIX = "crown_";
 
     /**
      * Picks the inherited genes from the groups that actually FIT this pair (the caller only passes groups the
@@ -143,7 +145,8 @@ public record ChimeraGenome(long seed, Rarity rarity) {
      * Every Chimera inherits at least one gene; the colours always mix.
      *
      *  - Common: 1 gene, Uncommon: 2, Rare: 3, Epic: 4, Legendary: every gene that fits
-     *  - head accessories (horns, ears, manes) come with the head gene
+     *  - head features on the base's own head ("crown_horn"...) and the donor's whole head exclude each other: the
+     *    donor's head brings its own features. The first one rolled wins, the others don't use up a gene
      */
     public Expression expression(Collection<String> availableMajors) {
         List<String> majors = new ArrayList<>(availableMajors);
@@ -157,7 +160,21 @@ public record ChimeraGenome(long seed, Rarity rarity) {
         };
         Random random = new Random(seed);
         java.util.Collections.shuffle(majors, random);
-        Set<String> chosen = new java.util.HashSet<>(majors.subList(0, Math.min(count, majors.size())));
+        Set<String> chosen = new java.util.HashSet<>();
+        boolean head = false;
+        boolean crown = false;
+        for (String gene : majors) {
+            if (chosen.size() >= count) {
+                break;
+            }
+            boolean isCrown = gene.startsWith(CROWN_PREFIX);
+            if (isCrown && head || gene.equals(HEAD) && crown) {
+                continue;
+            }
+            head |= gene.equals(HEAD);
+            crown |= isCrown;
+            chosen.add(gene);
+        }
         return new Expression(chosen.contains(HEAD), chosen);
     }
 

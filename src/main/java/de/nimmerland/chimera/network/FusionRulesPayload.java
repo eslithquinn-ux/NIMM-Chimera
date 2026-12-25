@@ -16,12 +16,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * stats del Fusion Album (si no, el Album enseñaría unos stats y el combate usaría otros) y si el servidor obliga a
  * todos a ver las fusiones en modo colores (interruptor de emergencia, ver FusionConfig).
  */
-public record FusionRulesPayload(int statBonusPercent, boolean forceColorsMode) implements CustomPacketPayload {
+public record FusionRulesPayload(int statBonusPercent, boolean forceColorsMode, int chaosStatBonusPercent) implements CustomPacketPayload {
 
     public static final Type<FusionRulesPayload> TYPE = new Type<>(Chimera.id("rules"));
     public static final StreamCodec<ByteBuf, FusionRulesPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, FusionRulesPayload::statBonusPercent,
             ByteBufCodecs.BOOL, FusionRulesPayload::forceColorsMode,
+            ByteBufCodecs.VAR_INT, FusionRulesPayload::chaosStatBonusPercent,
             FusionRulesPayload::new);
 
     @Override

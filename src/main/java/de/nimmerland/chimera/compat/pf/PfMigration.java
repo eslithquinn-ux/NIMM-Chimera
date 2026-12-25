@@ -215,7 +215,7 @@ public final class PfMigration {
         }
         FusionService.makeFusion(registries, head, body, false, false);
         ChimeraGenomeStorage.clear(head);
-        ChimeraOptions.write(head, FusionMode.HEAD_BODY, List.of());
+        ChimeraOptions.write(head, FusionMode.BASE, List.of());
         head.setUuid(fused.getUuid());
         if (fused.getNickname() != null) {
             head.setNickname(fused.getNickname().copy());

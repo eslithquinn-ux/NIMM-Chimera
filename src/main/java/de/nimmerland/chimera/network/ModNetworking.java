@@ -101,7 +101,7 @@ public final class ModNetworking {
             }
             // Las opciones del servidor que el cliente necesita (un cliente sin el mod no lo conoce)
             send(player, new FusionRulesPayload(FusionConfig.configuredStatBonusPercent(),
-                    FusionConfig.forceColorsMode()));
+                    FusionConfig.forceColorsMode(), FusionConfig.configuredChaosStatBonusPercent()));
         });
     }
 

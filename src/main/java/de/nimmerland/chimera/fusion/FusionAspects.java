@@ -42,6 +42,16 @@ public final class FusionAspects implements AspectProvider {
     public static final String BODY_ASPECT_PREFIX = "fusionmon-bodyaspect-";
     /** Chimera: a Head/Body (colour) fusion: the body's model in the head's colours, nothing grafted. */
     public static final String COLOUR_MODE = "chimera-mode-colour";
+    /** Chimera: a Chimera Fusion (tier 2): the base's whole form, the donor's colours and features grown onto it. */
+    public static final String MERGE_MODE = "chimera-mode-merge";
+
+    /** A fusion's tier as its aspects show it (client and server): colour = Base, merge = Chimera, else Chaos. */
+    public static FusionMode modeOf(java.util.Collection<String> aspects) {
+        if (aspects.contains(COLOUR_MODE)) {
+            return FusionMode.BASE;
+        }
+        return aspects.contains(MERGE_MODE) ? FusionMode.CHIMERA : FusionMode.CHAOS;
+    }
 
     @Override
     public Set<String> provide(Pokemon pokemon) {
@@ -59,8 +69,11 @@ public final class FusionAspects implements AspectProvider {
             if (genome != null) {
                 genome.addAspects(aspects);
             }
-            if (ChimeraOptions.mode(pokemon) == FusionMode.HEAD_BODY) {
+            FusionMode mode = ChimeraOptions.mode(pokemon);
+            if (mode == FusionMode.BASE) {
                 aspects.add(COLOUR_MODE);
+            } else if (mode == FusionMode.CHIMERA) {
+                aspects.add(MERGE_MODE);
             }
             return aspects;
         } catch (RuntimeException e) {

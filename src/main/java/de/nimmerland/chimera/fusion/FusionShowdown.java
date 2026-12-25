@@ -14,6 +14,7 @@ import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.cobblemon.mod.common.api.pokemon.stats.Stat;
 import com.cobblemon.mod.common.api.types.ElementalType;
 import de.nimmerland.chimera.genetics.ChimeraOptions;
+import de.nimmerland.chimera.genetics.FusionMode;
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon;
 import com.cobblemon.mod.common.battles.runner.ShowdownService;
 import com.cobblemon.mod.common.pokemon.FormData;
@@ -62,7 +63,16 @@ public final class FusionShowdown {
 
     /** The battle species of this fusion: with a custom typing (Fusion Station) it is its own species. */
     public static String speciesId(Pokemon pokemon, FormData head, FormData body) {
-        return speciesId(head, body) + ChimeraOptions.typingSuffix(pokemon);
+        return speciesId(head, body) + ChimeraOptions.typingSuffix(pokemon) + chaosSuffix(pokemon);
+    }
+
+    /** Chaos Fusions have buffed stats (FusionConfig.statBonusPercent(mode)), so they are their own species. */
+    private static String chaosSuffix(Pokemon pokemon) {
+        return ChimeraOptions.mode(pokemon) == FusionMode.CHAOS ? "chaos" : "";
+    }
+
+    private static int bonus(Pokemon pokemon) {
+        return FusionConfig.statBonusPercent(ChimeraOptions.mode(pokemon));
     }
 
     /** Si se puede decir a Showdown que esta fusión es su propia especie (si no, peleará como su cabeza). */
@@ -91,7 +101,8 @@ public final class FusionShowdown {
                 }
                 // Cada fusión por separado: una que falle no deja sin registrar a las demás
                 try {
-                    species.put(id, speciesJson(head, body, id, null, "Mega", ChimeraOptions.customTypes(pokemon)));
+                    species.put(id, speciesJson(head, body, id, null, "Mega", ChimeraOptions.customTypes(pokemon),
+                            bonus(pokemon)));
                     FAILED.remove(id);
                 } catch (RuntimeException e) {
                     FAILED.add(id);
@@ -128,8 +139,8 @@ public final class FusionShowdown {
                                 Map<String, JsonObject> megas, Map<String, JsonObject> ultras) {
         try {
             RegistryAccess registryAccess = DistributionUtilsKt.server().registryAccess();
-            addEntry(FusionMegas.battleMega(pokemon, registryAccess), id, species, megas);
-            addEntry(FusionUltra.battleUltra(pokemon, registryAccess), id, species, ultras);
+            addEntry(pokemon, FusionMegas.battleMega(pokemon, registryAccess), id, species, megas);
+            addEntry(pokemon, FusionUltra.battleUltra(pokemon, registryAccess), id, species, ultras);
         } catch (RuntimeException | LinkageError e) {
             FusionSafety.failed("megas de las fusiones en combate", e);
         }
@@ -155,25 +166,26 @@ public final class FusionShowdown {
             if (head == null || body == null) {
                 return;
             }
-            String id = speciesId(head, body);
+            String id = speciesId(head, body) + chaosSuffix(pokemon);
             if (!species.containsKey(id)) {
                 species.put(id, speciesJson(head, body, id,
-                        part == FusionSoulbond.Part.HEAD ? FusionPart.HEAD : FusionPart.BODY, "Soulbond", null));
+                        part == FusionSoulbond.Part.HEAD ? FusionPart.HEAD : FusionPart.BODY, "Soulbond", null,
+                        bonus(pokemon)));
             }
         } catch (RuntimeException e) {
             FusionSafety.failed("Soulbond de las fusiones en combate", e);
         }
     }
 
-    private static void addEntry(FusionMegas.BattleMega mega, String id, Map<String, String> species,
+    private static void addEntry(Pokemon pokemon, FusionMegas.BattleMega mega, String id, Map<String, String> species,
                                  Map<String, JsonObject> entries) {
         if (mega == null) {
             return;
         }
-        String targetId = speciesId(mega.head(), mega.body());
+        String targetId = speciesId(mega.head(), mega.body()) + chaosSuffix(pokemon);
         if (!species.containsKey(targetId)) {
             species.put(targetId, speciesJson(mega.head(), mega.body(), targetId, mega.part(),
-                    mega.ultra() ? "Ultra" : "Mega", null));
+                    mega.ultra() ? "Ultra" : "Mega", null, bonus(pokemon)));
         }
         JsonObject entry = new JsonObject();
         entry.addProperty("target", targetId);
@@ -196,7 +208,7 @@ public final class FusionShowdown {
      */
     /** @param customTypes the typing chosen in the Fusion Station, or null for the calculated one */
     private static String speciesJson(FormData head, FormData body, String id, FusionPart megaPart, String forme,
-                                      List<ElementalType> customTypes) {
+                                      List<ElementalType> customTypes, int bonusPercent) {
         JsonObject headJson = showdownJson(head);
         JsonObject bodyJson = showdownJson(body);
 
@@ -227,7 +239,7 @@ public final class FusionShowdown {
         JsonObject baseStats = new JsonObject();
         for (Stat stat : FusionService.PERMANENT_STATS) {
             baseStats.addProperty(stat.getShowdownId(),
-                    FusionCalculator.baseStat(head, body, stat, FusionConfig.statBonusPercent()));
+                    FusionCalculator.baseStat(head, body, stat, bonusPercent));
         }
         fused.add("baseStats", baseStats);
 

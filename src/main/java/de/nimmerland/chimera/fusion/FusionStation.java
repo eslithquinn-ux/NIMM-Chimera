@@ -225,14 +225,16 @@ public final class FusionStation {
         for (ElementalType type : ChimeraOptions.allowedTypes(pair.head, pair.body)) {
             allowed.add(type.getName());
         }
-        long headBody = price(player, pair.head, pair.body, FusionMode.HEAD_BODY, null);
+        long basePrice = price(player, pair.head, pair.body, FusionMode.BASE, null);
         long chimeraPrice = price(player, pair.head, pair.body, FusionMode.CHIMERA, genome);
+        long chaosPrice = price(player, pair.head, pair.body, FusionMode.CHAOS, genome);
         if (request.refuse()) {
-            headBody = FusionPrice.refuse(headBody);
+            basePrice = FusionPrice.refuse(basePrice);
             chimeraPrice = FusionPrice.refuse(chimeraPrice);
+            chaosPrice = FusionPrice.refuse(chaosPrice);
         }
         ModNetworking.send(player, new StationPreviewPayload(request.requestId(), preview, chimera, allowed,
-                genome.rarity().id(), headBody, chimeraPrice));
+                genome.rarity().id(), basePrice, chimeraPrice, chaosPrice));
     }
 
     private static boolean allowPreview(ServerPlayer player) {
@@ -324,7 +326,7 @@ public final class FusionStation {
         // Only types of the two parts; anything else (a cheating client) falls back to the calculated typing
         List<String> types = ChimeraOptions.validTypes(head, body, action.primaryType(), action.secondaryType());
         return new FusionService.Options(mode, types,
-                mode == FusionMode.CHIMERA ? genomeFor(player, head, body) : null);
+                mode.genetic() ? genomeFor(player, head, body) : null);
     }
 
     private static void fuse(ServerPlayer player, StationActionPayload action) {

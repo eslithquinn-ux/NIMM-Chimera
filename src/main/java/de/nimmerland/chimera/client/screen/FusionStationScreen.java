@@ -318,15 +318,12 @@ public final class FusionStationScreen extends Screen {
     }
 
     private String role(boolean body) {
-        return Component.translatable(mode == FusionMode.CHIMERA
-                ? body ? "gui.nimm_chimera.role.base" : "gui.nimm_chimera.role.donor"
-                : body ? "gui.fusionmon.part.body" : "gui.fusionmon.part.head").getString();
+        // Es: no "Head/Body" any more, every tier says Donor and Base
+        return Component.translatable(body ? "gui.nimm_chimera.role.base" : "gui.nimm_chimera.role.donor").getString();
     }
 
     private Component roleInfo(boolean body) {
-        return Component.translatable(mode == FusionMode.CHIMERA
-                ? body ? "gui.nimm_chimera.role.base.tip" : "gui.nimm_chimera.role.donor.tip"
-                : body ? "gui.nimm_chimera.role.body.tip" : "gui.nimm_chimera.role.head.tip");
+        return Component.translatable("gui.nimm_chimera.role." + (body ? "base" : "donor") + ".tip_" + modeId());
     }
 
     private float cardY(int index) {
@@ -373,26 +370,23 @@ public final class FusionStationScreen extends Screen {
         float xw = rightW - 18 * u;
         boolean ready = headMon() != null && bodyMon() != null;
 
-        // Mode: a two-segment switch
+        // Mode: Es's three tiers, Base / Chimera / Chaos
+        float third = (xw - 6 * u) / 3;
         float half = (xw - 3 * u) / 2;
-        addRenderableWidget(new HoloButton(x0, y(70), half, 13 * u,
-                Component.translatable("gui.nimm_chimera.station.mode.head_body.short_label"), HoloButton.Style.GHOST,
-                button -> {
-                    mode = FusionMode.HEAD_BODY;
-                    rebuildWidgets();
-                })
-                .accent(Holo.VIOLET)
-                .selected(mode == FusionMode.HEAD_BODY)
-                .info(Component.translatable("gui.nimm_chimera.station.mode.head_body.tip")));
-        addRenderableWidget(new HoloButton(x0 + half + 3 * u, y(70), half, 13 * u,
-                Component.translatable("gui.nimm_chimera.station.mode.chimera.short_label"), HoloButton.Style.GHOST,
-                button -> {
-                    mode = FusionMode.CHIMERA;
-                    rebuildWidgets();
-                })
-                .accent(Holo.VIOLET)
-                .selected(mode == FusionMode.CHIMERA)
-                .info(Component.translatable("gui.nimm_chimera.station.mode.chimera.tip")));
+        FusionMode[] tiers = {FusionMode.BASE, FusionMode.CHIMERA, FusionMode.CHAOS};
+        for (int i = 0; i < tiers.length; i++) {
+            FusionMode tier = tiers[i];
+            String id = modeId(tier);
+            addRenderableWidget(new HoloButton(x0 + i * (third + 3 * u), y(70), third, 13 * u,
+                    Component.translatable("gui.nimm_chimera.station.mode." + id + ".short_label"),
+                    HoloButton.Style.GHOST, button -> {
+                        mode = tier;
+                        rebuildWidgets();
+                    })
+                    .accent(tierColor(tier))
+                    .selected(mode == tier)
+                    .info(Component.translatable("gui.nimm_chimera.station.mode." + id + ".tip")));
+        }
 
         // Typing, nature, ability: four fields, 2 x 2
         StationPreviewPayload preview = preview();
@@ -454,7 +448,11 @@ public final class FusionStationScreen extends Screen {
         if (preview == null) {
             return -1;
         }
-        return mode == FusionMode.CHIMERA ? preview.priceChimera() : preview.priceHeadBody();
+        return switch (mode) {
+            case BASE -> preview.priceBase();
+            case CHIMERA -> preview.priceChimera();
+            case CHAOS -> preview.priceChaos();
+        };
     }
 
     private boolean canPay(long price) {
@@ -487,7 +485,7 @@ public final class FusionStationScreen extends Screen {
         HoloButton swap = new HoloButton(centerX - pw / 2 - gap - gw, gy, gw, gh,
                 Component.translatable("gui.fusionmon.confirm.swap"), HoloButton.Style.GHOST, button -> swap())
                 .enabled(headMon() != null && bodyMon() != null)
-                .info(Component.translatable(mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.swap.tip_chimera"
+                .info(Component.translatable(mode.genetic() ? "gui.nimm_chimera.station.swap.tip_chimera"
                         : "gui.nimm_chimera.station.swap.tip"));
         HoloButton cancel = new HoloButton(centerX + pw / 2 + gap, gy, gw, gh,
                 Component.translatable("gui.fusionmon.confirm.cancel"), HoloButton.Style.GHOST, button -> onClose());
@@ -605,7 +603,49 @@ public final class FusionStationScreen extends Screen {
         if (payload == null) {
             return null;
         }
-        return mode == FusionMode.CHIMERA ? payload.chimeraPreview() : payload.preview();
+        return switch (mode) {
+            case BASE -> payload.preview();
+            case CHAOS -> payload.chimeraPreview();
+            case CHIMERA -> mergePreview(payload);
+        };
+    }
+
+    private StationPreviewPayload mergedFrom;
+    private FusionPreview merged;
+
+    /** The Chimera Fusion look: the genome preview plus the merge aspect (made once per preview). */
+    private FusionPreview mergePreview(StationPreviewPayload payload) {
+        if (mergedFrom != payload) {
+            FusionPreview genetic = payload.chimeraPreview();
+            java.util.Set<String> aspects = new java.util.HashSet<>(genetic.model().getAspects());
+            aspects.add(de.nimmerland.chimera.fusion.FusionAspects.MERGE_MODE);
+            merged = new FusionPreview(genetic.name(), genetic.types(), genetic.level(), genetic.baseStats(),
+                    new com.cobblemon.mod.common.pokemon.RenderablePokemon(genetic.model().getSpecies(), aspects,
+                            net.minecraft.world.item.ItemStack.EMPTY), genetic.discovered());
+            mergedFrom = payload;
+        }
+        return merged;
+    }
+
+    private String modeId() {
+        return modeId(mode);
+    }
+
+    static String modeId(FusionMode mode) {
+        return switch (mode) {
+            case BASE -> "base";
+            case CHIMERA -> "chimera";
+            case CHAOS -> "chaos";
+        };
+    }
+
+    /** Lab colours per tier: Base mint, Chimera lavender, Chaos rose. */
+    static int tierColor(FusionMode mode) {
+        return switch (mode) {
+            case BASE -> Holo.MINT;
+            case CHIMERA -> Holo.VIOLET;
+            case CHAOS -> Holo.ROSE;
+        };
     }
 
     /** The fusion as the chosen mode and typing will make it. */
@@ -740,8 +780,8 @@ public final class FusionStationScreen extends Screen {
         Holo.panel(g, rightX, y(47), rightW, 268 * u, 6 * u, 1 | 4, Holo.FRAME);
         Holo.header(g, font, rightX + 9 * u, y(53), rightW - 18 * u,
                 Component.translatable("gui.nimm_chimera.station.analysis").getString(),
-                Component.translatable(mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.mode.chimera.short_label"
-                        : "gui.nimm_chimera.station.mode.head_body.short_label").getString(), Holo.GOLD);
+                Component.translatable("gui.nimm_chimera.station.mode." + modeId() + ".short_label").getString(),
+                Holo.GOLD);
 
         renderStageBack(g);
 
@@ -1010,7 +1050,7 @@ public final class FusionStationScreen extends Screen {
             }
         } else {
             String hint = Component.translatable(ready ? "gui.nimm_chimera.station.loading"
-                    : mode == FusionMode.CHIMERA ? "gui.nimm_chimera.station.pick_chimera"
+                    : mode.genetic() ? "gui.nimm_chimera.station.pick_chimera"
                     : "gui.nimm_chimera.station.pick").getString();
             Holo.draw(g, font, hint, Holo.S, centerX, circleY - 50 * u, Holo.SOFT, 1.2F, 0);
         }
@@ -1048,7 +1088,7 @@ public final class FusionStationScreen extends Screen {
         List<PartRow> rows = new ArrayList<>();
         String h = head.view().name().getString();
         String b = body.view().name().getString();
-        if (mode == FusionMode.HEAD_BODY) {
+        if (mode == FusionMode.BASE) {
             rows.add(new PartRow(tr("gui.nimm_chimera.part.model"), 1,
                     Component.translatable("gui.nimm_chimera.part.model.tip", b)));
             rows.add(new PartRow(tr("gui.nimm_chimera.part.animations"), 1,
@@ -1072,8 +1112,13 @@ public final class FusionStationScreen extends Screen {
         }
         rows.add(new PartRow(tr("gui.nimm_chimera.part.body"), 1,
                 Component.translatable("gui.nimm_chimera.part.body.tip", b)));
-        rows.add(new PartRow(tr("gui.nimm_chimera.part.colours"), 2,
-                Component.translatable("gui.nimm_chimera.part.colours.chimera_tip")));
+        if (mode == FusionMode.CHIMERA) {
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.colours"), 0,
+                    Component.translatable("gui.nimm_chimera.part.colours.head_tip", h, b)));
+        } else {
+            rows.add(new PartRow(tr("gui.nimm_chimera.part.colours"), 2,
+                    Component.translatable("gui.nimm_chimera.part.colours.chimera_tip")));
+        }
         return rows;
     }
 
@@ -1083,6 +1128,10 @@ public final class FusionStationScreen extends Screen {
 
     /** A part class from the bone names ("wing", "fin", "limbs") as words, own translations first. */
     private static String partName(String category) {
+        if (category.startsWith(FusionGraft.CROWN)) {
+            // A head feature on the base's own head: "Horns (head)"
+            return I18n.get("gui.nimm_chimera.part.crown", partName(category.substring(FusionGraft.CROWN.length())));
+        }
         String key = "gui.nimm_chimera.part." + category;
         if (I18n.exists(key)) {
             return I18n.get(key);
@@ -1103,7 +1152,7 @@ public final class FusionStationScreen extends Screen {
         // genome
         Holo.draw(g, font, tr("gui.nimm_chimera.station.genome_label"), Holo.XS, x0, y(86), Holo.DIM, 1.2F, -1);
         float gy = y(86) + Holo.height(Holo.XS) + 2.5F * u;
-        if (mode == FusionMode.CHIMERA) {
+        if (mode.genetic()) {
             String rarity = preview != null ? preview.rarity() : null;
             int color = rarity != null ? rarityColor(rarity) : Holo.DIM;
             String word = rarity != null ? tr("gui.nimm_chimera.rarity." + rarity) : "—";
@@ -1126,7 +1175,7 @@ public final class FusionStationScreen extends Screen {
             }
         } else {
             Holo.draw(g, font, tr("gui.nimm_chimera.station.colour_fusion"), Holo.L, x0, gy, Holo.VIOLET, 1F, -1);
-            Holo.draw(g, font, tr("gui.nimm_chimera.station.mode.head_body.short"), Holo.XS, x0,
+            Holo.draw(g, font, tr("gui.nimm_chimera.station.mode.base.short"), Holo.XS, x0,
                     gy + Holo.height(Holo.L) + 1.5F * u, Holo.SOFT, 0.6F, -1);
         }
 

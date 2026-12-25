@@ -110,6 +110,31 @@ class ChimeraGenomeTest {
     void unknownModeFallsBackToChimera() {
         assertEquals(FusionMode.CHIMERA, FusionMode.byOrdinal(-1));
         assertEquals(FusionMode.CHIMERA, FusionMode.byOrdinal(42));
-        assertEquals(FusionMode.HEAD_BODY, FusionMode.byOrdinal(0));
+        assertEquals(FusionMode.BASE, FusionMode.byOrdinal(0));
+        assertEquals(FusionMode.CHAOS, FusionMode.byOrdinal(1));
+    }
+
+    @Test
+    void savedNamesKeepOldFusions() {
+        // Before the tiers: HEAD_BODY = colour fusion (Base), CHIMERA = parts swap (now Chaos)
+        assertEquals(FusionMode.BASE, FusionMode.byName("HEAD_BODY"));
+        assertEquals(FusionMode.CHAOS, FusionMode.byName("CHIMERA"));
+        for (FusionMode mode : FusionMode.values()) {
+            assertEquals(mode, FusionMode.byName(mode.storageName()));
+        }
+        assertEquals(null, FusionMode.byName("nonsense"));
+    }
+
+    @Test
+    void donorHeadAndHeadFeaturesExcludeEachOther() {
+        List<String> genes = List.of(ChimeraGenome.HEAD, "crown_horn", "crown_ear", "tail", "wing");
+        for (long seed = 0; seed < 2000; seed++) {
+            for (ChimeraGenome.Rarity rarity : ChimeraGenome.Rarity.values()) {
+                Set<String> chosen = new ChimeraGenome(seed, rarity).expression(genes).majors();
+                boolean crown = chosen.stream().anyMatch(gene -> gene.startsWith(ChimeraGenome.CROWN_PREFIX));
+                assertTrue(!(crown && chosen.contains(ChimeraGenome.HEAD)), chosen.toString());
+                assertTrue(!chosen.isEmpty());
+            }
+        }
     }
 }
