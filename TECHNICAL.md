@@ -3,6 +3,33 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.9.0
+
+- **Darkzor-style Chimera Fusions** (Es, 2026-12-26, showing Infinite Fusion's hand-made Darkzor: "is it possible to
+  make the mod be able to do it on its own?"). Chimera Fusions now recolour by role with `RolePalette`: each
+  texture's colours are grouped into materials (one hue family each, plus one grey group); materials are ranked by
+  area (greys count 0.6, so Lucario reads as blue but Umbreon as black) and the base's n-th material takes the
+  donor's n-th, every shade keeping its place on the dark-to-light ramp. Small strongly coloured spots (eyes, gems,
+  under 1.5 %) take the donor's most saturated spot. Near-black outlines and near-white shines stay. Base Fusions
+  keep Project Fusion's brightness palette. Cached like every fusion texture (key prefix `role|`).
+- **Signature feature first:** in a Chimera Fusion the donor's biggest part that fits (crown, back decoration or
+  tail, by cube volume, `FusionGraft.signature`) is always expressed first (`ChimeraGenome.expression(majors, first)`),
+  so even a Common one shows it. Rarity still decides how many more parts come.
+- **Fusion particles and layers in the fusion's colours** (Es: "all fusions who have particles or flames etc will
+  always adjust the colors to fit the model"). When a fusion texture is made, how its colours changed is kept
+  (`FusionParticles`, at most 64 colour pairs). Particles a fusion's own animations spawn (`BedrockParticleKeyframe`)
+  are drawn from a grey copy of their picture (`GreyParticleSprites`, a sprite source added to the particle atlas
+  by `assets/minecraft/atlases/particles.json`, made once at resource load) and tinted with the mapped colour at
+  their old brightness. Body layers (flames, glow, emissive parts) get repainted copies (`FusionGraft.recoloredLayers`,
+  `FusionTextures.layerFor`), cached per layer picture and fusion texture. Attack and Poké Ball effects keep
+  their colours.
+- **MissingNo. fusions are pure Glitch** (Es: "the fusion will always only be glitch too"): `FusionCorruption.types`
+  is used by `FusionFacts`, Showdown species data and the Lab preview; no extra types are added and the Lab offers
+  no typing to pick. If the Glitch type is missing on a server, the normal typing stays.
+- **Splitting a MissingNo. fusion costs 1,000,000** (Es: "it can be split but its expensive 1 mil for each split"),
+  in the Lab and with the injector (checked before the injector is used). `corruptedSeparate` in
+  `nimm_chimera_prices.json`. Creative stays free. Other fusions still separate for free.
+
 ## What's new in v0.8.0
 
 - **MissingNo. corrupts the mon** (Es, 2026-12-26). See "MissingNo. corruption" below.
@@ -18,8 +45,8 @@ from datapacks or mods".
   Donor or base, either way. Server side only; clients learn it from the aspect `chimera-corrupted`.
 - **Always Chaos:** the Lab locks Base and Chimera for such a pair (hover text "MissingNo. refuses to be tamed"), the
   server turns any other tier into Chaos, and `ChimeraOptions.mode` reads Chaos for every corrupted fusion, also one
-  saved with another tier. Price and stats are the normal Chaos ones (Chaos price band, +10 % stats). Types and
-  splitting are unchanged.
+  saved with another tier. Price and stats are the normal Chaos ones (Chaos price band, +10 % stats). Since v0.9.0
+  the fusion is pure Glitch and splitting costs 1,000,000.
 - **Look, for any species:** `CorruptedPixels` corrupts the fusion's texture (any size, any UV layout): blocks swap
   places, some become the purple/black missing-texture checker or MissingNo. data colours, a few go missing, short
   scanlines shift. Empty UV space stays empty. The pattern comes from the fusion's genome seed (the same on every
@@ -298,7 +325,9 @@ Models graft best with these bone names (Blockbench group names): `head`, `neck`
 6. **v0.6 Holographic Lab screen:** full-screen screen, party portraits, Donor/Base words, hover info.
 7. **v0.7 Three tiers:** Base / Chimera / Chaos, tier animations, both parts mega, three types, alchemy look,
    Escape + X everywhere. **v0.7.1:** no idle work, restart check.
-   **v0.8:** MissingNo. corrupts its fusions (this version).
+   **v0.8:** MissingNo. corrupts its fusions. **v0.9:** Darkzor-style Chimera colours, signature feature first,
+   particles and flames in the fusion's colours, MissingNo. fusions pure Glitch with a 1,000,000 split (this version).
+   **Later (Es):** hand-made fusions per pair as resource packs (`FusionCustomModels`) next to the automatic ones.
 8. No wild fusion spawns (Es, 2026-12-25).
 9. **Next:** both parts Soulbond (today only one part), the 3-type picker tested with a real Nimmermore Soul/Astral
    mon, Astral/Lucid/Fakemon/Alpha support checks.
@@ -322,6 +351,13 @@ three tests' fusions and evolutions, a stack sampler put Chimera's code at about
 client most of Chimera's time is drawing the grafted parts themselves.
 
 **MissingNo. corruption (v0.8.0):** the server only checks the two saved part names when aspects are worked out (no extra data sent); the corrupted texture is made once per fusion texture and cached, the glitches run only while a corrupted fusion is drawn, normal Pokémon cost one set lookup. With 24 corrupted fusions on screen the glitch code was in 9 of 3,432 render samples.
+
+**Darkzor colours, particles and layers (v0.9.0):** all client side and event based. The role palette runs once per
+fusion texture (cached), grey particle copies are made once at resource load (about 690 small sprites in the
+particle atlas), a fusion particle costs one cached colour lookup per frame, and repainted layers are cached per
+layer picture. With 40 fusions and about 190 particles on screen: server tick about 3 ms, Chimera in about 18 % of
+render-thread samples, nearly all of it drawing the grafted parts (as before); the particle code was in 1 to 3 of
+about 3,250 samples.
 
 **Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
 It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
@@ -406,6 +442,12 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   Fusion. Corrupted skins, twitching, glitch squares and the animation checked on screenshots. Lag: 60 Pokémon
   around (24 corrupted fusions): server tick 8.3 ms average (6.1 ms before the crowd); on the render thread the
   glitch code was in 9 of 3,432 samples (the grafted parts themselves stay the main client cost).
+- **0.9.0, 2026-12-26 (same cloud test client):** Chimera Fusions Scizor + Umbreon, Charizard + Lucario, Lucario +
+  Absol, Scizor + Gengar, Charizard + Squirtle, Magcargo + Squirtle shot with old and new colours; Ceruledge and
+  Scizor fused both ways in all three tiers. Gastly + Charizard (Base): the purple smoke turned orange. Charizard
+  with a Lucario or Squirtle donor: the tail flame turned blue; Magcargo's lava turned cyan. MissingNo. + Magcargo:
+  types = Glitch only; in survival splitting was refused at 999,999 and worked at 1,500,000 (500,000 left); creative
+  showed price 0. 40 fusions around: server tick 3.0 ms. `./gradlew build`: 20 tests pass.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.

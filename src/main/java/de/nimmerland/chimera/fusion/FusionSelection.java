@@ -337,8 +337,20 @@ public final class FusionSelection {
             return;
         }
 
+        // A MissingNo. fusion costs 1,000,000 to split, with the injector too (Es); checked before the injector is used
+        long price = FusionStation.separatePrice(player, fused);
+        if (price > 0 && de.nimmerland.chimera.economy.CobbleDollars.balance(player) < price) {
+            player.sendSystemMessage(Component.translatable("message.nimm_chimera.not_enough_money",
+                    de.nimmerland.chimera.economy.FusionPrice.format(price), de.nimmerland.chimera.economy.FusionPrice
+                            .format(de.nimmerland.chimera.economy.CobbleDollars.balance(player)))
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
         if (!FusionInjectorItem.useOne(player, FusionConfig.unfuseConsumesInjector())) {
             player.sendSystemMessage(Component.translatable("message.fusionmon.no_injector"));
+            return;
+        }
+        if (price > 0 && !de.nimmerland.chimera.economy.CobbleDollars.charge(player, price)) {
             return;
         }
 

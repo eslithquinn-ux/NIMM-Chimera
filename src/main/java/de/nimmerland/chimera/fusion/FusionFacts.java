@@ -112,7 +112,8 @@ public final class FusionFacts {
                 return null;
             }
             List<ElementalType> custom = ChimeraOptions.customTypes(pokemon);
-            types = List.copyOf(FusionCalculator.withExtraTypes(custom != null ? custom
+            List<ElementalType> corrupted = FusionCorruption.types(pokemon);
+            types = corrupted != null ? corrupted : List.copyOf(FusionCalculator.withExtraTypes(custom != null ? custom
                     : FusionCalculator.types(entry.activeHead, entry.body), entry.activeHead, entry.body));
             entry.types = types;
         }

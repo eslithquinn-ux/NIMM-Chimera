@@ -134,8 +134,7 @@ public final class FusionStation {
             FusionService.giveFusionExperience(pokemon, parts);
             ChimeraGenome genome = ChimeraGenomeStorage.read(pokemon);
             FusionMode mode = ChimeraOptions.mode(pokemon);
-            long separate = free(player) ? 0
-                    : FusionPrice.separate(price(player, parts.head(), parts.body(), mode, genome));
+            long separate = separatePrice(player, pokemon);
             entries.add(new StationEntry(pokemon.getUuid(), mon, true, mode.ordinal(),
                     genome != null ? genome.rarity().id() : "", mon(parts.head()), mon(parts.body()), separate));
         }
@@ -154,6 +153,11 @@ public final class FusionStation {
                 FusionSelection.natureEffect(pokemon.getNature()),
                 Component.translatable(pokemon.getAbility().getDisplayName()),
                 Component.translatable(pokemon.getAbility().getDescription()));
+    }
+
+    /** What separating this fusion costs the player: free, but 1,000,000 for a MissingNo. fusion (FusionPrice). */
+    public static long separatePrice(ServerPlayer player, Pokemon fused) {
+        return free(player) ? 0 : FusionPrice.separate(FusionCorruption.isCorrupted(fused));
     }
 
     /** Creative mode, or a server without CobbleDollars: fusing costs nothing. */
@@ -232,8 +236,19 @@ public final class FusionStation {
                 preview.baseStats(),
                 new RenderablePokemon(preview.model().getSpecies(), aspects, ItemStack.EMPTY), preview.discovered());
         List<String> allowed = new ArrayList<>();
-        for (ElementalType type : ChimeraOptions.allowedTypes(pair.head, pair.body)) {
-            allowed.add(type.getName());
+        List<ElementalType> glitch = FusionCorruption.corrupts(pair.head, pair.body)
+                ? FusionCorruption.glitchOnly() : null;
+        if (glitch != null) {
+            // MissingNo.: always pure Glitch (Es), so the Lab shows that and offers no typing to pick
+            List<net.minecraft.network.chat.Component> typeNames = List.of(glitch.get(0).getDisplayName());
+            preview = new FusionPreview(preview.name(), typeNames, preview.level(), preview.baseStats(),
+                    preview.model(), preview.discovered());
+            chimera = new FusionPreview(chimera.name(), typeNames, chimera.level(), chimera.baseStats(),
+                    chimera.model(), chimera.discovered());
+        } else {
+            for (ElementalType type : ChimeraOptions.allowedTypes(pair.head, pair.body)) {
+                allowed.add(type.getName());
+            }
         }
         long basePrice = price(player, pair.head, pair.body, FusionMode.BASE, null);
         long chimeraPrice = price(player, pair.head, pair.body, FusionMode.CHIMERA, genome);
@@ -338,7 +353,8 @@ public final class FusionStation {
             mode = FusionMode.CHAOS; // MissingNo. only fuses in Chaos (Es), whatever the client sent
         }
         // Only types of the two parts; anything else (a cheating client) falls back to the calculated typing
-        List<String> types = ChimeraOptions.validTypes(head, body, action.primaryType(), action.secondaryType(),
+        List<String> types = FusionCorruption.corrupts(head, body) ? List.of() // pure Glitch anyway
+                : ChimeraOptions.validTypes(head, body, action.primaryType(), action.secondaryType(),
                 action.tertiaryType());
         return new FusionService.Options(mode, types,
                 mode.genetic() ? genomeFor(player, head, body) : null);
@@ -420,8 +436,7 @@ public final class FusionStation {
             refresh(player);
             return;
         }
-        if (!pay(player, FusionPrice.separate(price(player, parts.head(), parts.body(), ChimeraOptions.mode(fused),
-                ChimeraGenomeStorage.read(fused))))) {
+        if (!pay(player, separatePrice(player, fused))) {
             return;
         }
         Component fusedName = fused.getDisplayName(false);

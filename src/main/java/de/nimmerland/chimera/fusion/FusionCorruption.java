@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 
+import com.cobblemon.mod.common.api.types.ElementalType;
+import com.cobblemon.mod.common.api.types.ElementalTypes;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.cobblemon.mod.common.pokemon.Species;
 
@@ -79,5 +81,22 @@ public final class FusionCorruption {
             chars[random.nextInt(chars.length)] = GLITCH.charAt(random.nextInt(GLITCH.length()));
         }
         return new String(chars);
+    }
+
+    /** Nimmermore's Glitch typing (registered through Lost Lore). */
+    public static final String GLITCH_TYPE = "glitch";
+
+    /**
+     * Es (2026-12-26): "the fusion will always only be glitch too". A corrupted fusion is pure Glitch, whatever its
+     * parts are or what was picked in the Lab; no extra types are added. Null if not corrupted, or if the Glitch
+     * typing doesn't exist on this server (then the normal typing stays, nothing breaks).
+     */
+    public static List<ElementalType> types(Pokemon fusion) {
+        return isCorrupted(fusion) ? glitchOnly() : null;
+    }
+
+    public static List<ElementalType> glitchOnly() {
+        ElementalType glitch = ElementalTypes.get(GLITCH_TYPE);
+        return glitch == null ? null : List.of(glitch);
     }
 }

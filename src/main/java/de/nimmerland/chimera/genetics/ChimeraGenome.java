@@ -149,6 +149,14 @@ public record ChimeraGenome(long seed, Rarity rarity) {
      *    donor's head brings its own features. The first one rolled wins, the others don't use up a gene
      */
     public Expression expression(Collection<String> availableMajors) {
+        return expression(availableMajors, null);
+    }
+
+    /**
+     * @param first a gene that, if available, is always expressed first (Chimera Fusions: the donor's most striking
+     *              feature); the others are rolled as before
+     */
+    public Expression expression(Collection<String> availableMajors, String first) {
         List<String> majors = new ArrayList<>(availableMajors);
         majors.sort(null); // same order on every client, whatever the map order
         int count = switch (rarity) {
@@ -160,6 +168,9 @@ public record ChimeraGenome(long seed, Rarity rarity) {
         };
         Random random = new Random(seed);
         java.util.Collections.shuffle(majors, random);
+        if (first != null && majors.remove(first)) {
+            majors.add(0, first);
+        }
         Set<String> chosen = new java.util.HashSet<>();
         boolean head = false;
         boolean crown = false;

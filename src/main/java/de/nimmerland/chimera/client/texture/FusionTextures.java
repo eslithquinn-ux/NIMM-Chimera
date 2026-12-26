@@ -56,6 +56,7 @@ public final class FusionTextures {
             ResourceLocation texture = eldest.getValue();
             if (GENERATED.remove(texture)) {
                 Minecraft.getInstance().getTextureManager().release(texture);
+                de.nimmerland.chimera.client.FusionParticles.forget(texture);
                 // Lo que apuntaba a ella tiene que volver a pedirla
                 FUSIONS.values().removeIf(texture::equals);
             }
@@ -64,6 +65,19 @@ public final class FusionTextures {
     };
     private static final Set<ResourceLocation> GENERATED = new HashSet<>();
     private static int nextId;
+    private static boolean roleColours = true;
+
+    /** Chimera Fusions colour by role (RolePalette). Off only for comparisons (test probes). */
+    public static boolean roleColours() {
+        return roleColours;
+    }
+
+    public static void setRoleColours(boolean value) {
+        if (roleColours != value) {
+            roleColours = value;
+            clear();
+        }
+    }
 
     private FusionTextures() {
     }
@@ -104,7 +118,12 @@ public final class FusionTextures {
 
     /** La textura "target" pintada con los colores de "palette" (o target tal cual si no se pudo generar). */
     public static ResourceLocation recolored(ResourceLocation target, ResourceLocation palette) {
-        String key = target + "|" + palette;
+        return recolored(target, palette, false);
+    }
+
+    /** Chimera: with byRole, colours swap by role (RolePalette, the Darkzor look) instead of by brightness. */
+    public static ResourceLocation recolored(ResourceLocation target, ResourceLocation palette, boolean byRole) {
+        String key = (byRole ? "role|" : "") + target + "|" + palette;
         ResourceLocation cached = RECOLORED.get(key);
         if (cached != null) {
             return cached;
@@ -112,7 +131,7 @@ public final class FusionTextures {
 
         ResourceLocation result = target;
         try {
-            result = generate(target, palette);
+            result = generate(target, palette, byRole);
         } catch (Exception e) {
             // Mejor una fusión con sus colores originales que un crash al pintar
             Chimera.LOGGER.warn("No se pudo generar la textura de fusión {}", key, e);
@@ -161,6 +180,7 @@ public final class FusionTextures {
                     ResourceLocation id = Chimera.id(GENERATED_PREFIX + nextId++);
                     Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
                     GENERATED.add(id);
+                    de.nimmerland.chimera.client.FusionParticles.sameColours(id, texture);
                     result = id;
                 }
             } finally {
@@ -185,6 +205,62 @@ public final class FusionTextures {
         return corrupted(texture, genome != null ? genome.seed() : 0x4D4E);
     }
 
+    /**
+     * A layer of a fusion's body (Charizard's tail flame, Magcargo's glowing lava, eyes that glow...) repainted the
+     * way the body's colours changed (Es: flames take the fusion's colours). Made once per layer picture and fusion
+     * texture, then cached; the texture as it is if the body's colours didn't change.
+     */
+    public static ResourceLocation layerFor(ResourceLocation layer, ResourceLocation bodyTexture) {
+        if (layer == null || bodyTexture == null) {
+            return layer;
+        }
+        de.nimmerland.chimera.client.FusionParticles.Colours colours =
+                de.nimmerland.chimera.client.FusionParticles.colours(bodyTexture);
+        if (colours == null) {
+            return layer;
+        }
+        LayerKey key = new LayerKey(layer, bodyTexture);
+        ResourceLocation cached = LAYER_TEXTURES.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (LAYER_TEXTURES.size() >= MAX_GENERATED) {
+            for (ResourceLocation old : LAYER_TEXTURES.values()) {
+                if (GENERATED.remove(old)) {
+                    Minecraft.getInstance().getTextureManager().release(old);
+                }
+            }
+            LAYER_TEXTURES.clear();
+        }
+        ResourceLocation result = layer;
+        try (NativeImage source = read(Minecraft.getInstance().getResourceManager(), layer)) {
+            int width = source.getWidth();
+            int height = source.getHeight();
+            NativeImage image = new NativeImage(width, height, false);
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int argb = toAbgr(source.getPixelRGBA(x, y));
+                    image.setPixelRGBA(x, y, toAbgr(argb >>> 24 == 0 ? argb
+                            : (argb & 0xFF000000) | colours.mapKeepingBrightness(argb & 0xFFFFFF)));
+                }
+            }
+            ResourceLocation id = Chimera.id(GENERATED_PREFIX + nextId++);
+            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+            GENERATED.add(id);
+            result = id;
+        } catch (IOException | RuntimeException e) {
+            Chimera.LOGGER.warn("Chimera: couldn't repaint the layer {} of a fusion: {}", layer, e.toString());
+        }
+        LAYER_TEXTURES.put(key, result);
+        return result;
+    }
+
+    private record LayerKey(ResourceLocation layer, ResourceLocation body) {
+    }
+
+    /** Repainted layers (layerFor); a record key, so drawing a cached layer makes no new strings. */
+    private static final Map<LayerKey, ResourceLocation> LAYER_TEXTURES = new HashMap<>();
+
     public static boolean isGenerated(ResourceLocation texture) {
         return GENERATED.contains(texture);
     }
@@ -195,14 +271,18 @@ public final class FusionTextures {
             Minecraft.getInstance().getTextureManager().release(texture);
         }
         GENERATED.clear();
+        LAYER_TEXTURES.clear();
+        de.nimmerland.chimera.client.FusionParticles.clear();
         FUSIONS.clear();
         RECOLORED.clear();
     }
 
-    private static ResourceLocation generate(ResourceLocation target, ResourceLocation palette) throws IOException {
+    private static ResourceLocation generate(ResourceLocation target, ResourceLocation palette, boolean byRole)
+            throws IOException {
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
         try (NativeImage targetImage = read(resources, target); NativeImage paletteImage = read(resources, palette)) {
-            int[] recolored = FusionPalette.recolor(pixels(targetImage), pixels(paletteImage));
+            int[] recolored = byRole ? RolePalette.recolor(pixels(targetImage), pixels(paletteImage))
+                    : FusionPalette.recolor(pixels(targetImage), pixels(paletteImage));
 
             // La imagen pasa a ser de la DynamicTexture, que la libera al liberar la textura (no va en el try)
             int width = targetImage.getWidth();
@@ -216,6 +296,8 @@ public final class FusionTextures {
             ResourceLocation id = Chimera.id(GENERATED_PREFIX + nextId++);
             Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
             GENERATED.add(id);
+            // Es: particles and flames of a fusion take its colours; remember how this texture's colours changed
+            de.nimmerland.chimera.client.FusionParticles.remember(id, pixels(targetImage), recolored);
             return id;
         }
     }

@@ -36,7 +36,8 @@ public final class FusionPrice {
                 + " chimeraMin..chimeraMax, chaosMin..chaosMax). Where a pair lands inside its band: strength = base x"
                 + " level x stats x every bonus that applies (legendary, shiny, rarity for Chimera/Chaos...), and"
                 + " strength / strengthForMax is the share of the band (strengthForMax or more = the band's max)."
-                + " Creative mode is free. Separating is always free. refusePercent: share of the fusion's price that"
+                + " Creative mode is free. Separating is free, except a fusion with MissingNo. (corruptedSeparate,"
+                + " Es: 1 million for each split). refusePercent: share of the fusion's price that"
                 + " re-fusing costs.";
         long baseMin = 0;
         long baseMax = 100_000;
@@ -66,6 +67,8 @@ public final class FusionPrice {
         double chimeraEpic = 4;
         double chimeraLegendary = 8;
         int refusePercent = 50;
+        /** Es (2026-12-26): a MissingNo.-corrupted fusion "can be split but its expensive 1 mil for each split". */
+        long corruptedSeparate = 1_000_000;
     }
 
     private static Prices prices = new Prices();
@@ -143,6 +146,11 @@ public final class FusionPrice {
     /** Es, 2026-12-25: "unfusing should always be free". */
     public static long separate(long fusionPrice) {
         return 0;
+    }
+
+    /** Separating a fusion: free, but 1,000,000 (corruptedSeparate) when MissingNo. corrupted it. */
+    public static long separate(boolean corrupted) {
+        return corrupted ? Math.max(0, prices.corruptedSeparate) : 0;
     }
 
     public static long refuse(long fusionPrice) {
