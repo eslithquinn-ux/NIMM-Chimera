@@ -8,6 +8,7 @@ import com.cobblemon.mod.common.api.types.ElementalType;
 import com.cobblemon.mod.common.api.types.ElementalTypes;
 import com.cobblemon.mod.common.client.render.models.blockbench.FloatingState;
 import de.nimmerland.chimera.client.ClientNet;
+import de.nimmerland.chimera.fusion.FusionSouls;
 import de.nimmerland.chimera.genetics.FusionMode;
 import de.nimmerland.chimera.network.FusionPartView;
 import de.nimmerland.chimera.network.FusionPreview;
@@ -23,6 +24,7 @@ import com.cobblemon.mod.common.api.pokemon.stats.Stats;
 import com.cobblemon.mod.common.pokemon.RenderablePokemon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import de.nimmerland.chimera.client.model.FusionGraft;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
@@ -109,6 +111,10 @@ public final class FusionStationScreen extends Screen {
     private float fusionBox;
     /** Hover help of this frame (Jade-style box at the top): set while drawing, drawn last. */
     private Component hoverInfo;
+    /** A refusal shown in the help box instead of the hover help, until this time (Util.getMillis). */
+    private Component notice;
+    private long noticeUntil;
+    private static final long NOTICE_MS = 5000;
 
     private boolean answered;
     /** The split animation is in front: leaving for it doesn't close the Lab on the server. */
@@ -243,7 +249,22 @@ public final class FusionStationScreen extends Screen {
         rebuildWidgets();
     }
 
+    /** True, and the box at the top says why, if one of these can't be fused (the server checks it too). */
+    private boolean soulless(StationMon... mons) {
+        for (StationMon mon : mons) {
+            if (mon != null && FusionSouls.isSoullessTyping(mon.typeIds())) {
+                notice = Component.translatable(FusionSouls.refusal());
+                noticeUntil = Util.getMillis() + NOTICE_MS;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void pickHead(UUID id) {
+        if (soulless(find(id).mon())) {
+            return;
+        }
         fusionId = null;
         if (id.equals(bodyId)) {
             bodyId = headId;
@@ -253,6 +274,9 @@ public final class FusionStationScreen extends Screen {
     }
 
     private void pickBody(UUID id) {
+        if (soulless(find(id).mon())) {
+            return;
+        }
         fusionId = null;
         if (id.equals(headId)) {
             headId = bodyId;
@@ -553,6 +577,9 @@ public final class FusionStationScreen extends Screen {
         addRenderableWidget(swap);
         addRenderableWidget(new HoloButton(centerX - pw / 2, by, pw, bh,
                 Component.translatable("gui.nimm_chimera.station.refuse"), HoloButton.Style.PRIMARY, button -> {
+                    if (soulless(headMon(), bodyMon())) {
+                        return;
+                    }
                     FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
                             fusionView()));
                     send(StationActionPayload.Action.REFUSE, fusionId, fusionId, refuseSwapped);
@@ -960,6 +987,13 @@ public final class FusionStationScreen extends Screen {
         for (var child : children()) {
             if (child instanceof HoloButton button && button.isHovered() && button.info() != null) {
                 hoverInfo = button.info();
+            }
+        }
+        if (notice != null) {
+            if (Util.getMillis() < noticeUntil) {
+                hoverInfo = notice;
+            } else {
+                notice = null;
             }
         }
         renderInfo(g);

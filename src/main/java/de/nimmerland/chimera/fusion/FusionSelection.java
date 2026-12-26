@@ -112,11 +112,24 @@ public final class FusionSelection {
         );
     }
 
+    /** True, and the player is told why, if one of the two can't be fused (Stellar, see FusionSouls). */
+    static boolean soulless(ServerPlayer player, Pokemon head, Pokemon body) {
+        if (!FusionSouls.isSoulless(head) && !FusionSouls.isSoulless(body)) {
+            return false;
+        }
+        player.sendSystemMessage(Component.translatable(FusionSouls.refusal()));
+        return true;
+    }
+
     private static void openConfirmation(ServerPlayer player, UUID firstId, UUID secondId) {
         Pokemon first = findValid(player, firstId);
         Pokemon second = findValid(player, secondId);
         if (first == null || second == null) {
             player.sendSystemMessage(Component.translatable("message.fusionmon.selection_changed"));
+            return;
+        }
+
+        if (soulless(player, first, second)) {
             return;
         }
 
@@ -199,7 +212,7 @@ public final class FusionSelection {
             player.sendSystemMessage(Component.translatable("message.fusionmon.selection_changed"));
             return;
         }
-        if (changingForm(player, first, second)) {
+        if (soulless(player, first, second) || changingForm(player, first, second)) {
             return;
         }
 
@@ -273,7 +286,7 @@ public final class FusionSelection {
             return false;
         }
         // Un cambio de forma empezado durante la animación (dar o quitar un objeto): mejor no fusionar
-        if (changingForm(player, head, body)) {
+        if (soulless(player, head, body) || changingForm(player, head, body)) {
             refund(player, options);
             return false;
         }
@@ -382,6 +395,10 @@ public final class FusionSelection {
         // Copias nuevas de las partes (las de la vista previa no se reutilizan), antes de gastar el inyector
         FusionService.Parts parts = FusionService.readParts(player, fused);
         if (parts == null) {
+            return;
+        }
+
+        if (soulless(player, parts.head(), parts.body())) {
             return;
         }
 

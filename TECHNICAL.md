@@ -30,6 +30,19 @@ For normal use, the [README](README.md) is enough.
   in the Lab and with the injector (checked before the injector is used). `corruptedSeparate` in
   `nimm_chimera_prices.json`. Creative stays free. Other fusions still separate for free.
 
+- **Stellar Pokémon can't be fused** (Es: "stellar pokemon cannot be fused"). See "Stellar can't be fused" below.
+
+## Stellar can't be fused
+
+- **Who:** every Pokémon with Nimmermore's `stellar` typing, as donor or base, whatever species or mod
+  (`FusionSouls`). A Stellar Tera type doesn't count. No list to keep up: a new Stellar mon is blocked by itself.
+- **Where:** the Lab and injector screen refuse to pick it, the server checks again before every fusion and re-fusion
+  (before any money is taken, and once more after the animation, with a refund), and so does `/fusionmon spawn`.
+  Separating is never blocked. Project Fusion fusions are still converted, so nothing gets lost.
+- **What the player sees:** one of six random lines, never the same twice in a row, for 5 seconds in the box at the top
+  of the screen (`message.nimm_chimera.soulless.1` to `.6`; for more lines raise `FusionSouls.LINES`).
+- **Cost:** a look at one or two types when a Pokémon is picked or a fusion starts. Nothing ticks, nothing extra is sent.
+
 ## What's new in v0.8.0
 
 - **MissingNo. corrupts the mon** (Es, 2026-12-26). See "MissingNo. corruption" below.
@@ -186,11 +199,11 @@ Where a pair lands inside its band comes from its strength:
 
 ```
 strength = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
-           x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul/Stellar x genome rarity
+           x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x genome rarity
 price    = bandMin + min(1, strength / strengthForMax) x (bandMax - bandMin), rounded
 ```
 
-Defaults: base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul/Stellar x3, Legendary genome x8,
+Defaults: base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8,
 `strengthForMax` 1,000,000. Weak low-level pairs sit near the bottom of their band, strong legendary or shiny pairs
 reach the top. The server checks and takes the money in one step when you press Fuse, and gives it back if the
 fusion can't happen after the animation.
@@ -313,6 +326,8 @@ Models graft best with these bone names (Blockbench group names): `head`, `neck`
 2. If the mon is on the colours list, add `chimera_anatomy/<species>.json` with `head_bone` (and `tail_bone`).
 3. Fuse it both ways (as host and as donor) with 2 or 3 different partners and check that it doesn't look off.
 4. Fix sizes with `head_scale` / `part_scale` / `tail_scale` if needed, and note the mon in the changelog.
+
+A Stellar mon skips all of this: only check that the Lab refuses it.
 
 ## Roadmap
 
