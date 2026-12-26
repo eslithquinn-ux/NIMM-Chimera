@@ -9,6 +9,7 @@ import de.nimmerland.chimera.Chimera;
 import de.nimmerland.chimera.fusion.FusionData;
 import de.nimmerland.chimera.fusion.FusionDiscovery;
 import de.nimmerland.chimera.fusion.FusionService;
+import de.nimmerland.chimera.fusion.FusionSouls;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.CobblemonEntities;
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
@@ -140,8 +141,12 @@ public final class FusionCommands {
         for (int i = 0; i < count; i++) {
             Pokemon head = species(headName).create(SPAWN_LEVEL);
             if (!NONE.equals(bodyName)) {
-                FusionService.makeFusion(level.registryAccess(), head, species(bodyName).create(SPAWN_LEVEL),
-                        false, false);
+                Pokemon body = species(bodyName).create(SPAWN_LEVEL);
+                if (FusionSouls.isSoulless(head) || FusionSouls.isSoulless(body)) {
+                    context.getSource().sendFailure(Component.translatable(FusionSouls.refusal()));
+                    return i;
+                }
+                FusionService.makeFusion(level.registryAccess(), head, body, false, false);
             }
             PokemonEntity entity = new PokemonEntity(level, head, CobblemonEntities.POKEMON);
             double angle = 2 * Math.PI * i / Math.min(count, 12);

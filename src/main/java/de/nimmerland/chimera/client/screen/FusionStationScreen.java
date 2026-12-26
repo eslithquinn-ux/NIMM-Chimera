@@ -8,6 +8,7 @@ import com.cobblemon.mod.common.api.types.ElementalType;
 import com.cobblemon.mod.common.api.types.ElementalTypes;
 import com.cobblemon.mod.common.client.render.models.blockbench.FloatingState;
 import de.nimmerland.chimera.client.ClientNet;
+import de.nimmerland.chimera.fusion.FusionSouls;
 import de.nimmerland.chimera.genetics.FusionMode;
 import de.nimmerland.chimera.network.FusionPartView;
 import de.nimmerland.chimera.network.FusionPreview;
@@ -23,6 +24,7 @@ import com.cobblemon.mod.common.api.pokemon.stats.Stats;
 import com.cobblemon.mod.common.pokemon.RenderablePokemon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import de.nimmerland.chimera.client.model.FusionGraft;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
@@ -109,6 +111,10 @@ public final class FusionStationScreen extends Screen {
     private float fusionBox;
     /** Hover help of this frame (Jade-style box at the top): set while drawing, drawn last. */
     private Component hoverInfo;
+    /** A refusal, shown big over the stage, until this time (Util.getMillis). */
+    private Component notice;
+    private long noticeUntil;
+    private static final long NOTICE_MS = 5000;
 
     private boolean answered;
     /** The split animation is in front: leaving for it doesn't close the Lab on the server. */
@@ -243,7 +249,22 @@ public final class FusionStationScreen extends Screen {
         rebuildWidgets();
     }
 
+    /** True, and a box over the stage says why, if one of these can't be fused (the server checks it too). */
+    private boolean soulless(StationMon... mons) {
+        for (StationMon mon : mons) {
+            if (mon != null && FusionSouls.isSoullessTyping(mon.typeIds())) {
+                notice = Component.translatable(FusionSouls.refusal());
+                noticeUntil = Util.getMillis() + NOTICE_MS;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void pickHead(UUID id) {
+        if (soulless(find(id).mon())) {
+            return;
+        }
         fusionId = null;
         if (id.equals(bodyId)) {
             bodyId = headId;
@@ -253,6 +274,9 @@ public final class FusionStationScreen extends Screen {
     }
 
     private void pickBody(UUID id) {
+        if (soulless(find(id).mon())) {
+            return;
+        }
         fusionId = null;
         if (id.equals(headId)) {
             headId = bodyId;
@@ -553,6 +577,9 @@ public final class FusionStationScreen extends Screen {
         addRenderableWidget(swap);
         addRenderableWidget(new HoloButton(centerX - pw / 2, by, pw, bh,
                 Component.translatable("gui.nimm_chimera.station.refuse"), HoloButton.Style.PRIMARY, button -> {
+                    if (soulless(headMon(), bodyMon())) {
+                        return;
+                    }
                     FusionAnimationScreen.await(new FusionAnimationScreen(view(headMon()), view(bodyMon()),
                             fusionView()));
                     send(StationActionPayload.Action.REFUSE, fusionId, fusionId, refuseSwapped);
@@ -962,7 +989,11 @@ public final class FusionStationScreen extends Screen {
                 hoverInfo = button.info();
             }
         }
-        renderInfo(g);
+        if (notice != null && Util.getMillis() >= noticeUntil) {
+            notice = null;
+        }
+        renderInfo(g, hoverInfo, 1, y(4), Holo.FRAME);
+        renderInfo(g, notice, 1.6F, y(150), Holo.GOLD);
     }
 
     private void renderParty(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1345,18 +1376,18 @@ public final class FusionStationScreen extends Screen {
     }
 
     /** The hover help: one small Jade-style box at the top of the stage (never over the models or the result). */
-    private void renderInfo(GuiGraphics g) {
-        if (hoverInfo == null || hoverInfo.getString().isBlank()) {
+    private void renderInfo(GuiGraphics g, Component info, float size, float by, int frame) {
+        if (info == null || info.getString().isBlank()) {
             return;
         }
         float maxW = Math.min(230 * u, width - 2 * (175 * u));
-        float ts = Holo.textScale;
-        List<FormattedCharSequence> lines = font.split(Holo.text(hoverInfo.getString(), Holo.S),
+        float ts = Holo.textScale * size;
+        List<FormattedCharSequence> lines = font.split(Holo.text(info.getString(), Holo.S),
                 (int) (maxW / ts));
         if (lines.size() > 3) {
             lines = lines.subList(0, 3);
         }
-        float lineH = Holo.height(Holo.S) + 1.5F * ts;
+        float lineH = Holo.height(Holo.S) * size + 1.5F * ts;
         float w = 0;
         for (FormattedCharSequence line : lines) {
             w = Math.max(w, font.width(line) * ts);
@@ -1364,13 +1395,12 @@ public final class FusionStationScreen extends Screen {
         float bw = w + 14 * u;
         float bh = lines.size() * lineH + 5 * u;
         float bx = centerX - bw / 2;
-        float by = y(4);
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
         float[] shape = Holo.cut(bx, by, bw, bh, 3 * u, 1 | 4);
         Holo.fill(g, shape, 0xE60A0E20);
-        Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.FRAME, 0.8F), 1.5F);
-        Holo.line(g, bx + 0.8F, by + 2 * u, bx + 0.8F, by + bh - 2 * u, 1.2F, Holo.FRAME, 1.5F);
+        Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(frame, 0.8F), 1.5F);
+        Holo.line(g, bx + 0.8F, by + 2 * u, bx + 0.8F, by + bh - 2 * u, 1.2F, frame, 1.5F);
         float ly = by + 2.5F * u;
         for (FormattedCharSequence line : lines) {
             g.pose().pushPose();

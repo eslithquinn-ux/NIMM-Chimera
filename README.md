@@ -38,6 +38,7 @@ Stronger, rarer and shiny Pokémon cost more. Every pair has a fixed rarity from
 - It works with every Pokémon, also from addons. A few unusual models only pass on their colours.
 - Particles, flames and glowing parts of a fusion (Charizard's tail flame, Gastly's smoke, Magcargo's lava...) take the fusion's colours.
 - **MissingNo. corrupts whatever it fuses with.** Any fusion with MissingNo. (every look, also the admin one) is always a pure Glitch-type Chaos Fusion, costs 1,000,000 to split, and comes out deranged: glitched skin with missing-texture squares, twitching parts, glitch squares floating off it, a scrambled name and its own fusion animation. It works with every Pokémon, also ones from addons and datapacks.
+- **Stellar Pokémon can't be fused.** Try it anyway and the Lab tells you why, with a different line each time.
 - Fusions never spawn in the wild.
 
 ## Recipes

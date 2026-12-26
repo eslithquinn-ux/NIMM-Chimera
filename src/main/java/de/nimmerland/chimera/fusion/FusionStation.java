@@ -369,7 +369,7 @@ public final class FusionStation {
         }
         Pokemon head = pair.head;
         Pokemon body = pair.body;
-        if (FusionSelection.changingForm(player, head, body)) {
+        if (FusionSelection.soulless(player, head, body) || FusionSelection.changingForm(player, head, body)) {
             return;
         }
         FusionService.Options options = options(player, action, head, body);
@@ -403,7 +403,8 @@ public final class FusionStation {
             refresh(player);
             return;
         }
-        if (FusionSelection.changingForm(player, pair.fused)) {
+        if (FusionSelection.soulless(player, pair.head, pair.body)
+                || FusionSelection.changingForm(player, pair.fused)) {
             return;
         }
         FusionService.Options options = options(player, action, pair.head, pair.body);
