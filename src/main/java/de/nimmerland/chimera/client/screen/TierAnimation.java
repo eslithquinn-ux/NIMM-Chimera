@@ -51,6 +51,13 @@ final class TierAnimation {
     private static final String[] NUMERALS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI",
             "XII"};
 
+    /**
+     * MissingNo. fusions (Es, 2026-12-26: "YES its own fusion animation too"): the Chaos animation, but the screen
+     * tears into pixel squares instead of glass, MISSINGNO. junk flashes through, the mon tears in slices and in the
+     * end everything falls apart in squares.
+     */
+    private final boolean corrupt;
+    private Font lastFont;
     private final FusionMode tier;
     private final Random random = new Random();
     private final boolean[] played = new boolean[8];
@@ -77,7 +84,12 @@ final class TierAnimation {
     private final List<Cell> cells = new ArrayList<>();
 
     TierAnimation(FusionMode tier) {
-        this.tier = tier;
+        this(tier, false);
+    }
+
+    TierAnimation(FusionMode tier, boolean corrupt) {
+        this.tier = corrupt ? FusionMode.CHAOS : tier;
+        this.corrupt = corrupt;
         for (int i = 0; i < orbs.length; i++) {
             orbs[i] = new float[] {random.nextFloat() * 700, random.nextFloat() * 2 - 1, random.nextFloat() * 2 - 1,
                     random.nextFloat()};
@@ -151,6 +163,7 @@ final class TierAnimation {
     // ---- drawing ----
 
     void render(GuiGraphics g, Font font, long t, int width, int height, Stage stage, Component message) {
+        lastFont = font;
         Holo.textScale = Mth.clamp(Math.min(width / 480F, height / 270F), 0.8F, 1.6F);
         float cx = width / 2F;
         float cy = height * 0.45F;
@@ -364,6 +377,22 @@ final class TierAnimation {
             }
             float jx = settle < 1 ? (random.nextFloat() - 0.5F) * big * 0.08F * (1 - settle) : 0;
             model(g, stage, which, cx + jx, cy, fs, 30 + (t - CHAOS_IMPACT) * 0.03F);
+            if (corrupt) {
+                // sliced copies of the model, shifted sideways: the mon itself tears like a broken scanline
+                Random rs = new Random(t / 90);
+                int bands = rs.nextFloat() < 0.6F ? 1 + rs.nextInt(3) : 0;
+                for (int i = 0; i < bands; i++) {
+                    int y0 = Math.round(cy - fs * 0.6F + rs.nextFloat() * fs * 1.1F);
+                    int h = 2 + rs.nextInt(Math.max(3, Math.round(fs * 0.12F)));
+                    float off = (rs.nextFloat() - 0.5F) * fs * 0.35F;
+                    g.flush();
+                    g.enableScissor(0, y0, width, y0 + h);
+                    g.fill(0, y0, width, y0 + h, 0xFF050008);
+                    model(g, stage, which, cx + jx + off, cy, fs, 30 + (t - CHAOS_IMPACT) * 0.03F);
+                    g.flush();
+                    g.disableScissor();
+                }
+            }
         }
     }
 
@@ -617,6 +646,16 @@ final class TierAnimation {
                 play(3, t >= CHIMERA_RISE + 300, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5F);
             }
             case CHAOS -> {
+                if (corrupt) {
+                    glitch(g, t, width, height);
+                    flash(g, t, CHAOS_IMPACT - 40, CHAOS_IMPACT, CHAOS_IMPACT + 220, 0.9F, 0xFFF0E0FF, width, height);
+                    flash(g, t, CHAOS_SURGE - 60, CHAOS_SURGE, CHAOS_SURGE + 200, 0.35F, 0xFFB040FF, width, height);
+                    pixels(g, t, cx, cy, width, height);
+                    play(0, t >= CHAOS_IMPACT, SoundEvents.GLASS_BREAK, 0.8F);
+                    play(2, t >= CHAOS_SURGE, SoundEvents.GLASS_BREAK, 0.6F);
+                    play(4, t >= CHAOS_COLLAPSE, SoundEvents.GLASS_BREAK, 1.1F);
+                    return;
+                }
                 glitch(g, t, width, height);
                 flash(g, t, CHAOS_IMPACT - 40, CHAOS_IMPACT, CHAOS_IMPACT + 220, 0.9F, 0xFFFFE0E4, width, height);
                 // no punch (Es): the energy alone cracks the glass, as waves rolling out from the fusion
@@ -634,6 +673,100 @@ final class TierAnimation {
         }
     }
 
+    private static final int[] DATA = {0xFF000000, 0xFF6A1FB0, 0xFFB040FF, 0xFFFF3046, 0xFF30F0FF, 0xFFE8E8E8,
+            0xFF2A2A2A};
+    private static final String[] JUNK = {"MISSINGNO.", "MISSINGNO.", "MISSINGNO.", "ERR 0x00", "??????????",
+            "Lv.\u2588\u2588", "#000", "PkMn \u2591\u2592\u2593", "0xFF", "?"};
+
+    /** MissingNo.: the screen tears into square pixels that spread from the fusion, then everything falls apart. */
+    private void pixels(GuiGraphics g, long t, float cx, float cy, int width, int height) {
+        if (t < CHAOS_IMPACT - 300) {
+            return;
+        }
+        float cell = Math.max(6, height / 22F);
+        int cols = (int) Math.ceil(width / cell);
+        int rows = (int) Math.ceil(height / cell);
+        float reach = (float) Math.hypot(width, height) * 0.5F;
+        float spread = 0.05F * clamp((t - (CHAOS_IMPACT - 300)) / 300F)
+                + 0.3F * ease(clamp((t - CHAOS_IMPACT) / 500F))
+                + 0.75F * ease(clamp((t - CHAOS_SURGE) / 600F));
+        long step = t / 110;
+        for (int i = 0; i < cols; i++) {
+            for (int j = 0; j < rows; j++) {
+                Random h = new Random(i * 7919L + j * 104729L + 17);
+                float x = i * cell;
+                float y = j * cell;
+                float d = (float) Math.hypot(x + cell / 2 - cx, y + cell / 2 - cy) / reach;
+                float h1 = h.nextFloat();
+                if (d > spread * (0.55F + 0.9F * h.nextFloat()) || h1 > 0.5F) {
+                    continue;
+                }
+                float dy = 0;
+                float dx = 0;
+                if (t >= CHAOS_COLLAPSE) {
+                    float age = (t - CHAOS_COLLAPSE - h.nextFloat() * 350) / 1000F;
+                    if (age > 0) {
+                        dy = 0.5F * 1300 * age * age;
+                        dx = (x - cx) * 0.4F * age;
+                    }
+                    if (y + dy > height + 2) {
+                        continue;
+                    }
+                }
+                Random f = new Random(i * 31L + j * 977L + step * 13L);
+                int kind = (int) (h.nextFloat() * 5 + (f.nextFloat() < 0.25F ? f.nextInt(5) : 0)) % 5;
+                float x0 = x + dx;
+                float y0 = y + dy;
+                switch (kind) {
+                    case 0 -> { // the missing-texture checker
+                        float q = cell / 2;
+                        g.fill(Math.round(x0), Math.round(y0), Math.round(x0 + cell), Math.round(y0 + cell), 0xFF000000);
+                        g.fill(Math.round(x0), Math.round(y0), Math.round(x0 + q), Math.round(y0 + q), 0xFFF800F8);
+                        g.fill(Math.round(x0 + q), Math.round(y0 + q), Math.round(x0 + cell), Math.round(y0 + cell),
+                                0xFFF800F8);
+                    }
+                    case 1, 2 -> g.fill(Math.round(x0), Math.round(y0), Math.round(x0 + cell), Math.round(y0 + cell),
+                            DATA[(int) (h.nextFloat() * DATA.length + f.nextInt(2)) % DATA.length]);
+                    case 3 -> g.fill(Math.round(x0 - cell * 1.5F), Math.round(y0 + cell * 0.3F),
+                            Math.round(x0 + cell * 2.5F), Math.round(y0 + cell * 0.7F),
+                            Holo.alpha(DATA[2 + f.nextInt(3)], 0.85F));
+                    default -> { // a void square with a lone bright pixel row, like a broken sprite
+                        g.fill(Math.round(x0), Math.round(y0), Math.round(x0 + cell), Math.round(y0 + cell), 0xF0050008);
+                        g.fill(Math.round(x0), Math.round(y0 + cell * 0.4F), Math.round(x0 + cell),
+                                Math.round(y0 + cell * 0.55F), 0xFFE8E8E8);
+                    }
+                }
+            }
+        }
+        // MISSINGNO. text and junk data flashing through
+        if (t >= CHAOS_IMPACT - 200 && t < CHAOS_COLLAPSE + 700 && lastFont != null) {
+            Random r = new Random(step * 7 + 3);
+            int n = r.nextFloat() < 0.75F ? 1 + r.nextInt(3) : 0;
+            for (int k = 0; k < n; k++) {
+                String s = JUNK[r.nextInt(JUNK.length)];
+                float sc = 1.5F + r.nextInt(3);
+                float tx = r.nextFloat() * (width - 80);
+                float ty = r.nextFloat() * (height - 20);
+                g.pose().pushPose();
+                g.pose().translate(tx, ty, 0);
+                g.pose().scale(sc, sc, 1);
+                g.drawString(lastFont, s, 1, 0, 0xFFFF3046, false);
+                g.drawString(lastFont, s, -1, 0, 0xFF30F0FF, false);
+                g.drawString(lastFont, s, 0, 0, 0xFFFFFFFF, false);
+                g.pose().popPose();
+            }
+        }
+    }
+
+    private static String scramble(String s, long t) {
+        Random r = new Random(t / 90);
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            b.append(c != ' ' && r.nextFloat() < 0.18F ? "?#%\u2588\u2592".charAt(r.nextInt(5)) : c);
+        }
+        return b.toString();
+    }
+
     private void text(GuiGraphics g, Font font, long t, float cx, float y, Component message) {
         float show = clamp((t - textAt()) / 500F);
         if (show <= 0) {
@@ -641,6 +774,9 @@ final class TierAnimation {
         }
         String title = Component.translatable("gui.nimm_chimera.animation.title." + tier.name().toLowerCase())
                 .getString();
+        if (corrupt) {
+            title = scramble("MissingNo. Chaos Fusion", t);
+        }
         int color = switch (tier) {
             case BASE -> GOLD;
             case CHIMERA -> Holo.lerp(MINT, GOLD, 0.35F);

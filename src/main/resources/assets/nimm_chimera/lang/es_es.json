@@ -285,6 +285,7 @@
   "gui.nimm_chimera.station.mode.base.short_label": "Base",
   "gui.nimm_chimera.station.mode.chaos.short_label": "Caos",
   "gui.nimm_chimera.station.mode.base.tip": "Fusión Base: el modelo y los movimientos de la base, pintados con los colores del donante. El nivel más barato.",
+  "gui.nimm_chimera.station.mode.corrupted.tip": "MissingNo. no se deja domar: solo se fusiona como Fusión Caos y corrompe todo lo que toca.",
   "gui.nimm_chimera.station.mode.chaos.tip": "Fusión Caos: todo vale. La cabeza, cola, extremidades, alas, cuernos, orejas y crestas del donante pueden sustituir a las de la base. Stats más fuertes, el nivel más caro.",
   "gui.nimm_chimera.station.mode.base.short": "La base, pintada con los colores del donante.",
   "gui.nimm_chimera.role.donor.tip_base": "Donante: sus colores pintan la base.",

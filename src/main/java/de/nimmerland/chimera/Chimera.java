@@ -43,6 +43,7 @@ public class Chimera {
 	public Chimera(IEventBus modBus) {
 		// Opciones del servidor (config/fusionmon.json): antes de nada que calcule stats
 		FusionConfig.load();
+		de.nimmerland.chimera.fusion.FusionCorruption.configure(FusionConfig.corruptorSpecies());
 		de.nimmerland.chimera.block.ModBlocks.initialize(modBus);
 		ModItems.initialize(modBus);
 		// Project Fusion switch-over (only does something when Project Fusion is not installed)

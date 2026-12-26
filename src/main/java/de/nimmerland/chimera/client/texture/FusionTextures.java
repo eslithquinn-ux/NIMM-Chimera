@@ -122,6 +122,69 @@ public final class FusionTextures {
         return result;
     }
 
+    /**
+     * Chimera: the texture corrupted by MissingNo. (see CorruptedPixels), made once per texture and seed and cached
+     * with the other generated textures. The original if anything fails.
+     */
+    public static ResourceLocation corrupted(ResourceLocation texture, long seed) {
+        if (texture == null) {
+            return null;
+        }
+        String key = "corrupt|" + texture + "|" + seed;
+        ResourceLocation cached = RECOLORED.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        ResourceLocation result = texture;
+        try {
+            NativeImage source = null;
+            boolean owned = false;
+            if (GENERATED.contains(texture)
+                    && Minecraft.getInstance().getTextureManager().getTexture(texture) instanceof DynamicTexture dynamic) {
+                source = dynamic.getPixels();
+            } else {
+                source = read(Minecraft.getInstance().getResourceManager(), texture);
+                owned = true;
+            }
+            try {
+                if (source != null) {
+                    int width = source.getWidth();
+                    int height = source.getHeight();
+                    int[] argb = pixels(source);
+                    CorruptedPixels.corrupt(argb, width, height, seed);
+                    NativeImage image = new NativeImage(width, height, false);
+                    for (int y = 0; y < height; y++) {
+                        for (int x = 0; x < width; x++) {
+                            image.setPixelRGBA(x, y, toAbgr(argb[y * width + x]));
+                        }
+                    }
+                    ResourceLocation id = Chimera.id(GENERATED_PREFIX + nextId++);
+                    Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+                    GENERATED.add(id);
+                    result = id;
+                }
+            } finally {
+                if (owned && source != null) {
+                    source.close();
+                }
+            }
+        } catch (Exception e) {
+            Chimera.LOGGER.warn("Couldn't corrupt the fusion texture {}", key, e);
+        }
+        RECOLORED.put(key, result);
+        return result;
+    }
+
+    /** The corrupted texture for a fusion with these aspects, or the texture as it is. */
+    public static ResourceLocation corruptedFor(ResourceLocation texture, Set<String> aspects) {
+        if (texture == null || aspects == null || !aspects.contains(de.nimmerland.chimera.fusion.FusionCorruption.ASPECT)) {
+            return texture;
+        }
+        de.nimmerland.chimera.genetics.ChimeraGenome genome =
+                de.nimmerland.chimera.genetics.ChimeraGenome.fromAspects(aspects);
+        return corrupted(texture, genome != null ? genome.seed() : 0x4D4E);
+    }
+
     public static boolean isGenerated(ResourceLocation texture) {
         return GENERATED.contains(texture);
     }

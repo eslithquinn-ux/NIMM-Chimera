@@ -3,6 +3,35 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.8.0
+
+- **MissingNo. corrupts the mon** (Es, 2026-12-26). See "MissingNo. corruption" below.
+
+## MissingNo. corruption (v0.8.0)
+
+Es: "everytime any missing no version gets fused its always chaos fusion as well as it will be a deranged version of
+the mon with glitch effects", "its like missingno corrupts the mon", for all mons "even newly added ones that come
+from datapacks or mods".
+
+- **Who corrupts:** `corruptorSpecies` in `config/nimm_chimera.json`, default `missingno:missingno` and
+  `missingno:missingno_admin` (the new Nimmermore MissingNo. keeps these ids, so every look and the mega count).
+  Donor or base, either way. Server side only; clients learn it from the aspect `chimera-corrupted`.
+- **Always Chaos:** the Lab locks Base and Chimera for such a pair (hover text "MissingNo. refuses to be tamed"), the
+  server turns any other tier into Chaos, and `ChimeraOptions.mode` reads Chaos for every corrupted fusion, also one
+  saved with another tier. Price and stats are the normal Chaos ones (Chaos price band, +10 % stats). Types and
+  splitting are unchanged.
+- **Look, for any species:** `CorruptedPixels` corrupts the fusion's texture (any size, any UV layout): blocks swap
+  places, some become the purple/black missing-texture checker or MissingNo. data colours, a few go missing, short
+  scanlines shift. Empty UV space stays empty. The pattern comes from the fusion's genome seed (the same on every
+  PC) and is made once per texture and cached with the other fusion textures. Grafted body parts get it too.
+- **Glitches while drawn** (`FusionGlitch`, client only): about every second a body part snaps a few pixels out of
+  place for 90 ms; now and then the whole mon jumps sideways or stretches; small purple, magenta, cyan, black and
+  white glitch squares drift off it in the world. Nothing ticks: it only runs while the fusion is on screen.
+- **Name:** about a third of the letters are glitched (`Missizard` becomes e.g. `%issiza#d`), worked out once per
+  fusion and remembered (`FusionFacts`), also shown in the Lab.
+- **Animation:** the Chaos animation with pixel tears instead of glass, MISSINGNO./ERR 0x00/Lv.██ junk flashing
+  through, the mon tearing in slices, a glitched title, and at the end everything falls apart in squares.
+
 ## What's new in v0.7.1
 
 - **No idle work:** Chimera does nothing while nothing happens to a fusion: no timers, no scans. A fusion works out
@@ -268,7 +297,8 @@ Models graft best with these bone names (Blockbench group names): `head`, `neck`
 5. **v0.5 Dark alchemy Lab:** new Lab model, fusion and defusion animations at the Lab and on screen.
 6. **v0.6 Holographic Lab screen:** full-screen screen, party portraits, Donor/Base words, hover info.
 7. **v0.7 Three tiers:** Base / Chimera / Chaos, tier animations, both parts mega, three types, alchemy look,
-   Escape + X everywhere. **v0.7.1:** no idle work, restart check (this version).
+   Escape + X everywhere. **v0.7.1:** no idle work, restart check.
+   **v0.8:** MissingNo. corrupts its fusions (this version).
 8. No wild fusion spawns (Es, 2026-12-25).
 9. **Next:** both parts Soulbond (today only one part), the 3-type picker tested with a real Nimmermore Soul/Astral
    mon, Astral/Lucid/Fakemon/Alpha support checks.
@@ -290,6 +320,8 @@ check, a fusion's part forms are looked up once and remembered (cleared on /relo
 tier animations and the screen run only on the player's PC. With 80 Pokémon around (21 of them fusions) plus the
 three tests' fusions and evolutions, a stack sampler put Chimera's code at about 0.4 % of the server thread; on the
 client most of Chimera's time is drawing the grafted parts themselves.
+
+**MissingNo. corruption (v0.8.0):** the server only checks the two saved part names when aspects are worked out (no extra data sent); the corrupted texture is made once per fusion texture and cached, the glitches run only while a corrupted fusion is drawn, normal Pokémon cost one set lookup. With 24 corrupted fusions on screen the glitch code was in 9 of 3,432 render samples.
 
 **Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
 It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
@@ -367,6 +399,13 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   renewed on change. Restart check: 3 fusions checked, 0 problems; with one part set to a species that doesn't
   exist it reported "1 with problems" in the log, and the fusion was fine again once
   the species was back.
+- **0.8.0, 2026-12-26 (same cloud test client, with the new Nimmermore MissingNo. test jar):** MissingNo. + Charizard
+  in the Lab with Base picked: the tier switched to Chaos, Base and Chimera locked, name `%issiza#d`. Four fusions
+  asked as Base Fusions (MissingNo. + Charizard, MissingNo. Kabutops + Pikachu, Gengar + MissingNo. Ghost, Lucario +
+  MissingNo. Aerodactyl): all came out Chaos and corrupted, while Eevee + Squirtle next to them stayed a normal Base
+  Fusion. Corrupted skins, twitching, glitch squares and the animation checked on screenshots. Lag: 60 Pokémon
+  around (24 corrupted fusions): server tick 8.3 ms average (6.1 ms before the crowd); on the render thread the
+  glitch code was in 9 of 3,432 samples (the grafted parts themselves stay the main client cost).
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.

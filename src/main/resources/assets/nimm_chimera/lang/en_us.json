@@ -285,6 +285,7 @@
   "gui.nimm_chimera.station.mode.base.short_label": "Base",
   "gui.nimm_chimera.station.mode.chaos.short_label": "Chaos",
   "gui.nimm_chimera.station.mode.base.tip": "Base Fusion: the base's model and moves, painted in the donor's colours. Cheapest tier.",
+  "gui.nimm_chimera.station.mode.corrupted.tip": "MissingNo. refuses to be tamed: it only fuses as a Chaos Fusion, and it corrupts whatever it touches.",
   "gui.nimm_chimera.station.mode.chaos.tip": "Chaos Fusion: anything goes. The donor's head, tail, limbs, wings, horns, ears and crests can replace the base's. Stronger stats, most expensive tier.",
   "gui.nimm_chimera.station.mode.base.short": "The base, painted in the donor's colours.",
   "gui.nimm_chimera.role.donor.tip_base": "Donor: its colours paint the base.",

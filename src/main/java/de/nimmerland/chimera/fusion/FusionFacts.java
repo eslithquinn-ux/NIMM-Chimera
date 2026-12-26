@@ -132,6 +132,13 @@ public final class FusionFacts {
                 return null;
             }
             name = FusionCalculator.name(entry.head.getSpecies().getName(), entry.body.getSpecies().getName());
+            if (FusionCorruption.isCorrupted(pokemon)) {
+                // MissingNo. scrambles the name, the same way every time for this fusion
+                de.nimmerland.chimera.genetics.ChimeraGenome genome =
+                        de.nimmerland.chimera.genetics.ChimeraGenomeStorage.read(pokemon);
+                name = FusionCorruption.scramble(name, genome != null ? genome.seed()
+                        : pokemon.getUuid().getMostSignificantBits());
+            }
             entry.name = name;
         }
         return name;

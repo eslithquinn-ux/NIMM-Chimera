@@ -44,6 +44,10 @@ public final class ChimeraOptions {
     }
 
     public static FusionMode mode(Pokemon fusion) {
+        // MissingNo. fusions are always Chaos (Es, 2026-12-26), also ones saved with another tier
+        if (de.nimmerland.chimera.fusion.FusionCorruption.isCorrupted(fusion)) {
+            return FusionMode.CHAOS;
+        }
         CompoundTag data = fusion.getPersistentData();
         // Fusions from before the Lab (no options) are parts swaps: Chaos
         if (data == null || !data.contains(KEY)) {

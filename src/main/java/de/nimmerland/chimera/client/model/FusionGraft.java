@@ -581,6 +581,11 @@ public final class FusionGraft {
         if (!isFusion(state)) {
             return null; // every Pokémon drawn passes here: non-fusions leave at once (v0.7.0 performance pass)
         }
+        // Chimera: MissingNo. corrupts the body's texture too (cached, see FusionTextures.corrupted)
+        return FusionTextures.corruptedFor(plainBodyTexture(name, state), state.getCurrentAspects());
+    }
+
+    private static ResourceLocation plainBodyTexture(ResourceLocation name, PosableState state) {
         FusionBody colour = colourBody(name, state);
         if (colour != null) {
             // Project Fusion style: the body as it is, repainted in the head's colours

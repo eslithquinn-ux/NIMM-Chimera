@@ -69,6 +69,11 @@ public final class FusionAspects implements AspectProvider {
             if (genome != null) {
                 genome.addAspects(aspects);
             }
+            // MissingNo. corrupts the mon (Es): always Chaos, and clients draw it corrupted
+            if (FusionCorruption.isCorrupted(pokemon)) {
+                aspects.add(FusionCorruption.ASPECT);
+                return aspects;
+            }
             FusionMode mode = ChimeraOptions.mode(pokemon);
             if (mode == FusionMode.BASE) {
                 aspects.add(COLOUR_MODE);

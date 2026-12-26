@@ -116,7 +116,8 @@ public class FusionAnimationScreen extends Screen {
         this.head = head;
         this.body = body;
         this.fusion = fusion;
-        this.tierAnimation = new TierAnimation(FusionAspects.modeOf(fusion.model().getAspects()));
+        this.tierAnimation = new TierAnimation(FusionAspects.modeOf(fusion.model().getAspects()),
+                fusion.model().getAspects().contains(de.nimmerland.chimera.fusion.FusionCorruption.ASPECT));
         Random random = new Random();
         for (int i = 0; i < SPARK_COUNT; i++) {
             sparks.add(new Spark(random.nextFloat() * Mth.TWO_PI, 0.6F + random.nextFloat() * 1.4F,

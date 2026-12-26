@@ -218,6 +218,16 @@ public final class FusionStation {
         ChimeraGenome genome = genomeFor(player, pair.head, pair.body);
         java.util.Set<String> aspects = new HashSet<>(base.model().getAspects());
         genome.addAspects(aspects);
+        if (FusionCorruption.corrupts(pair.head, pair.body)) {
+            // The Lab locks the tier to Chaos and shows the corrupted look and name
+            aspects.add(FusionCorruption.ASPECT);
+            colourAspects.add(FusionCorruption.ASPECT);
+            net.minecraft.network.chat.Component name = net.minecraft.network.chat.Component.literal(
+                    FusionCorruption.scramble(base.name().getString(), genome.seed()));
+            preview = new FusionPreview(name, preview.types(), preview.level(), preview.baseStats(),
+                    new RenderablePokemon(preview.model().getSpecies(), colourAspects, ItemStack.EMPTY),
+                    preview.discovered());
+        }
         FusionPreview chimera = new FusionPreview(preview.name(), preview.types(), preview.level(),
                 preview.baseStats(),
                 new RenderablePokemon(preview.model().getSpecies(), aspects, ItemStack.EMPTY), preview.discovered());
@@ -324,6 +334,9 @@ public final class FusionStation {
     private static FusionService.Options options(ServerPlayer player, StationActionPayload action, Pokemon head,
                                                  Pokemon body) {
         FusionMode mode = FusionMode.byOrdinal(action.mode());
+        if (FusionCorruption.corrupts(head, body)) {
+            mode = FusionMode.CHAOS; // MissingNo. only fuses in Chaos (Es), whatever the client sent
+        }
         // Only types of the two parts; anything else (a cheating client) falls back to the calculated typing
         List<String> types = ChimeraOptions.validTypes(head, body, action.primaryType(), action.secondaryType(),
                 action.tertiaryType());

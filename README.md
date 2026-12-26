@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.7.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.8.0-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -36,6 +36,7 @@ Stronger, rarer and shiny Pokémon cost more. Every pair has a fixed rarity from
 - Fusions still **evolve** through their two Pokémon and stay fused.
 - With Mega Showdown, fusions can **mega evolve**. With Project Nimmermore, they can **Soulbond**.
 - It works with every Pokémon, also from addons. A few unusual models only pass on their colours.
+- **MissingNo. corrupts whatever it fuses with.** Any fusion with MissingNo. (every look, also the admin one) is always a Chaos Fusion and comes out deranged: glitched skin with missing-texture squares, twitching parts, glitch squares floating off it, a scrambled name and its own fusion animation. It works with every Pokémon, also ones from addons and datapacks.
 - Fusions never spawn in the wild.
 
 ## Recipes
@@ -54,7 +55,7 @@ Search **fusion** in EMI or JEI to see everything.
 1. Download the newest `.jar` from [Releases](https://github.com/eslithquinn-ux/NIMM-Chimera/releases).
 2. Put it in the `mods` folder of the server **and** of every player.
 
-You can change the prices in `config/nimm_chimera_prices.json`.
+You can change the prices in `config/nimm_chimera_prices.json`. Which species corrupt their fusions is `corruptorSpecies` in `config/nimm_chimera.json` (default: MissingNo.).
 
 **Coming from Project Fusion?** Back up the world and try it on a copy first. Then remove the Project Fusion jar and add Chimera. Fusions, machines and items are converted by themselves when players and chunks load. [What happens to what](TECHNICAL.md#replacing-project-fusion-v040)
 

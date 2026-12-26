@@ -366,6 +366,12 @@ public final class FusionData {
                 data.get(BODY_FORM), data.get(BODY_MEGA), persistent.get(optionsKey), visible.getForm()};
     }
 
+    /** The saved species ids of head and body ("" for fusions saved before they were stored). */
+    public static String[] partSpeciesIds(Pokemon visible) {
+        CompoundTag data = visible.getPersistentData().getCompound(KEY);
+        return new String[] {data.getString(HEAD_SPECIES), data.getString(BODY_SPECIES)};
+    }
+
     /** True while {@link #signature} would give the same references again; allocates nothing. */
     static boolean sameSignature(Pokemon visible, String optionsKey, Object[] s) {
         CompoundTag persistent = visible.getPersistentData();

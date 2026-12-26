@@ -31,4 +31,15 @@ public abstract class PokemonRendererMixin {
         FormData body = FusionBodyForm.of(entity);
         return body == null ? scale : body.getBaseScale();
     }
+
+    /** Chimera: MissingNo. corrupted fusions jump and drop glitch squares while they are drawn. */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "scale(Lcom/cobblemon/mod/common/entity/pokemon/PokemonEntity;Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("TAIL"))
+    private void chimera$glitch(PokemonEntity entity, PoseStack poseStack, float partialTick,
+                                org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        try {
+            de.nimmerland.chimera.client.FusionGlitch.entity(entity, poseStack);
+        } catch (RuntimeException e) {
+            de.nimmerland.chimera.FusionSafety.failed("MissingNo. glitch", e);
+        }
+    }
 }
