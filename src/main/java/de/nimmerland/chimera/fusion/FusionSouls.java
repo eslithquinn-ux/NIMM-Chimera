@@ -11,8 +11,8 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.random.RandomGenerator;
 
 /**
- * Es (2026-12-26): "stellar pokemon cannot be fused"; who tries gets one of six random lines ("you cant fuse a
- * soul that does not exist", "this soul is too powerful to fuse" and four more). Goes by the typing alone, so it holds
+ * Es (2026-12-26): "stellar pokemon cannot be fused"; who tries gets one of five random lines ("you cant fuse a
+ * soul that does not exist", "this soul is too powerful to fuse" and three more). Goes by the typing alone, so it holds
  * for every species and form from any mod or datapack. The Lab screen asks before it picks a Pokémon, and the server
  * asks again before every fusion (FusionSelection.soulless). Separating is never blocked.
  */
@@ -20,8 +20,8 @@ public final class FusionSouls {
 
     /** Nimmermore's Stellar typing (not the Tera type of the same name: a Stellar Tera doesn't count). */
     public static final String STELLAR_TYPE = "stellar";
-    /** How many lines the language files have: message.nimm_chimera.soulless.1 to .6. */
-    public static final int LINES = 6;
+    /** How many lines the language files have: message.nimm_chimera.soulless.1 to .5. */
+    public static final int LINES = 5;
 
     private static volatile int lastLine;
 
