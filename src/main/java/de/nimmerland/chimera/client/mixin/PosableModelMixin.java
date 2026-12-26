@@ -29,7 +29,10 @@ public abstract class PosableModelMixin {
                                         int light, int overlay, int color, CallbackInfo ci) {
         try {
             FusionGraft.beforeRender((PosableModel) (Object) this);
+            // Chimera: MissingNo. corrupted fusions twitch a part now and then
+            de.nimmerland.chimera.client.FusionGlitch.beforeModel((PosableModel) (Object) this);
         } catch (RuntimeException e) {
+            de.nimmerland.chimera.client.FusionGlitch.restore();
             FusionGraft.recover();
             FusionSafety.failed("preparar la cabeza pegada", e);
         }
@@ -39,8 +42,10 @@ public abstract class PosableModelMixin {
     private void chimera$renderGraftedHead(RenderContext context, PoseStack poseStack, VertexConsumer buffer,
                                              int light, int overlay, int color, CallbackInfo ci) {
         try {
+            de.nimmerland.chimera.client.FusionGlitch.restore();
             FusionGraft.afterRender((PosableModel) (Object) this, poseStack, light, overlay, color);
         } catch (RuntimeException e) {
+            de.nimmerland.chimera.client.FusionGlitch.restore();
             FusionGraft.recover();
             FusionSafety.failed("pintar la cabeza pegada", e);
         }

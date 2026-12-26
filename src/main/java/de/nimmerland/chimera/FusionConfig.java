@@ -61,7 +61,8 @@ public final class FusionConfig {
                 + " /fusionviewer (every fusion, P saves a transparent PNG to fusionmon/renders) in your game. Restart to"
                 + " apply changes. classicSelector: no longer used since 0.4.0 (fusions cost Poke dollars, see"
                 + " nimm_chimera_prices.json). chaosStatBonusPercent: extra % on every base stat of Chaos Fusions (tier 3),"
-                + " added to statBonusPercent.";
+                + " added to statBonusPercent. corruptorSpecies: species ids that corrupt whatever they fuse with"
+                + " (always Chaos Fusion, glitched look, name and animation); default MissingNo.";
         int statBonusPercent = 0;
         int chaosStatBonusPercent = 10;
         boolean unfuseConsumesInjector = true;
@@ -70,10 +71,11 @@ public final class FusionConfig {
         boolean forceColorsMode = false;
         boolean creatorTools = false;
         boolean classicSelector = false;
+        List<String> corruptorSpecies = new ArrayList<>(List.of("missingno:missingno", "missingno:missingno_admin"));
     }
 
     private static final String[] KEYS = {"statBonusPercent", "chaosStatBonusPercent", "unfuseConsumesInjector", "reverseConsumesInjector",
-            "disabledMixins", "forceColorsMode", "creatorTools", "classicSelector"};
+            "disabledMixins", "forceColorsMode", "creatorTools", "classicSelector", "corruptorSpecies"};
 
     private static int statBonusPercent = 0;
     private static int chaosStatBonusPercent = 10;
@@ -83,6 +85,13 @@ public final class FusionConfig {
     private static boolean forceColorsMode = false;
     private static boolean creatorTools = false;
     private static boolean classicSelector = false;
+    private static List<String> corruptorSpecies = new ArrayList<>(List.of("missingno:missingno",
+            "missingno:missingno_admin"));
+
+    /** Species that corrupt their fusions (see FusionCorruption); read by Chimera at start. */
+    public static List<String> corruptorSpecies() {
+        return corruptorSpecies;
+    }
     /**
      * El statBonusPercent del servidor al que está conectado este juego (FusionRulesPayload), o null si no hay. Los
      * stats también se calculan en el cliente (el resumen de Cobblemon pide getStat a FusionStatProvider): con el
@@ -191,6 +200,9 @@ public final class FusionConfig {
         }
         creatorTools = data.creatorTools;
         classicSelector = data.classicSelector;
+        if (data.corruptorSpecies != null) {
+            corruptorSpecies = new ArrayList<>(data.corruptorSpecies);
+        }
         if (creatorTools) {
             LOGGER.info("Chimera: herramientas para creadores activadas por {}", FILE_NAME);
         }

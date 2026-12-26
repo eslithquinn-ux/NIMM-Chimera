@@ -13,7 +13,11 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
   `item/ChimeraTooltipBlockItem.java`, `client/screen/ChimeraUi.java`, the v0.5
   files `client/LabRenderer.java`, `network/LabFxPayload.java`, the v0.6 files `client/screen/Holo.java`,
   `client/screen/HoloButton.java`, the v0.7 files `client/screen/TierAnimation.java`,
-  `client/mixin/FontSetMixin.java`, `fusion/FusionFacts.java`, `fusion/FusionLoadCheck.java`, and the tests).
+  `client/mixin/FontSetMixin.java`, `fusion/FusionFacts.java`, `fusion/FusionLoadCheck.java`, the v0.8 files `fusion/FusionCorruption.java`,
+  `client/FusionGlitch.java`, `client/texture/CorruptedPixels.java`, the v0.9 files `client/texture/RolePalette.java`,
+  `client/texture/GreyParticleSprites.java`, `client/FusionParticles.java`, `client/FusionStorm.java`,
+  `client/mixin/BedrockParticleKeyframeMixin.java`, `client/mixin/ParticleStormMixin.java`,
+  `client/mixin/SnowstormParticleMixin.java`, and the tests).
 - Project Fusion (All Rights Reserved) is not used: no code or assets. Chimera only reads the ids and save-data keys
   it left in worlds, to convert them.
 - The source of every MPL-2.0 file is published in this repository, which covers MPL's source availability

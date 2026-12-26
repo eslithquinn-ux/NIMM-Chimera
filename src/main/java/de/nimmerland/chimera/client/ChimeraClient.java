@@ -50,6 +50,11 @@ public class ChimeraClient {
 	}
 
 	public ChimeraClient(IEventBus modBus) {
+		// Grey copies of particle pictures, so fusion particles can take the fusion's colours (FusionParticles)
+		modBus.addListener(net.neoforged.neoforge.client.event.RegisterSpriteSourceTypesEvent.class,
+				event -> de.nimmerland.chimera.client.texture.GreyParticleSprites.type = event.register(
+						de.nimmerland.chimera.Chimera.id("grey_particles"),
+						de.nimmerland.chimera.client.texture.GreyParticleSprites.CODEC));
 		// El servidor pide abrir una pantalla (NeoForge ejecuta los receptores en el hilo del cliente)
 		ModNetworking.clientHandlers = new ModNetworking.ClientHandlers() {
 			@Override

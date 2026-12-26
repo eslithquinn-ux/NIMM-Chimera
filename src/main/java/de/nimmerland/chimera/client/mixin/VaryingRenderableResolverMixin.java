@@ -34,6 +34,8 @@ public abstract class VaryingRenderableResolverMixin {
             }
             ResourceLocation original = cir.getReturnValue();
             ResourceLocation texture = FusionTextures.textureFor(original, state.getCurrentAspects());
+            // MissingNo. corrupts the mon (Chimera): one cached corrupted copy per texture
+            texture = FusionTextures.corruptedFor(texture, state.getCurrentAspects());
             if (texture != original) {
                 cir.setReturnValue(texture);
             }

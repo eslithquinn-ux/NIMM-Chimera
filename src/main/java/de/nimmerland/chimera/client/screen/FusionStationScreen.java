@@ -381,9 +381,17 @@ public final class FusionStationScreen extends Screen {
         float third = (xw - 6 * u) / 3;
         float half = (xw - 3 * u) / 2;
         FusionMode[] tiers = {FusionMode.BASE, FusionMode.CHIMERA, FusionMode.CHAOS};
+        // MissingNo. only fuses in Chaos (Es): the other tiers lock (the server enforces it too)
+        StationPreviewPayload pairPreview = ready ? preview() : null;
+        boolean corrupt = pairPreview != null && pairPreview.chimeraPreview().model().getAspects()
+                .contains(de.nimmerland.chimera.fusion.FusionCorruption.ASPECT);
+        if (corrupt) {
+            mode = FusionMode.CHAOS;
+        }
         for (int i = 0; i < tiers.length; i++) {
             FusionMode tier = tiers[i];
             String id = modeId(tier);
+            boolean locked = corrupt && tier != FusionMode.CHAOS;
             addRenderableWidget(new HoloButton(x0 + i * (third + 3 * u), y(70), third, 13 * u,
                     Component.translatable("gui.nimm_chimera.station.mode." + id + ".short_label"),
                     HoloButton.Style.GHOST, button -> {
@@ -392,7 +400,9 @@ public final class FusionStationScreen extends Screen {
                     })
                     .accent(tierColor(tier))
                     .selected(mode == tier)
-                    .info(Component.translatable("gui.nimm_chimera.station.mode." + id + ".tip")));
+                    .enabled(!locked)
+                    .info(Component.translatable(corrupt ? "gui.nimm_chimera.station.mode.corrupted.tip"
+                            : "gui.nimm_chimera.station.mode." + id + ".tip")));
         }
 
         // Typing, nature, ability: four fields, 2 x 2

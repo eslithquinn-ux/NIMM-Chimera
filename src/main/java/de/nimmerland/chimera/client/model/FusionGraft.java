@@ -581,11 +581,16 @@ public final class FusionGraft {
         if (!isFusion(state)) {
             return null; // every Pokémon drawn passes here: non-fusions leave at once (v0.7.0 performance pass)
         }
+        // Chimera: MissingNo. corrupts the body's texture too (cached, see FusionTextures.corrupted)
+        return FusionTextures.corruptedFor(plainBodyTexture(name, state), state.getCurrentAspects());
+    }
+
+    private static ResourceLocation plainBodyTexture(ResourceLocation name, PosableState state) {
         FusionBody colour = colourBody(name, state);
         if (colour != null) {
             // Project Fusion style: the body as it is, repainted in the head's colours
             return FusionTextures.recolored(colour.resolver().getTexture(colour.state()),
-                    colourHeadTexture(name, state, colour));
+                    colourHeadTexture(name, state, colour), byRole(state));
         }
         Graft graft = graft(name, state, false);
         if (graft == null) {
@@ -594,7 +599,12 @@ public final class FusionGraft {
         }
         // El estado del cuerpo no lleva "fusionmon-fusion": sale su textura original, sin recolorear
         ResourceLocation body = graft.bodyResolver.getTexture(graft.body.state());
-        return FusionTextures.recolored(body, headTexture(graft, state));
+        return FusionTextures.recolored(body, headTexture(graft, state), byRole(state));
+    }
+
+    /** Chimera Fusions (tier 2) swap colours by role, the Darkzor look (RolePalette); the other tiers by brightness. */
+    private static boolean byRole(PosableState state) {
+        return FusionTextures.roleColours() && state.getCurrentAspects().contains(FusionAspects.MERGE_MODE);
     }
 
     public static Iterable<ModelLayer> bodyLayers(ResourceLocation name, PosableState state) {
@@ -603,14 +613,80 @@ public final class FusionGraft {
         }
         FusionBody colour = colourBody(name, state);
         if (colour != null) {
-            return colour.resolver().getLayers(colour.state());
+            return recoloredLayers(colour.resolver().getLayers(colour.state()), name, state);
         }
         Graft graft = graft(name, state, false);
         if (graft == null) {
             FusionBody only = onlyBody(name, state);
             return only == null ? null : only.resolver().getLayers(only.state());
         }
-        return graft.bodyResolver.getLayers(graft.body.state());
+        return recoloredLayers(graft.bodyResolver.getLayers(graft.body.state()), name, state);
+    }
+
+    /** Layers already wrapped: (the body's layer list, fusion texture) → layers in the fusion's colours. */
+    private static final Map<LayerKey, List<ModelLayer>> LAYERS = new HashMap<>();
+
+    private record LayerKey(Iterable<ModelLayer> layers, ResourceLocation texture) {
+    }
+
+    /**
+     * Es (2026-12-26): flames and glowing parts take the fusion's colours. Each layer of the body (Charizard's tail
+     * flame, Magcargo's lava...) gets a copy whose picture is repainted the way the body was (FusionTextures.layerFor).
+     * The copies are made once per body and fusion texture.
+     */
+    private static Iterable<ModelLayer> recoloredLayers(Iterable<ModelLayer> layers, ResourceLocation name,
+                                                       PosableState state) {
+        if (layers == null) {
+            return null;
+        }
+        ResourceLocation texture = bodyTexture(name, state);
+        if (texture == null || de.nimmerland.chimera.client.FusionParticles.colours(texture) == null) {
+            return layers;
+        }
+        LayerKey key = new LayerKey(layers, texture);
+        List<ModelLayer> cached = LAYERS.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (LAYERS.size() > 512) {
+            LAYERS.clear();
+        }
+        List<ModelLayer> copies = new ArrayList<>();
+        for (ModelLayer layer : layers) {
+            copies.add(recolored(layer, texture));
+        }
+        LAYERS.put(key, copies);
+        return copies;
+    }
+
+    private static java.lang.reflect.Field layerTexture;
+
+    private static ModelLayer recolored(ModelLayer layer, ResourceLocation bodyTexture) {
+        com.cobblemon.mod.common.client.render.ModelTextureSupplier original = layer.getTexture();
+        if (original == null) {
+            return layer;
+        }
+        try {
+            ModelLayer copy = new ModelLayer();
+            for (java.lang.reflect.Field field : ModelLayer.class.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                field.setAccessible(true);
+                field.set(copy, field.get(layer));
+                if (field.getName().equals("texture")) {
+                    layerTexture = field;
+                }
+            }
+            if (layerTexture == null) {
+                return layer;
+            }
+            layerTexture.set(copy, (com.cobblemon.mod.common.client.render.ModelTextureSupplier) state ->
+                    FusionTextures.layerFor(original.invoke(state), bodyTexture));
+            return copy;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return layer; // the layer keeps its own colours
+        }
     }
 
     /**
@@ -942,7 +1018,11 @@ public final class FusionGraft {
             if (!merge) {
                 majors.add(ChimeraGenome.HEAD);
             }
-            ChimeraGenome.Expression expression = genome.expression(majors);
+            // Chimera Fusion (the Darkzor look, Es 2026-12-26): the donor's most striking feature, its biggest part
+            // that fits, always comes first, so even a Common Chimera is recognisably both Pokémon
+            String signature = merge ? signature(trunkDecorations, crowns, swapTail ? heads.tail().roots() : null)
+                    : null;
+            ChimeraGenome.Expression expression = genome.expression(majors, signature);
             withHead = !merge && expression.majors().contains(ChimeraGenome.HEAD);
             crowns.removeIf(crown -> !expression.majors().contains(CROWN + crown.category));
             if (!withHead) {
@@ -3921,6 +4001,36 @@ public final class FusionGraft {
     }
 
     /** Volumen de los cubos de un hueso y sus hijos, en píxeles³ de modelo (sin giros: solo para comparar). */
+    /** The gene of the donor's biggest feature that fits (by the volume of its cubes), or null. */
+    private static String signature(List<Decoration> decorations, List<Crown> crowns, List<HeadBone> tail) {
+        String best = null;
+        float bestVolume = 0;
+        for (Decoration decoration : decorations) {
+            float v = volume(decoration.bone().part());
+            if (v > bestVolume) {
+                bestVolume = v;
+                best = decoration.category();
+            }
+        }
+        for (Crown crown : crowns) {
+            float v = volume(crown.piece().part());
+            if (v > bestVolume) {
+                bestVolume = v;
+                best = CROWN + crown.category();
+            }
+        }
+        if (tail != null) {
+            float v = 0;
+            for (HeadBone root : tail) {
+                v += volume(root.part());
+            }
+            if (v > bestVolume) {
+                best = TAIL;
+            }
+        }
+        return best;
+    }
+
     private static float volume(ModelPart part) {
         float[] total = {0};
         part.visit(new PoseStack(), (pose, path, index, cube) ->
