@@ -186,11 +186,11 @@ Where a pair lands inside its band comes from its strength:
 
 ```
 strength = base x (1 + average level / levelDivisor) x (fused base stat total / statsReference) ^ statsPower
-           x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul x genome rarity
+           x legendary / mythical / ultra beast / paradox (per part) x shiny x Glitch/Soul/Stellar x genome rarity
 price    = bandMin + min(1, strength / strengthForMax) x (bandMax - bandMin), rounded
 ```
 
-Defaults: base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul x3, Legendary genome x8,
+Defaults: base 5,000, level 100 = x5, legendary x4 per part, shiny x2, Glitch/Soul/Stellar x3, Legendary genome x8,
 `strengthForMax` 1,000,000. Weak low-level pairs sit near the bottom of their band, strong legendary or shiny pairs
 reach the top. The server checks and takes the money in one step when you press Fuse, and gives it back if the
 fusion can't happen after the animation.

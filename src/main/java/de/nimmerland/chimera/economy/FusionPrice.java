@@ -58,9 +58,9 @@ public final class FusionPrice {
         double ultraBeast = 3;
         double paradox = 3;
         double shiny = 2;
-        /** Exclusive Nimmerland typings (Glitch, Soul) on either part. */
+        /** Exclusive Nimmerland typings (Glitch, Soul, Stellar) on either part. */
         double exclusiveType = 3;
-        List<String> exclusiveTypes = List.of("glitch", "soul");
+        List<String> exclusiveTypes = List.of("glitch", "soul", "stellar");
         double chimeraCommon = 1;
         double chimeraUncommon = 1.5;
         double chimeraRare = 2.5;
