@@ -3,6 +3,18 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.9.1
+
+- **Minecraft's normal font** in every Chimera screen (Es, 2026-12-27: "change the chimera UI font to something better
+  readable", then after a sheet of 7 fonts: "cant we just do regular font?", "nothing fancy"). `Holo` keeps its text
+  sizes (XS..HERO) but draws them all with the default font: S/M/L at 1x so they stay pixel-sharp, TITLE 1.5x, HERO
+  2x, XS about 3/4 rounded to whole screen pixels (2 of 3 at GUI scale 3). Marcellus, Cinzel Decorative, their font
+  JSONs, the OFL texts and `FontSetMixin` are removed (the jar is about 150 KB smaller). Longer labels now fit, e.g.
+  "Donor · Ceruledge" in the body-part buttons.
+- **No more cracks in the corners** (Es: "little cracks in the corners fix it it should be glowing all around"):
+  `Holo.stroke` now closes every bend with a round join (`Holo.join`/`ring`): solid core, soft edge and glow, so the
+  neon frame glows all the way around. Checked at GUI scale 3 on the panels, mode buttons and Donor/Base buttons.
+
 ## What's new in v0.9.0
 
 - **Darkzor-style Chimera Fusions** (Es, 2026-12-26, showing Infinite Fusion's hand-made Darkzor: "is it possible to
@@ -83,7 +95,7 @@ from datapacks or mods".
 
 - **Three tiers** (Base, Chimera, Chaos) with their own price bands and their own fusion animations (below).
 - **Both parts go mega**, up to **three types**, evolution inside every tier.
-- **Alchemy look** for every screen (Marcellus font, gold frames, star chart); every screen closes with **Escape**
+- **Alchemy look** for every screen (gold frames, star chart); every screen closes with **Escape**
   and has an **X**.
 
 ## Three fusion tiers (v0.7.0)
@@ -145,12 +157,10 @@ holographic look in v0.6.0 (below).
 - **In the screen:** fusing plays the animation of the fusion's tier (see "Three fusion tiers"). Separating plays the reverse (the fusion shakes, cracks, and head and body
   fly out into their own rings), then you are back in the Lab screen. Click or press a key to skip.
 
-**The alchemy look (v0.7.0, Es: "easy to read but not Minecraft font", "more alchemy style and less modern"):** text
-is **Marcellus** (normal upper and lower case, easy to read) with **Marcellus SC** small caps for labels and panel
-headers, titles stay **Cinzel Decorative** (all SIL Open Font License, shipped in the mod). Panels have a double
+**The alchemy look (v0.7.0, Es: "more alchemy style and less modern"):** text is Minecraft's normal font since
+v0.9.1 (Marcellus and Cinzel Decorative from v0.7.0 to v0.9.0). Panels have a double
 gold frame with a flourish in every corner and a centred header between filigree lines, buttons are engraved plates
-(the Fuse button is gold), and the background is a warm ink night sky with a faint engraved star chart. The mod's
-own fonts are drawn with smooth (linear) filtering so thin letter strokes don't drop out at small sizes.
+(the Fuse button is gold), and the background is a warm ink night sky with a faint engraved star chart.
 
 **The screen (v0.6.0, "cyberpunk alchemy, holographic", Es's pick)** fills the whole game window: a night-sky
 background, glass panels with thin glowing edges, holograms, in the **Chimera Lab block's own colours** (gold
@@ -467,6 +477,9 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   as donor and as base and shows every line, never one twice in a row in 80 tries; a fuse message sent around the
   screen is refused by the server and nobody leaves the party; `/fusionmon spawn` refuses it; Absol + Eevee still
   previews as before. `./gradlew build`: 22 tests pass.
+- **0.9.1, 2026-12-27 (same cloud test client, 1920x1080, GUI scale 3):** Lab with Ceruledge, Scizor, Lucario,
+  Charizard shot before and after: corners closed, all text in the normal font, nothing runs past its box. Only
+  drawing changed (no new per-frame work, no server code), so the server-side lag check is unchanged from 0.9.0.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.

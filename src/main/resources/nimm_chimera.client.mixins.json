@@ -6,7 +6,6 @@
 	"client": [
 		"BedrockParticleKeyframeMixin",
 		"ClientboundSeatAssignmentPacketHandlerMixin",
-		"FontSetMixin",
 		"InfoWidgetMixin",
 		"PokemonOnShoulderRendererMixin",
 		"PokemonRendererMixin",

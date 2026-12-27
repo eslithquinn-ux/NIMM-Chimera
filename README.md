@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.9.0-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.9.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -18,7 +18,7 @@ Fuse two of your Pokémon into a new one, with its own look, types, stats and na
 3. Choose a tier. The price is on the **Fuse** button. A fusion you have never made shows as a silhouette.
 4. Press **Fuse**. You pay with Poké dollars from CobbleDollars. Without CobbleDollars, and in creative, fusing is free.
 
-**Separating is free** (a MissingNo. fusion costs 1,000,000): open the fusion with **Edit** and you get both Pokémon back. Click or press a key to skip an animation, and close any screen with **Escape**.
+**Separating is free** (a MissingNo. fusion costs 1,000,000): open the fusion with **Edit** and you get both Pokémon back. Click or press a key to skip an animation, and close any screen with **Escape**. The screens use Minecraft's normal font, so they are easy to read.
 
 ## The three tiers
 
