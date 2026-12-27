@@ -132,7 +132,7 @@ class HoloButton extends Button {
                 float th = Holo.height(Holo.TITLE);
                 if (sub != null) {
                     float sh = Holo.height(Holo.XS);
-                    // Cinzel Decorative's capitals sit high in their line: move the pair down a little
+                    // keep the pair optically centred
                     float top = y + (h - th - sh) / 2 + 1.5F * Holo.textScale;
                     Holo.draw(g, font, text, Holo.TITLE, x + w / 2, top, ink, 2F, 0);
                     Holo.draw(g, font, sub, Holo.XS, x + w / 2, top + th + 1, active ? subColor : Holo.DIM, 0.8F, 0);

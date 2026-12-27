@@ -41,7 +41,7 @@ import java.util.UUID;
 
 /**
  * The Chimera Lab screen (also opened by the Fusion Injector), full screen in the "cyberpunk alchemy, holographic"
- * look (Holo): a nebula background, glass panels with neon edges, Cinzel text.
+ * look (Holo): a nebula background, glass panels with neon edges, Minecraft's own font.
  *
  *  - left panel: the party with a head portrait each (like Cobblemon's party), Donor/Base buttons (Head/Body in
  *    Head/Body mode), Edit on fusions (separate or re-fuse)

@@ -24,7 +24,7 @@ import java.util.Set;
  *
  * Smooth vector drawing for the GUI: anti-aliased lines (a 1-screen-pixel soft fringe), soft neon glows (a wide fringe
  * fading out), filled convex shapes, cut-corner panels, hexagons and ellipses, all as plain coloured quads in float
- * GUI coordinates; plus the Cinzel fonts (SIL OFL, the same family as CobbleGacha's screens) with letter spacing,
+ * GUI coordinates; plus text in Minecraft's own font at a few pixel-exact sizes, with letter spacing,
  * and two textures of our own drawn with linear filtering (the nebula background and a round glow).
  *
  * Nothing is cached per frame and nothing runs outside the open screen: a full Lab frame is a few thousand vertices.
@@ -51,6 +51,7 @@ final class Holo {
     static final int ROW = 0x8C17152B;
     static final int EDGE = 0xFF5A4A3A;
 
+    // Text sizes (Minecraft's own font, see size)
     static final ResourceLocation XS = Chimera.id("holo_xs");
     static final ResourceLocation S = Chimera.id("holo_s");
     static final ResourceLocation SB = Chimera.id("holo_sb");
@@ -58,11 +59,6 @@ final class Holo {
     static final ResourceLocation L = Chimera.id("holo_l");
     static final ResourceLocation TITLE = Chimera.id("holo_title");
     static final ResourceLocation HERO = Chimera.id("holo_hero");
-    // v0.7 alchemy look: Marcellus (readable mixed case) for text; its small caps for spaced labels and headers
-    private static final ResourceLocation SC_XS = Chimera.id("holo_sc_xs");
-    private static final ResourceLocation SC_S = Chimera.id("holo_sc_s");
-    private static final ResourceLocation SC_M = Chimera.id("holo_sc_m");
-    private static final ResourceLocation SC_L = Chimera.id("holo_sc_l");
 
     private static final ResourceLocation BACKGROUND = Chimera.id("textures/gui/lab/holo_bg.png");
     private static final ResourceLocation GLOW = Chimera.id("textures/gui/lab/glow.png");
@@ -97,29 +93,29 @@ final class Holo {
     // ---- text ----
 
     /**
-     * The face a text is really drawn in: letter-spaced labels use Marcellus SC (small caps), titles stay in Cinzel
-     * Decorative capitals, everything else is plain Marcellus in normal upper and lower case (Es, 2026-12-25: easy to
-     * read, not the Minecraft font).
+     * Es (2026-12-27): "cant we just do regular font? nothing fancy". Every text is Minecraft's own font; a "face" is
+     * now only a size (XS..HERO), drawn by scaling the normal font. Letter-spaced labels stay letter-spaced.
      */
     private static ResourceLocation face(ResourceLocation face, float spacing) {
-        if (spacing < 1F) {
-            return face;
-        }
-        if (face == XS) {
-            return SC_XS;
-        }
-        if (face == S || face == SB) {
-            return SC_S;
-        }
-        if (face == M) {
-            return SC_M;
-        }
-        return face == L ? SC_L : face;
+        return face;
     }
 
-    /** Small caps want less letter spacing than the old all-capitals Cinzel. */
+    /**
+     * How big a face is next to Minecraft's normal 8-pixel font. All small text is the font's own size, so it is crisp
+     * and even at every GUI scale; only the title is 1.5x and the big fusion name 2x. The tiny labels (XS) are about
+     * 3/4, rounded so each font pixel still covers whole screen pixels (2 of 3 at GUI scale 3).
+     */
+    private static float size(ResourceLocation face) {
+        if (face == XS) {
+            float screen = textScale * (float) Minecraft.getInstance().getWindow().getGuiScale();
+            return screen <= 1 ? 1F : Math.max(1, Math.round(0.75F * screen)) / screen;
+        }
+        return face == TITLE ? 1.5F : face == HERO ? 2F : 1F;
+    }
+
+    /** Letter spacing for the pixel font (the old fonts wanted more). */
     private static float spacing(ResourceLocation face, float spacing) {
-        return face == TITLE || face == HERO ? spacing : spacing * 0.3F;
+        return face == TITLE || face == HERO ? spacing * 0.5F : spacing * 0.3F;
     }
 
     private static String cased(String s, ResourceLocation face) {
@@ -127,7 +123,7 @@ final class Holo {
     }
 
     static Component text(String s, ResourceLocation font) {
-        return Component.literal(s).withStyle(style -> style.withFont(font));
+        return Component.literal(s);
     }
 
     static float width(Font font, String s, ResourceLocation face, float spacing) {
@@ -135,22 +131,21 @@ final class Holo {
         ResourceLocation real = face(face, spacing);
         spacing = spacing(face, spacing);
         face = real;
+        float k = size(face);
         if (spacing == 0) {
-            return font.width(text(s, face)) * textScale;
+            return font.width(text(s, face)) * k * textScale;
         }
         // drawn letter by letter (no kerning), so measured the same way
         float w = 0;
         for (int i = 0; i < s.length(); i++) {
             w += font.width(text(String.valueOf(s.charAt(i)), face));
         }
-        return (w + spacing * Math.max(0, s.length() - 1)) * textScale;
+        return (w + spacing * Math.max(0, s.length() - 1)) * k * textScale;
     }
 
-    /** Height of a line of this face, scaled (the ttf sizes in assets/nimm_chimera/font). */
+    /** Height of a line of this face, scaled (Minecraft's font is 8 pixels high, letters 7). */
     static float height(ResourceLocation face) {
-        int size = face == XS || face == SC_XS ? 6 : face == S || face == SB || face == SC_S ? 7
-                : face == M || face == SC_M ? 8 : face == L || face == SC_L ? 10 : face == TITLE ? 13 : 16;
-        return size * textScale;
+        return 8 * size(face) * textScale;
     }
 
     /**
@@ -170,11 +165,9 @@ final class Holo {
             x -= w;
         }
         g.pose().pushPose();
-        // Marcellus fonts have no "shift" in their json (a shift clips the top and bottom glyph rows in 1.21.1), so
-        // the same lift is done here
-        float lift = face == TITLE || face == HERO ? 0 : face == L || face == SC_L ? 1.5F : 1F;
-        g.pose().translate(x, y - lift * textScale, 0);
-        g.pose().scale(textScale, textScale, 1);
+        float k = size(face);
+        g.pose().translate(x, y, 0);
+        g.pose().scale(textScale * k, textScale * k, 1);
         if (spacing == 0) {
             g.drawString(font, text(s, face), 0, 0, color, false);
         } else {
@@ -275,6 +268,55 @@ final class Holo {
             int j = (i + 1) % n;
             segment(v, m, pts[i * 2], pts[i * 2 + 1], pts[j * 2], pts[j * 2 + 1], w, color, glow);
         }
+        // Es (2026-12-27): "little cracks in the corners, it should be glowing all around". Each segment is its own
+        // band, so the outside of every bend had a wedge-shaped gap; fill it with a round join
+        for (int i = closed ? 0 : 1; i < (closed ? n : n - 1); i++) {
+            int prev = (i + n - 1) % n;
+            int next = (i + 1) % n;
+            join(v, m, pts[prev * 2], pts[prev * 2 + 1], pts[i * 2], pts[i * 2 + 1], pts[next * 2], pts[next * 2 + 1],
+                    w, color, glow);
+        }
+    }
+
+    /** The outside of the bend at (x, y) between the segments from (ax, ay) and to (bx, by), as a pie of rings. */
+    private static void join(VertexConsumer v, Matrix4f m, float ax, float ay, float x, float y, float bx, float by,
+                             float w, int color, float glow) {
+        double a1 = Math.atan2(y - ay, x - ax);
+        double a2 = Math.atan2(by - y, bx - x);
+        double turn = a2 - a1;
+        while (turn > Math.PI) {
+            turn -= 2 * Math.PI;
+        }
+        while (turn < -Math.PI) {
+            turn += 2 * Math.PI;
+        }
+        if (Math.abs(turn) < 1e-3) {
+            return;
+        }
+        // the outside is to the right of the direction of travel for a left turn, and the other way round
+        double side = turn > 0 ? -Math.PI / 2 : Math.PI / 2;
+        double from = a1 + side;
+        int steps = Math.max(2, (int) Math.ceil(Math.abs(turn) / (Math.PI / 8)));
+        float half = w / 2;
+        float aa = px();
+        int clear = color & 0xFFFFFF;
+        for (int k = 0; k < steps; k++) {
+            double t0 = from + turn * k / steps;
+            double t1 = from + turn * (k + 1) / steps;
+            float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0);
+            float c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+            ring(v, m, x, y, c0, s0, c1, s1, 0, half, color, color);
+            ring(v, m, x, y, c0, s0, c1, s1, half, half + aa, color, clear);
+            if (glow > 0) {
+                ring(v, m, x, y, c0, s0, c1, s1, half, half + glow, alpha(color, 0.28F), clear);
+            }
+        }
+    }
+
+    private static void ring(VertexConsumer v, Matrix4f m, float x, float y, float c0, float s0, float c1, float s1,
+                             float in, float out, int cIn, int cOut) {
+        quad(v, m, x + c0 * in, y + s0 * in, cIn, x + c0 * out, y + s0 * out, cOut, x + c1 * out, y + s1 * out, cOut,
+                x + c1 * in, y + s1 * in, cIn);
     }
 
     /** Fills a convex shape (a fan from the first point). */
