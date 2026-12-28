@@ -3,6 +3,16 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.1
+
+Es, 2026-12-28: players who replaced an old fusion since the switch should get a copy of it.
+
+- **Copies of replaced fusions** (`compat/pf/PfRestore.java`): when an old Project Fusion fusion can't be repaired because
+  it was separated, fused anew or a part evolved, its owner gets a copy from the backup, see
+  [below](#repairing-fusions-converted-before-v0100).
+- **A copy is a fusion like any other** and can be separated too (Es's choice), so such a player can end up with both
+  Pokémon twice. Once per old fusion, never again.
+
 ## What's new in v0.10.0
 
 Es, 2026-12-28: "make the Basic Fusion the one which replaced the old project fusion mod exactly how project fusion
@@ -278,9 +288,14 @@ Older versions dropped ability, nature, types and the shiny or alpha look of one
 - **With a backup** (`compat/pf/PfRestore.java`): put the world's `pokemon` folder from before the switch in the
   server's main folder. Its name has to start with `old-pokemon`. It is read once at the start, in the background.
   At login each fusion is matched by its id and restored, 3 per step in spare time. Levels, training and moves since
-  then stay. A head that was already separated gets back the item it held.
+  then stay.
+- **Replaced since the backup** (v0.10.1): separated, fused anew, or a part evolved. The player who had the fusion in the
+  backup gets a copy of it, as it was then, into the PC. At least one of its two Pokémon has to be with them still, alone
+  or in another fusion; if both are gone (released, traded), there is only a line in the log. A copy has new ids, also
+  for its saved parts, and holds no item. What the head held before it was fused goes to the player's inventory. With a
+  full PC the copy waits for the next login.
 - Every fusion is repaired once (saved with the world), so nothing can be doubled. The replaced versions are kept in
-  `old-pokemon.../replaced`. Fusions changed since the backup (fused anew) stay as they are, with a line in the log.
+  `old-pokemon.../replaced`. Fusions changed since the backup stay as they are.
 - The folder can go once everybody has joined.
 
 ## Megas, Soulbond, typing and evolution on fusions (v0.3.1, v0.7.0)
@@ -431,6 +446,8 @@ the same species: 22.8 ms, so no difference beyond the usual noise. Asking a fus
 Converting an old fusion takes 1.5 to 3 ms, once. The backup folder is read in the background (15 files: 3 to 7 ms) and
 repaired 3 fusions per step at login. On the client a texture takes about 7 ms, once per pair, and drawing a Base
 Fusion costs the same as its body. The Lab's retry sends at most six small messages.
+Copies of replaced fusions (v0.10.1): 6 to 10 ms each, once, so only one per step. Looking through a completely full PC
+(3,000 Pokémon) for them takes 3 to 7 ms, once per login while the backup folder is there. Without the folder: nothing.
 
 **Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
 It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
@@ -537,6 +554,12 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   Ten Base Fusions in wild battles: Showdown gets the same HP and stats, the right ability, and 1 HP for the one with
   Wonder Guard. `./gradlew build`: 33 tests pass. Not looked at in this version: the "no answer" message on the Lab
   screen, two players at once.
+- **0.10.1, 2026-12-28:** the same ten real Project Fusion fusions, converted by 0.9.1, then changed in every way before the
+  repair. Copies came back for: separated, separated and fused again, turned around in the Lab, body fused with another
+  Pokémon, a part evolved. No copy for: both parts released, the fusion released. A traded one was repaired with its new
+  owner, two untouched ones were repaired. With a full PC nothing was lost, the copies came at the next login. All
+  copies the same as the original (level, IVs, EVs, stats, types, ability, nature, shiny, alpha, moves, ball), and so
+  are both Pokémon when a copy is separated. No item twice, no id twice, no second copy at a later login.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.

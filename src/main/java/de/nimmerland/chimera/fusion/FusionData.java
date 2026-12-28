@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Lee y escribe los datos de fusión dentro del Pokémon visible.
@@ -393,6 +394,16 @@ public final class FusionData {
     public static String[] partSpeciesIds(Pokemon visible) {
         CompoundTag data = visible.getPersistentData().getCompound(KEY);
         return new String[] {data.getString(HEAD_SPECIES), data.getString(BODY_SPECIES)};
+    }
+
+    /** Chimera: the ids of the two saved parts (null for a part saved without one). */
+    public static UUID[] partIds(Pokemon visible) {
+        CompoundTag data = data(visible);
+        return new UUID[] {idOf(data.getCompound(HEAD)), idOf(data.getCompound(BODY))};
+    }
+
+    private static UUID idOf(CompoundTag part) {
+        return part.hasUUID("UUID") ? part.getUUID("UUID") : null;
     }
 
     /** True while {@link #signature} would give the same references again; allocates nothing. */

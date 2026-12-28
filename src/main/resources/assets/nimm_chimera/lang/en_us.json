@@ -222,6 +222,8 @@
   "message.nimm_chimera.station_gone": "You walked away from the Chimera Lab (or put the injector away).",
   "message.nimm_chimera.pf_fuser_returned": "Your old Project Fusion fuser is now a Chimera Lab. The Pokémon inside are in your PC.",
   "message.nimm_chimera.pf_restored": "%s of your fusions got back what they lost in the switch from Project Fusion.",
+  "message.nimm_chimera.pf_copied": "%s of your old fusions had been replaced since the switch. A copy of each is in your PC.",
+  "message.nimm_chimera.pf_no_room": "Your PC is full: %s of your old fusions couldn't come back yet. Make some room and join again.",
   "message.nimm_chimera.pf_item_back": "%s got back the item it held before it was fused: %s",
   "message.nimm_chimera.pf_converted": "%s of your Project Fusion fusions are now Chimera fusions.",
   "gui.nimm_chimera.station.subtitle": "Fuse two souls",

@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.10.0-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -70,7 +70,7 @@ You can change the prices in `config/nimm_chimera_prices.json` (`corruptedSepara
 
 **Coming from Project Fusion?** Back up the world and try it on a copy first. Then remove the Project Fusion jar and add Chimera. Fusions, machines and items are converted by themselves when players and chunks load. [What happens to what](TECHNICAL.md#replacing-project-fusion-v040)
 
-**Did an older Chimera version already convert them?** Fusions get their shiny or alpha look and their better IVs and EVs back by themselves. To get everything else back too (ability, nature, types), take the `pokemon` folder out of a world backup from **before** the switch and put it in the server's main folder as `old-pokemon`. Start the server. Each player's fusions are repaired once, when the player joins.
+**Did an older Chimera version already convert them?** Fusions get their shiny or alpha look and their better IVs and EVs back by themselves. To get everything else back too (ability, nature, types), take the `pokemon` folder out of a world backup from **before** the switch and put it in the server's main folder as `old-pokemon`. Start the server. Each player's fusions are repaired once, when the player joins. If someone separated an old fusion or fused it anew since then, they get a copy of it in their PC.
 
 ## Credits and licence
 

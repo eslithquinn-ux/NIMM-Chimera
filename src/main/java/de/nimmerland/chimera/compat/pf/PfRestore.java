@@ -12,6 +12,7 @@ import com.cobblemon.mod.common.pokemon.Pokemon;
 import de.nimmerland.chimera.Chimera;
 import de.nimmerland.chimera.fusion.BaseFusion;
 import de.nimmerland.chimera.fusion.FusionData;
+import de.nimmerland.chimera.fusion.FusionPart;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
@@ -54,8 +55,14 @@ import java.util.stream.Stream;
  * If the server folder has a folder whose name starts with "old-pokemon" (the world's "pokemon" folder from that
  * backup), its Project Fusion fusions are read once after the start, beside the running server. When a player joins,
  * each of their fusions found in there (same id) is converted again from the backup with the current rules, and keeps
- * what happened since: experience, training, moves, held item, name. A head that was separated in the meantime gets its
- * item back. Each fusion once (saved with the world), and the replaced state is kept in "old-pokemon.../replaced".
+ * what happened since: experience, training, moves, held item, name. Each fusion once (saved with the world), and the
+ * replaced state is kept in "old-pokemon.../replaced".
+ *
+ * An old fusion that was replaced since (separated, fused anew, or a part evolved) can't be repaired. Its owner in the
+ * backup gets a copy of it into the PC instead (Es, 2026-12-28), as long as at least one of its two Pokémon is still
+ * with them, and the item its head held. The copy is a fusion like any other and can be separated too (Es's choice), so
+ * it and its parts have ids of their own; it holds no items, those are with the player already. Fusions of which nothing
+ * is left (released, traded) are only written to the log.
  *
  * Without such a folder nothing here runs. Nothing is ever read from it while playing.
  */
@@ -67,8 +74,20 @@ public final class PfRestore {
     private static Path folder;
     private static CompletableFuture<Backup> backup;
 
-    /** The backup's PF fusions by their id, and which fusion each head was in. */
-    private record Backup(Map<UUID, CompoundTag> fusions, Map<UUID, UUID> heads) {
+    /** The backup's PF fusions by their id, and which ones each player had. */
+    private record Backup(Map<UUID, CompoundTag> fusions, Map<UUID, Set<UUID>> owners) {
+    }
+
+    /** One player's login: what is still to do, and what was done for the message at the end. */
+    private static final class Run {
+        final ArrayDeque<UUID> repairs = new ArrayDeque<>();
+        /** Old fusions with this player whose parts are no longer the ones of the backup. */
+        final Set<UUID> changed = new HashSet<>();
+        /** Null until the repairs are done. */
+        ArrayDeque<UUID> copies;
+        int restored;
+        int copied;
+        int noRoom;
     }
 
     private PfRestore() {
@@ -113,7 +132,7 @@ public final class PfRestore {
         }
         for (Path file : files) {
             try {
-                collect(readTag(file), result, 0);
+                collect(readTag(file), result, owner(file), 0);
             } catch (IOException | RuntimeException e) {
                 Chimera.LOGGER.warn("Chimera: couldn't read {}: {}", file, e.toString());
             }
@@ -121,6 +140,15 @@ public final class PfRestore {
         Chimera.LOGGER.info("Chimera: {} Project Fusion fusion(s) found in {} file(s) of {} ({} ms, in the background)",
                 result.fusions.size(), files.size(), root.getFileName(), (System.nanoTime() - start) / 1_000_000);
         return result;
+    }
+
+    /** Cobblemon names party and PC files after their player. */
+    private static UUID owner(Path file) {
+        try {
+            return UUID.fromString(file.getFileName().toString().replace(".dat", ""));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static CompoundTag readTag(Path file) throws IOException {
@@ -140,15 +168,14 @@ public final class PfRestore {
     }
 
     /** Every saved Pokémon with Project Fusion's data, wherever it is in the file (party slot, PC box...). */
-    private static void collect(CompoundTag tag, Backup result, int depth) {
+    private static void collect(CompoundTag tag, Backup result, UUID owner, int depth) {
         if (tag.contains("PersistentData", Tag.TAG_COMPOUND) && tag.hasUUID("UUID")) {
             CompoundTag saved = PfMigration.pfSaved(tag.getCompound("PersistentData"));
             if (saved != null) {
                 UUID id = tag.getUUID("UUID");
                 result.fusions.put(id, tag);
-                CompoundTag head = saved.getCompound("head");
-                if (head.hasUUID("UUID")) {
-                    result.heads.put(head.getUUID("UUID"), id);
+                if (owner != null) {
+                    result.owners.computeIfAbsent(owner, key -> new HashSet<>()).add(id);
                 }
             }
             return;
@@ -159,11 +186,11 @@ public final class PfRestore {
         for (String key : tag.getAllKeys()) {
             Tag child = tag.get(key);
             if (child instanceof CompoundTag compound) {
-                collect(compound, result, depth + 1);
+                collect(compound, result, owner, depth + 1);
             } else if (child instanceof ListTag list) {
                 for (Tag entry : list) {
                     if (entry instanceof CompoundTag compound) {
-                        collect(compound, result, depth + 1);
+                        collect(compound, result, owner, depth + 1);
                     }
                 }
             }
@@ -190,62 +217,163 @@ public final class PfRestore {
 
     private static void restore(ServerPlayer player, Backup found) {
         Ledger ledger = Ledger.of(player.server);
-        ArrayDeque<UUID> waiting = new ArrayDeque<>();
-        try {
-            for (Pokemon pokemon : Cobblemon.INSTANCE.getStorage().getParty(player)) {
-                if (concerned(pokemon, found, ledger)) {
-                    waiting.add(pokemon.getUuid());
-                }
+        Run run = new Run();
+        for (Pokemon pokemon : all(player)) {
+            if (found.fusions.containsKey(pokemon.getUuid()) && FusionData.isFusion(pokemon)
+                    && !ledger.has(pokemon.getUuid())) {
+                run.repairs.add(pokemon.getUuid());
             }
+        }
+        step(player, found, run);
+    }
+
+    private static List<Pokemon> all(ServerPlayer player) {
+        List<Pokemon> all = new ArrayList<>();
+        try {
+            Cobblemon.INSTANCE.getStorage().getParty(player).forEach(all::add);
             for (PCStore pc : Cobblemon.INSTANCE.getStorage().getPCs(player.getUUID(), player.registryAccess())) {
-                for (Pokemon pokemon : pc) {
-                    if (concerned(pokemon, found, ledger)) {
-                        waiting.add(pokemon.getUuid());
-                    }
-                }
+                pc.forEach(all::add);
             }
         } catch (RuntimeException e) {
             Chimera.LOGGER.error("Chimera: couldn't look through the fusions of {}", player.getName().getString(), e);
         }
-        if (!waiting.isEmpty()) {
-            step(player, found, waiting, 0);
-        }
+        return all;
     }
 
-    private static boolean concerned(Pokemon pokemon, Backup found, Ledger ledger) {
-        UUID id = pokemon.getUuid();
-        UUID fusion = found.fusions.containsKey(id) ? id : found.heads.get(id);
-        return fusion != null && !ledger.has(fusion);
-    }
-
-    private static void step(ServerPlayer player, Backup found, ArrayDeque<UUID> waiting, int before) {
+    private static void step(ServerPlayer player, Backup found, Run run) {
         if (player.hasDisconnected()) {
             return; // the rest the next time
         }
-        int restored = before;
-        for (int i = 0; i < PER_STEP && !waiting.isEmpty(); i++) {
-            UUID id = waiting.poll();
+        for (int i = 0; i < PER_STEP && !run.repairs.isEmpty(); i++) {
+            UUID id = run.repairs.poll();
             try {
-                if (one(player, id, found)) {
-                    restored++;
+                if (one(player, id, found, run)) {
+                    run.restored++;
                 }
             } catch (RuntimeException e) {
-                Chimera.LOGGER.error("Chimera: restoring the old fusion {} of {} failed", id,
-                        player.getName().getString(), e);
+                failed(player, id, e);
             }
         }
-        if (!waiting.isEmpty()) {
-            int soFar = restored;
-            player.server.tell(new TickTask(player.server.getTickCount() + 1,
-                    () -> step(player, found, waiting, soFar)));
-        } else if (restored > 0) {
-            Chimera.LOGGER.info("Chimera: {} old fusion(s) of {} got back what they lost", restored,
-                    player.getName().getString());
-            player.sendSystemMessage(Component.translatable("message.nimm_chimera.pf_restored", restored));
+        if (run.repairs.isEmpty()) {
+            if (run.copies == null) {
+                run.copies = replaced(player, found, run);
+            } else {
+                UUID id = run.copies.poll(); // one per step: a copy takes longer than a repair
+                try {
+                    if (id != null) {
+                        copy(player, id, found, run);
+                    }
+                } catch (RuntimeException e) {
+                    failed(player, id, e);
+                }
+            }
+        }
+        if (!run.repairs.isEmpty() || !run.copies.isEmpty()) {
+            player.server.tell(new TickTask(player.server.getTickCount() + 1, () -> step(player, found, run)));
+        } else {
+            finish(player, run);
         }
     }
 
-    private static boolean one(ServerPlayer player, UUID id, Backup found) {
+    private static void failed(ServerPlayer player, UUID id, RuntimeException e) {
+        Chimera.LOGGER.error("Chimera: restoring the old fusion {} of {} failed", id, player.getName().getString(), e);
+    }
+
+    private static void finish(ServerPlayer player, Run run) {
+        if (run.restored + run.copied + run.noRoom > 0) {
+            Chimera.LOGGER.info("Chimera: {} old fusion(s) of {} got back what they lost, {} replaced one(s) came back as"
+                    + " a copy, {} had no room", run.restored, player.getName().getString(), run.copied, run.noRoom);
+        }
+        if (run.restored > 0) {
+            player.sendSystemMessage(Component.translatable("message.nimm_chimera.pf_restored", run.restored));
+        }
+        if (run.copied > 0) {
+            player.sendSystemMessage(Component.translatable("message.nimm_chimera.pf_copied", run.copied));
+        }
+        if (run.noRoom > 0) {
+            player.sendSystemMessage(Component.translatable("message.nimm_chimera.pf_no_room", run.noRoom));
+        }
+    }
+
+    // ---- Copies of fusions that were replaced since ----
+
+    /** This player's old fusions that no longer exist, but at least one of their two Pokémon does. */
+    private static ArrayDeque<UUID> replaced(ServerPlayer player, Backup found, Run run) {
+        ArrayDeque<UUID> copies = new ArrayDeque<>();
+        Ledger ledger = Ledger.of(player.server);
+        List<UUID> open = found.owners.getOrDefault(player.getUUID(), Set.of()).stream()
+                .filter(id -> !ledger.has(id)).sorted().toList();
+        if (open.isEmpty()) {
+            return copies;
+        }
+        Set<UUID> untouched = new HashSet<>();
+        Set<UUID> parts = new HashSet<>();
+        for (Pokemon pokemon : all(player)) {
+            UUID id = pokemon.getUuid();
+            if (!FusionData.isFusion(pokemon)) {
+                parts.add(id);
+            } else if (found.fusions.containsKey(id) && !run.changed.contains(id)) {
+                untouched.add(id); // out of its ball: repaired the next time
+            } else {
+                parts.add(id);
+                for (UUID part : FusionData.partIds(pokemon)) {
+                    parts.add(part);
+                }
+            }
+        }
+        List<UUID> gone = new ArrayList<>();
+        for (UUID id : open) {
+            if (untouched.contains(id)) {
+                continue;
+            }
+            CompoundTag head = saved(found, id).getCompound("head");
+            CompoundTag body = saved(found, id).getCompound("body");
+            // Project Fusion gave the fusion the id of its body
+            if (parts.contains(id) || head.hasUUID("UUID") && parts.contains(head.getUUID("UUID"))
+                    || body.hasUUID("UUID") && parts.contains(body.getUUID("UUID"))) {
+                copies.add(id);
+            } else {
+                gone.add(id);
+            }
+        }
+        if (!gone.isEmpty()) {
+            Chimera.LOGGER.info("Chimera: nothing is left with {} of {} old fusion(s) (released, traded or stored"
+                    + " elsewhere), no copies: {}", player.getName().getString(), gone.size(), gone);
+        }
+        return copies;
+    }
+
+    private static CompoundTag saved(Backup found, UUID fusion) {
+        return PfMigration.pfSaved(found.fusions.get(fusion).getCompound("PersistentData"));
+    }
+
+    private static void copy(ServerPlayer player, UUID id, Backup found, Run run) {
+        if (Ledger.of(player.server).has(id)) {
+            return;
+        }
+        RegistryAccess registries = player.registryAccess();
+        Pokemon fused = FusionData.load(registries, found.fusions.get(id));
+        fused.swapHeldItem(ItemStack.EMPTY, false, false);
+        Pokemon copy = PfMigration.convert(fused, registries);
+        if (copy == null) {
+            return;
+        }
+        copy.setUuid(UUID.randomUUID());
+        ownPart(copy, FusionPart.HEAD, FusionData.readHead(copy, registries), registries);
+        ownPart(copy, FusionPart.BODY, FusionData.readBody(copy, registries), registries);
+        copy.heal();
+        if (!Cobblemon.INSTANCE.getStorage().getPC(player).add(copy)) {
+            run.noRoom++; // the next time
+            return;
+        }
+        Ledger.of(player.server).add(id);
+        run.copied++;
+        Chimera.LOGGER.info("Chimera: {} gets a copy of the old fusion {} ({})", player.getName().getString(), id,
+                copy.getDisplayName(false).getString());
+        itemBack(player, FusionData.load(registries, saved(found, id).getCompound("head")));
+    }
+
+    private static boolean one(ServerPlayer player, UUID id, Backup found, Run run) {
         Ledger ledger = Ledger.of(player.server);
         RegistryAccess registries = player.registryAccess();
         PlayerPartyStore party = Cobblemon.INSTANCE.getStorage().getParty(player);
@@ -253,7 +381,7 @@ public final class PfRestore {
             Pokemon pokemon = party.get(slot);
             if (pokemon != null && pokemon.getUuid().equals(id)) {
                 // One that is out of its ball (or in a battle) waits for the next time the player joins
-                Pokemon better = pokemon.getEntity() == null ? better(player, pokemon, found, ledger, registries)
+                Pokemon better = pokemon.getEntity() == null ? better(player, pokemon, found, run, registries)
                         : null;
                 if (better != null) {
                     party.set(slot, better);
@@ -266,7 +394,7 @@ public final class PfRestore {
             Pokemon pokemon = pc.get(id);
             if (pokemon != null && pokemon.getStoreCoordinates().get() != null
                     && pokemon.getStoreCoordinates().get().getPosition() instanceof PCPosition position) {
-                Pokemon better = better(player, pokemon, found, ledger, registries);
+                Pokemon better = better(player, pokemon, found, run, registries);
                 if (better != null) {
                     pc.set(position, better);
                     ledger.add(id);
@@ -278,25 +406,18 @@ public final class PfRestore {
     }
 
     /** The fusion as the backup knows it plus what happened since, or null if there is nothing to do. */
-    private static Pokemon better(ServerPlayer player, Pokemon current, Backup found, Ledger ledger,
+    private static Pokemon better(ServerPlayer player, Pokemon current, Backup found, Run run,
                                   RegistryAccess registries) {
-        if (!FusionData.isFusion(current)) {
-            itemBack(player, current, found, ledger, registries);
-            return null;
-        }
         CompoundTag old = found.fusions.get(current.getUuid());
-        if (old == null || ledger.has(current.getUuid())) {
-            return null;
-        }
         try {
             Pokemon fused = FusionData.load(registries, old);
             Pokemon better = PfMigration.convert(fused, registries);
             if (better == null || !java.util.Arrays.equals(FusionData.partSpeciesIds(better),
                     FusionData.partSpeciesIds(current))) {
-                // One of the two evolved since: the parts of the backup no longer fit
-                Chimera.LOGGER.warn("Chimera: fusion {} of {} changed since the backup and stays as it is",
+                // One of the two evolved since, or the body was fused anew: its owner gets a copy of the old one
+                Chimera.LOGGER.info("Chimera: fusion {} of {} changed since the backup and stays as it is",
                         current.getUuid(), player.getName().getString());
-                ledger.add(current.getUuid());
+                run.changed.add(current.getUuid());
                 return null;
             }
             keepReplaced(current, registries);
@@ -318,28 +439,25 @@ public final class PfRestore {
         }
     }
 
-    /** A head that was separated after the lossy conversion: the item it held before fusing goes to its owner. */
-    private static void itemBack(ServerPlayer player, Pokemon head, Backup found, Ledger ledger,
-                                 RegistryAccess registries) {
-        UUID fusion = found.heads.get(head.getUuid());
-        if (fusion == null || ledger.has(fusion)) {
+    /** A part of a copy: another Pokémon than the one the player still has, without its item. */
+    private static void ownPart(Pokemon copy, FusionPart which, Pokemon part, RegistryAccess registries) {
+        part.setUuid(UUID.randomUUID());
+        part.swapHeldItem(ItemStack.EMPTY, false, false);
+        FusionData.writePart(copy, which, part, registries);
+    }
+
+    /** The lossy conversion dropped what the head held before it was fused: it goes to the owner, not onto the copy. */
+    private static void itemBack(ServerPlayer player, Pokemon head) {
+        ItemStack item = head.heldItem().copy();
+        if (item.isEmpty()) {
             return;
         }
-        ledger.add(fusion);
-        CompoundTag saved = PfMigration.pfSaved(found.fusions.get(fusion).getCompound("PersistentData"));
-        try {
-            ItemStack item = FusionData.load(registries, saved.getCompound("head")).heldItem().copy();
-            if (!item.isEmpty()) {
-                Component name = item.getHoverName();
-                Chimera.LOGGER.info("Chimera: {} gets back {}, held by {} before it was fused",
-                        player.getName().getString(), item, head.getSpecies().getName());
-                player.getInventory().placeItemBackInInventory(item);
-                player.sendSystemMessage(Component.translatable("message.nimm_chimera.pf_item_back",
-                        head.getDisplayName(false), name));
-            }
-        } catch (RuntimeException e) {
-            Chimera.LOGGER.error("Chimera: couldn't read the item of head {}", head.getUuid(), e);
-        }
+        Component name = item.getHoverName();
+        Chimera.LOGGER.info("Chimera: {} gets back {}, held by {} before it was fused", player.getName().getString(),
+                item, head.getSpecies().getName());
+        player.getInventory().placeItemBackInInventory(item);
+        player.sendSystemMessage(Component.translatable("message.nimm_chimera.pf_item_back",
+                head.getDisplayName(false), name));
     }
 
     private static void keepReplaced(Pokemon current, RegistryAccess registries) {
