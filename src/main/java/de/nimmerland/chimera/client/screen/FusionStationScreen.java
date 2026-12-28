@@ -79,7 +79,15 @@ public final class FusionStationScreen extends Screen {
     private boolean abilityFromBody;
 
     private final Map<String, StationPreviewPayload> previews = new HashMap<>();
-    private final Map<Integer, String> requested = new HashMap<>();
+    /** The preview being waited for, when it was asked and how often (asked again if no answer comes). */
+    private int requestedId = -1;
+    private String requestedKey;
+    private long requestedAt;
+    private int attempts;
+    private static final long RETRY_MS = 1200;
+    private static final int MAX_ATTEMPTS = 6;
+    /** The player chose nature or ability: the tier's usual pick no longer applies. */
+    private boolean picked;
     private int nextRequest;
 
     private final ModelViewport headViewport = new ModelViewport().withoutFrame().withFit(1.3F);
@@ -153,8 +161,11 @@ public final class FusionStationScreen extends Screen {
     }
 
     public void acceptPreview(StationPreviewPayload payload) {
-        String key = requested.remove(payload.requestId());
-        if (key != null) {
+        if (payload.requestId() == requestedId) {
+            String key = requestedKey;
+            requestedKey = null;
+            requestedId = -1;
+            attempts = 0;
             previews.put(key, payload);
             // Drop a picked type the new pair can't have
             if (primaryType != null && !payload.allowedTypes().contains(primaryType)) {
@@ -227,21 +238,54 @@ public final class FusionStationScreen extends Screen {
 
     private void requestPreview() {
         String key = pairKey();
-        if (key == null || previews.containsKey(key) || requested.containsValue(key)) {
+        if (key == null || previews.containsKey(key)) {
+            requestedKey = null;
             return;
         }
+        long now = Util.getMillis();
+        if (key.equals(requestedKey)) {
+            if (now - requestedAt < RETRY_MS || attempts >= MAX_ATTEMPTS) {
+                return;
+            }
+        } else {
+            attempts = 0;
+        }
+        if (++attempts == MAX_ATTEMPTS) {
+            notice = Component.translatable("gui.nimm_chimera.station.no_answer");
+            noticeUntil = now + NOTICE_MS;
+        }
         int id = nextRequest++;
-        requested.put(id, key);
+        requestedId = id;
+        requestedKey = key;
+        requestedAt = now;
         UUID none = new UUID(0, 0);
         ClientNet.send(fusionId != null
                 ? new StationPreviewRequestPayload(id, fusionId, none, true, refuseSwapped)
                 : new StationPreviewRequestPayload(id, headId, bodyId, false, false));
     }
 
+    /** No answer (the server was busy, or many pairs were tried quickly): ask again instead of "Loading" forever. */
+    @Override
+    public void tick() {
+        super.tick();
+        if (requestedKey != null && Util.getMillis() - requestedAt >= RETRY_MS) {
+            requestPreview();
+        }
+    }
+
+    /** A Base Fusion is its body going on, so nature and ability start there; the other tiers start at the head. */
+    private void usualPicks() {
+        if (!picked) {
+            natureFromBody = mode == FusionMode.BASE;
+            abilityFromBody = mode == FusionMode.BASE;
+        }
+    }
+
     private void selectionChanged() {
         separateArmed = false;
-        natureFromBody = false;
-        abilityFromBody = false;
+        picked = false;
+        requestedKey = null;
+        usualPicks();
         headViewport.reset();
         bodyViewport.reset();
         fusionViewport.reset();
@@ -305,10 +349,14 @@ public final class FusionStationScreen extends Screen {
         }
         boolean nature = natureFromBody;
         boolean ability = abilityFromBody;
+        boolean chosen = picked;
         selectionChanged();
-        // Nature and ability stay with the Pokémon they came from
-        natureFromBody = !nature;
-        abilityFromBody = !ability;
+        if (chosen || mode != FusionMode.BASE) {
+            // Nature and ability stay with the Pokémon they came from
+            natureFromBody = !nature;
+            abilityFromBody = !ability;
+            picked = chosen;
+        }
         rebuildWidgets();
     }
 
@@ -411,6 +459,7 @@ public final class FusionStationScreen extends Screen {
                 .contains(de.nimmerland.chimera.fusion.FusionCorruption.ASPECT);
         if (corrupt) {
             mode = FusionMode.CHAOS;
+            usualPicks();
         }
         for (int i = 0; i < tiers.length; i++) {
             FusionMode tier = tiers[i];
@@ -420,6 +469,7 @@ public final class FusionStationScreen extends Screen {
                     Component.translatable("gui.nimm_chimera.station.mode." + id + ".short_label"),
                     HoloButton.Style.GHOST, button -> {
                         mode = tier;
+                        usualPicks();
                         rebuildWidgets();
                     })
                     .accent(tierColor(tier))
@@ -483,6 +533,7 @@ public final class FusionStationScreen extends Screen {
         addRenderableWidget(new HoloButton(x0, r2, half, fh, natureSource != null ? natureSource.nature()
                 : Component.literal("-"), HoloButton.Style.FIELD, button -> {
                     natureFromBody = !natureFromBody;
+                    picked = true;
                     rebuildWidgets();
                 })
                 .label(Component.translatable("gui.fusionmon.confirm.nature").getString())
@@ -493,6 +544,7 @@ public final class FusionStationScreen extends Screen {
         addRenderableWidget(new HoloButton(x0 + half + 3 * u, r2, half, fh, abilitySource != null
                 ? abilitySource.ability() : Component.literal("-"), HoloButton.Style.FIELD, button -> {
                     abilityFromBody = !abilityFromBody;
+                    picked = true;
                     rebuildWidgets();
                 })
                 .label(Component.translatable("gui.nimm_chimera.station.ability.label").getString())

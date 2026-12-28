@@ -4,6 +4,9 @@
 package de.nimmerland.chimera.compat.pf;
 
 import com.cobblemon.mod.common.Cobblemon;
+import com.cobblemon.mod.common.api.Priority;
+import com.cobblemon.mod.common.api.abilities.Abilities;
+import com.cobblemon.mod.common.api.abilities.AbilityTemplate;
 import com.cobblemon.mod.common.api.pokeball.PokeBalls;
 import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore;
 import com.cobblemon.mod.common.api.storage.pc.PCStore;
@@ -11,6 +14,7 @@ import com.cobblemon.mod.common.pokeball.PokeBall;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import de.nimmerland.chimera.Chimera;
 import de.nimmerland.chimera.fusion.FusionData;
+import de.nimmerland.chimera.fusion.BaseFusion;
 import de.nimmerland.chimera.fusion.FusionService;
 import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
 import de.nimmerland.chimera.genetics.ChimeraOptions;
@@ -90,12 +94,14 @@ public final class PfMigration {
             return;
         }
         PfReplacements.load();
+        PfRestore.initialize();
         modBus.addListener(RegisterEvent.class, PfMigration::aliases);
         modBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class,
                 event -> event.enqueueWork(PfMigration::ballAlias));
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 convertStores(player);
+                PfRestore.onLogin(player);
             }
         });
     }
@@ -157,7 +163,10 @@ public final class PfMigration {
 
     /** PF keeps the original head and body in persistentData under this key (older versions: a legacy key). */
     private static CompoundTag pfSaved(Pokemon pokemon) {
-        CompoundTag data = pokemon.getPersistentData();
+        return pfSaved(pokemon.getPersistentData());
+    }
+
+    static CompoundTag pfSaved(CompoundTag data) {
         for (String key : data.getAllKeys()) {
             if (key.equals(PfReplacements.PF) || key.startsWith("cobblemon_fusion") || key.equals("projectfusion")) {
                 CompoundTag saved = data.getCompound(key);
@@ -184,9 +193,9 @@ public final class PfMigration {
     }
 
     /**
-     * A PF fusion as a Chimera Head/Body fusion (PF's look: the body's model in the head's colours), or null if it
-     * isn't one. Keeps what the player built up as a fusion: level, nickname, friendship, moves, held item, ball,
-     * trainer and its id.
+     * A PF fusion as a Chimera Base Fusion, or null if it isn't one. In PF the visible Pokémon was the body living on, so
+     * everything it is now stays: level and experience, IVs, EVs, ability, nature, shiny, alpha, nickname, friendship,
+     * moves, items, ball and its id. Both parts are kept exactly as PF saved them, with the item the head held.
      */
     public static Pokemon convert(Pokemon fused, RegistryAccess registries) {
         CompoundTag saved = pfSaved(fused);
@@ -196,39 +205,48 @@ public final class PfMigration {
         Pokemon head;
         Pokemon body;
         try {
-            head = new Pokemon().loadFromNBT(registries, saved.getCompound("head"));
-            body = new Pokemon().loadFromNBT(registries, saved.getCompound("body"));
+            head = FusionData.load(registries, saved.getCompound("head"));
+            body = FusionData.load(registries, saved.getCompound("body"));
         } catch (RuntimeException e) {
             Chimera.LOGGER.error("Chimera: couldn't read the parts of Project Fusion fusion {}", fused.getUuid(), e);
             return null;
         }
-        // The stored copies' items were given back when PF fused them: only the fusion's own item stays
-        head.swapHeldItem(ItemStack.EMPTY, false, false);
+        // The body's item is the one the fusion holds now; the head's stays with the saved head
         body.swapHeldItem(ItemStack.EMPTY, false, false);
-        // The fusion's level is the parts' average: both parts reach the level the fusion has now
-        int level = fused.getLevel();
-        if (head.getLevel() < level) {
-            head.setLevel(level);
-        }
-        if (body.getLevel() < level) {
-            body.setLevel(level);
-        }
-        FusionService.makeFusion(registries, head, body, false, false);
+        int earned = Math.max(0, fused.getExperience() - body.getExperience());
+        boolean fainted = fused.getCurrentHealth() <= 0;
+        FusionService.makeFusion(registries, head, body, true, true, FusionMode.BASE);
+        head.swapHeldItem(ItemStack.EMPTY, false, false);
         ChimeraGenomeStorage.clear(head);
         ChimeraOptions.write(head, FusionMode.BASE, List.of());
+        BaseFusion.markRules(head);
+
+        BaseFusion.continueAs(head, fused);
+        BaseFusion.addMoves(head, fused);
+        FusionData.setStartExperience(head, head.getExperience() - earned);
+        head.setNature(fused.getNature());
+        head.setMintedNature(fused.getMintedNature());
+        // While mega evolved, PF keeps the fusion's own ability aside
+        AbilityTemplate own = Abilities.get(saved.getString("megaOwnAbility"));
+        head.updateAbility((own != null ? own : fused.getAbility().getTemplate()).create(true, Priority.NORMAL));
+        if (fused.getShiny()) {
+            head.setShiny(true);
+        }
+        if (fused.isAlpha()) {
+            head.setAlpha(true);
+        }
         head.setUuid(fused.getUuid());
         if (fused.getNickname() != null) {
             head.setNickname(fused.getNickname().copy());
         }
-        head.setFriendship(fused.getFriendship(), false);
-        head.setCaughtBall(fused.getCaughtBall());
-        head.getMoveSet().copyFrom(fused.getMoveSet());
         ItemStack item = fused.heldItem();
         if (!item.isEmpty()) {
             head.swapHeldItem(item.copy(), false, false);
         }
         clearPf(head);
         head.updateAspects();
+        // Its HP was measured without Project Fusion's stats, so there is no right share of them: rested, or fainted
+        head.setCurrentHealth(fainted ? 0 : head.getMaxHealth());
         return head;
     }
 
@@ -243,6 +261,7 @@ public final class PfMigration {
                 Pokemon chimera = pokemon != null ? convert(pokemon, registries) : null;
                 if (chimera != null) {
                     party.set(slot, chimera);
+                    PfRestore.done(player.server, chimera.getUuid());
                     converted++;
                 }
             }
@@ -255,6 +274,7 @@ public final class PfMigration {
                         var position = pokemon.getStoreCoordinates().get().getPosition();
                         if (position instanceof com.cobblemon.mod.common.api.storage.pc.PCPosition pcPosition) {
                             pc.set(pcPosition, chimera);
+                            PfRestore.done(player.server, chimera.getUuid());
                             converted++;
                         }
                     }
@@ -275,12 +295,15 @@ public final class PfMigration {
         RegistryAccess registries = level.registryAccess();
         Pokemon pokemon;
         try {
-            pokemon = new Pokemon().loadFromNBT(registries, tag);
+            pokemon = FusionData.load(registries, tag);
         } catch (RuntimeException e) {
             Chimera.LOGGER.error("Chimera: unreadable Pokemon in an old fuser for {}: {}", owner, tag, e);
             return false;
         }
         Pokemon chimera = convert(pokemon, registries);
+        if (chimera != null) {
+            PfRestore.done(level.getServer(), chimera.getUuid());
+        }
         try {
             return Cobblemon.INSTANCE.getStorage().getPC(owner, registries).add(chimera != null ? chimera : pokemon);
         } catch (RuntimeException e) {

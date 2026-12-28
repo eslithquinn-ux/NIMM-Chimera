@@ -63,16 +63,16 @@ public final class FusionShowdown {
 
     /** The battle species of this fusion: with a custom typing (Fusion Station) it is its own species. */
     public static String speciesId(Pokemon pokemon, FormData head, FormData body) {
-        return speciesId(head, body) + ChimeraOptions.typingSuffix(pokemon) + chaosSuffix(pokemon);
+        return speciesId(head, body) + ChimeraOptions.typingSuffix(pokemon) + modeSuffix(pokemon);
     }
 
-    /** Chaos Fusions have buffed stats (FusionConfig.statBonusPercent(mode)), so they are their own species. */
-    private static String chaosSuffix(Pokemon pokemon) {
-        return ChimeraOptions.mode(pokemon) == FusionMode.CHAOS ? "chaos" : "";
-    }
-
-    private static int bonus(Pokemon pokemon) {
-        return FusionConfig.statBonusPercent(ChimeraOptions.mode(pokemon));
+    /** Each tier has its own stats and types for the same two parts, so each is its own species. */
+    static String modeSuffix(Pokemon pokemon) {
+        return switch (ChimeraOptions.mode(pokemon)) {
+            case CHAOS -> "chaos";
+            case BASE -> BaseFusion.oneHp(pokemon) ? "baseonehp" : "base";
+            case CHIMERA -> "";
+        };
     }
 
     /** Si se puede decir a Showdown que esta fusión es su propia especie (si no, peleará como su cabeza). */
@@ -102,7 +102,7 @@ public final class FusionShowdown {
                 // Cada fusión por separado: una que falle no deja sin registrar a las demás
                 try {
                     species.put(id, speciesJson(head, body, id, null, "Mega", ChimeraOptions.customTypes(pokemon),
-                            FusionCorruption.types(pokemon), bonus(pokemon)));
+                            FusionCorruption.types(pokemon), ChimeraOptions.mode(pokemon), BaseFusion.oneHp(pokemon)));
                     FAILED.remove(id);
                 } catch (RuntimeException e) {
                     FAILED.add(id);
@@ -166,11 +166,11 @@ public final class FusionShowdown {
             if (head == null || body == null) {
                 return;
             }
-            String id = speciesId(head, body) + chaosSuffix(pokemon);
+            String id = speciesId(head, body) + modeSuffix(pokemon);
             if (!species.containsKey(id)) {
                 species.put(id, speciesJson(head, body, id,
                         part == FusionSoulbond.Part.HEAD ? FusionPart.HEAD : FusionPart.BODY, "Soulbond", null,
-                        FusionCorruption.types(pokemon), bonus(pokemon)));
+                        FusionCorruption.types(pokemon), ChimeraOptions.mode(pokemon), BaseFusion.oneHp(pokemon)));
             }
         } catch (RuntimeException e) {
             FusionSafety.failed("Soulbond de las fusiones en combate", e);
@@ -182,10 +182,10 @@ public final class FusionShowdown {
         if (mega == null) {
             return;
         }
-        String targetId = speciesId(mega.head(), mega.body()) + chaosSuffix(pokemon);
+        String targetId = speciesId(mega.head(), mega.body()) + modeSuffix(pokemon);
         if (!species.containsKey(targetId)) {
             species.put(targetId, speciesJson(mega.head(), mega.body(), targetId, mega.part(),
-                    mega.ultra() ? "Ultra" : "Mega", null, FusionCorruption.types(pokemon), bonus(pokemon)));
+                    mega.ultra() ? "Ultra" : "Mega", null, FusionCorruption.types(pokemon), ChimeraOptions.mode(pokemon), BaseFusion.oneHp(pokemon)));
         }
         JsonObject entry = new JsonObject();
         entry.addProperty("target", targetId);
@@ -209,7 +209,7 @@ public final class FusionShowdown {
     /** @param customTypes the typing chosen in the Fusion Station, or null for the calculated one */
     private static String speciesJson(FormData head, FormData body, String id, FusionPart megaPart, String forme,
                                       List<ElementalType> customTypes, List<ElementalType> exactTypes,
-                                      int bonusPercent) {
+                                      FusionMode mode, boolean oneHp) {
         JsonObject headJson = showdownJson(head);
         JsonObject bodyJson = showdownJson(body);
 
@@ -220,6 +220,9 @@ public final class FusionShowdown {
         fused.addProperty("baseSpecies", id);
         fused.addProperty("forme", megaPart != null ? forme : "");
         fused.addProperty("nfe", false);
+        if (oneHp) {
+            fused.addProperty("maxHP", 1);
+        }
         if (megaPart != null) {
             if (megaJson.has("abilities")) {
                 fused.add("abilities", megaJson.get("abilities").deepCopy());
@@ -233,7 +236,7 @@ public final class FusionShowdown {
         JsonArray types = new JsonArray();
         // exactTypes: a MissingNo.-corrupted fusion is pure Glitch, no extra types (FusionCorruption.types)
         for (ElementalType type : exactTypes != null ? exactTypes : FusionCalculator.withExtraTypes(
-                customTypes != null ? customTypes : FusionCalculator.types(head, body), head, body)) {
+                customTypes != null ? customTypes : FusionCalculator.types(head, body, mode), head, body)) {
             types.add(showdownTypeName(type, head, headJson, body, bodyJson));
         }
         fused.add("types", types);
@@ -241,7 +244,8 @@ public final class FusionShowdown {
         JsonObject baseStats = new JsonObject();
         for (Stat stat : FusionService.PERMANENT_STATS) {
             baseStats.addProperty(stat.getShowdownId(),
-                    FusionCalculator.baseStat(head, body, stat, bonusPercent));
+                    FusionCalculator.baseStat(head, body, stat,
+                            FusionConfig.statBonusPercent(mode), mode));
         }
         fused.add("baseStats", baseStats);
 

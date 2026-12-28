@@ -114,7 +114,7 @@ public final class FusionFacts {
             List<ElementalType> custom = ChimeraOptions.customTypes(pokemon);
             List<ElementalType> corrupted = FusionCorruption.types(pokemon);
             types = corrupted != null ? corrupted : List.copyOf(FusionCalculator.withExtraTypes(custom != null ? custom
-                    : FusionCalculator.types(entry.activeHead, entry.body), entry.activeHead, entry.body));
+                    : FusionCalculator.types(entry.activeHead, entry.body, ChimeraOptions.mode(pokemon)), entry.activeHead, entry.body));
             entry.types = types;
         }
         return types;
@@ -132,7 +132,8 @@ public final class FusionFacts {
             if (entry.head == null || entry.body == null) {
                 return null;
             }
-            name = FusionCalculator.name(entry.head.getSpecies().getName(), entry.body.getSpecies().getName());
+            name = FusionCalculator.name(entry.head.getSpecies().getName(), entry.body.getSpecies().getName(),
+                    ChimeraOptions.mode(pokemon));
             if (FusionCorruption.isCorrupted(pokemon)) {
                 // MissingNo. scrambles the name, the same way every time for this fusion
                 de.nimmerland.chimera.genetics.ChimeraGenome genome =

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import de.nimmerland.chimera.genetics.ChimeraOptions;
+import de.nimmerland.chimera.genetics.FusionMode;
 import com.cobblemon.mod.common.Cobblemon;
 import com.cobblemon.mod.common.api.storage.pc.PCStore;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -30,6 +32,8 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
  * they can't fix it); the fusion is kept
  * as it is, so it works again once the mod is back;</li>
  * <li>the fusion's aspects are worked out again, so clients see it right after an update of Chimera;</li>
+ * <li>a Base Fusion from before 0.10.0 gets the shiny or alpha look and the IVs and EVs of its body back
+ * (BaseFusion.improveOld, once per fusion);</li>
  * <li>its remembered answers (FusionFacts) start fresh.</li>
  * </ul>
  * Normal Pokémon cost one map lookup each. After that, nothing until the next restart: no timers, no ticking.
@@ -54,6 +58,7 @@ public final class FusionLoadCheck {
     private static void check(ServerPlayer player) {
         int fusions = 0;
         int broken = 0;
+        int improved = 0;
         try {
             List<Pokemon> all = new ArrayList<>();
             Cobblemon.INSTANCE.getStorage().getParty(player).forEach(all::add);
@@ -73,6 +78,11 @@ public final class FusionLoadCheck {
                     continue;
                 }
                 try {
+                    if (ChimeraOptions.mode(pokemon) == FusionMode.BASE && !BaseFusion.followsBody(pokemon)
+                            && BaseFusion.improveOld(pokemon, FusionData.readHead(pokemon, player.registryAccess()),
+                            FusionData.readBody(pokemon, player.registryAccess()))) {
+                        improved++;
+                    }
                     pokemon.updateAspects();
                 } catch (RuntimeException e) {
                     broken++;
@@ -84,8 +94,8 @@ public final class FusionLoadCheck {
             Chimera.LOGGER.error("Chimera: fusion check failed for {}", player.getName().getString(), e);
         }
         if (fusions > 0) {
-            Chimera.LOGGER.info("Chimera: checked {} fusion(s) of {} after the server start, {} with problems",
-                    fusions, player.getName().getString(), broken);
+            Chimera.LOGGER.info("Chimera: checked {} fusion(s) of {} after the server start, {} improved, {} with problems",
+                    fusions, player.getName().getString(), improved, broken);
         }
     }
 }

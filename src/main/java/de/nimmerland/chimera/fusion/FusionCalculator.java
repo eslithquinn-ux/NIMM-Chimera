@@ -9,6 +9,7 @@ import com.cobblemon.mod.common.api.pokemon.stats.Stat;
 import com.cobblemon.mod.common.api.pokemon.stats.Stats;
 import com.cobblemon.mod.common.api.types.ElementalType;
 import com.cobblemon.mod.common.pokemon.FormData;
+import de.nimmerland.chimera.genetics.FusionMode;
 
 import java.util.List;
 
@@ -43,6 +44,28 @@ public final class FusionCalculator {
             return base;
         }
         return Math.min(MAX_BASE_STAT, Math.round(base * (100 + bonusPercent) / 100f));
+    }
+
+    /** Chimera: the same for one tier. A Base Fusion rounds like Project Fusion did (BaseFusion). */
+    public static int baseStat(FormData head, FormData body, Stat stat, int bonusPercent, FusionMode mode) {
+        if (mode != FusionMode.BASE) {
+            return baseStat(head, body, stat, bonusPercent);
+        }
+        int headValue = head.getBaseStats().getOrDefault(stat, 0);
+        int bodyValue = body.getBaseStats().getOrDefault(stat, 0);
+        boolean headWeighted = stat == Stats.HP || stat == Stats.SPECIAL_ATTACK || stat == Stats.SPECIAL_DEFENCE;
+        int base = headWeighted ? BaseFusion.baseStat(headValue, bodyValue) : BaseFusion.baseStat(bodyValue, headValue);
+        return bonusPercent <= 0 ? base
+                : Math.min(MAX_BASE_STAT, Math.round(base * (100 + bonusPercent) / 100f));
+    }
+
+    public static List<ElementalType> types(FormData head, FormData body, FusionMode mode) {
+        return mode != FusionMode.BASE ? types(head, body) : BaseFusion.types(head.getPrimaryType(),
+                head.getSecondaryType(), body.getPrimaryType(), body.getSecondaryType());
+    }
+
+    public static String name(String headName, String bodyName, FusionMode mode) {
+        return mode == FusionMode.BASE ? BaseFusion.name(headName, bodyName) : name(headName, bodyName);
     }
 
     /**

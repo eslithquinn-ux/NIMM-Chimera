@@ -3,6 +3,33 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.0
+
+Es, 2026-12-28: "make the Basic Fusion the one which replaced the old project fusion mod exactly how project fusion
+worked", after a player's bug report (patchy colours, lost abilities and types, lost shiny, endless "loading").
+
+- **Base Fusion follows Project Fusion's rules** (`fusion/BaseFusion.java`, MIT, written from scratch):
+  - The **body goes on living**. Level and progress to the next one, IVs (also hyper trained), EVs, moves, friendship,
+    ball, Tera type, cosmetic and held item come from the body. The head's moves go to the bench.
+  - **Stats:** `2 * strong / 3 + weak / 3` (each rounded down, at least 1). The head is strong in HP, Sp. Atk and
+    Sp. Def, the body in Attack, Defence and Speed.
+  - **Types:** head's first (Flying for a Normal/Flying head), then the body's second or only one.
+  - **Name:** first half of the head's, last half of the body's, six letters each at most.
+  - **Ability and nature** are picked, the body's are preselected. Wonder Guard comes with 1 HP, also in battle.
+  - **Shiny or alpha** if one of the two is. Healed after fusing.
+  - **Separating** shares the experience earned together, half each, an odd point goes to the body.
+  - **Different on purpose:** gender stays the head's (the look needs it); if only the head holds an item, the fusion
+    keeps it; third types (Soul, Glitch) stay; megas, Soulbond and evolving work as in every tier.
+  - Chimera and Chaos Fusions keep their own rules.
+- **Cleaner colours** (`client/texture/BasePalette.java`, `ModelTexels.java`): the body's colours are grouped by the
+  area they cover on the model, not by their number in the picture, and each group takes a head colour of similar
+  brightness and share. No more patches. About 7 ms per texture, once, then cached. Same style as Project Fusion's,
+  not pixel for pixel. Mean colour distance to it on 8 pairs: 0.156 before, 0.029 now.
+- **No endless "loading":** the Lab asks again every 1.2 s, six times at most, then says that the server didn't answer.
+- **Alpha survives separating** in every tier (Cobblemon's `Pokemon.loadFromNBT` forgets it, `FusionData.load` adds it).
+- **Cosmetic items** are no longer doubled or lost when separating.
+- **Project Fusion's fusions** are converted with everything they had, see [below](#replacing-project-fusion-v040).
+
 ## What's new in v0.9.1
 
 - **Minecraft's normal font** in every Chimera screen (Es, 2026-12-27: "change the chimera UI font to something better
@@ -23,7 +50,7 @@ For normal use, the [README](README.md) is enough.
   area (greys count 0.6, so Lucario reads as blue but Umbreon as black) and the base's n-th material takes the
   donor's n-th, every shade keeping its place on the dark-to-light ramp. Small strongly coloured spots (eyes, gems,
   under 1.5 %) take the donor's most saturated spot. Near-black outlines and near-white shines stay. Base Fusions
-  keep Project Fusion's brightness palette. Cached like every fusion texture (key prefix `role|`).
+  have their own colours (v0.10.0). Cached like every fusion texture (key prefix `role|`).
 - **Signature feature first:** in a Chimera Fusion the donor's biggest part that fits (crown, back decoration or
   tail, by cube volume, `FusionGraft.signature`) is always expressed first (`ChimeraGenome.expression(majors, first)`),
   so even a Common one shows it. Rarity still decides how many more parts come.
@@ -104,7 +131,7 @@ Es's tiers (2026-12-25). Every tier uses a **Donor** and a **Base** (no more "He
 
 | Tier | What it does | Price band |
 |---|---|---|
-| **Base Fusion** | Exactly like Project Fusion: the base's own model, shape and animations, painted in the donor's colours. Nothing grafted, works with every model. | 0 .. 100,000 |
+| **Base Fusion** | Works like Project Fusion (rules in [v0.10.0](#whats-new-in-v0100)): the base's own model, shape and animations, painted in the donor's colours. Nothing grafted, works with every model. | 0 .. 100,000 |
 | **Chimera Fusion** | The Infinite Fusion look ("Darkzor"): the base keeps its **whole form** (model, skeleton, animations), takes the donor's colours, and the donor's **features grow onto it**: horns, ears, hair, manes, crests on its own head; wings, spikes, fins on its back; the donor's tail. Each feature keeps its spot on the skull, stretched to the base's skull and sized to its head. The genome decides how many (Common 1 .. Legendary all). The base's own feature of the same kind (its horns, its ears) makes room. Works with almost every pair; a pair where nothing fits is still the base in the donor's colours. | 100,000 .. 500,000 |
 | **Chaos Fusion** | Anything goes: the donor's head, tail, arms & legs, every kind of extra part, and **horns, ears, hair, crests as their own genes** (so the donor's horns can sit on the base's own head). The donor's whole head and single head features exclude each other (the head brings its own). **+10 % base stats** (`chaosStatBonusPercent` in `config/nimm_chimera.json`, on top of `statBonusPercent`; synced to players, used in battles and the summary). | 500,000 .. 1,000,000 |
 
@@ -228,8 +255,8 @@ Pokémon caught in Project Fusion's Fusion Ball show the Chimera Ball once PF is
 Remove the Project Fusion jar and add Chimera. Everything happens when chunks and players load, so nothing scans the
 world and there's no lag spike:
 
-- **PF fusions** in a player's party and PCs become **Chimera Head/Body fusions** when they log in (same slot, same
-  level, nickname, moves, friendship, held item, ball and id).
+- **PF fusions** in a player's party and PCs become **Base Fusions** when they log in. Since v0.10.0 everything stays:
+  slot, id, level, nickname, moves, friendship, item, ball, IVs, EVs, ability, nature, types, stats, shiny, alpha.
 - **PF Fusers become Chimera Labs** on the same spot, facing the same way. Pokémon inside go to the owner's **PC**
   (also while they're offline). A finished fusion comes back once; otherwise head and body. Each one is removed
   from the machine as soon as it's in the PC, so nothing is copied or lost. If the PC is full or the owner unknown,
@@ -241,6 +268,20 @@ world and there's no lag spike:
 - Wild fusion spawns, ores, liquids, genomes and the Geneticist villager are gone (villagers become jobless).
 - With Project Fusion still installed, none of this runs, so both can sit in a test pack.
 - **Before the switch:** back up the world and try it on a copy first.
+
+### Repairing fusions converted before v0.10.0
+
+Older versions dropped ability, nature, types and the shiny or alpha look of one part, and averaged IVs and EVs.
+
+- **Without a backup:** at the first login shiny, alpha and better IVs and EVs come back from the two saved parts. The
+  ability, nature and types picked in Project Fusion were not saved, so they can't.
+- **With a backup** (`compat/pf/PfRestore.java`): put the world's `pokemon` folder from before the switch in the
+  server's main folder. Its name has to start with `old-pokemon`. It is read once at the start, in the background.
+  At login each fusion is matched by its id and restored, 3 per step in spare time. Levels, training and moves since
+  then stay. A head that was already separated gets back the item it held.
+- Every fusion is repaired once (saved with the world), so nothing can be doubled. The replaced versions are kept in
+  `old-pokemon.../replaced`. Fusions changed since the backup (fused anew) stay as they are, with a line in the log.
+- The folder can go once everybody has joined.
 
 ## Megas, Soulbond, typing and evolution on fusions (v0.3.1, v0.7.0)
 
@@ -384,6 +425,13 @@ layer picture. With 40 fusions and about 190 particles on screen: server tick ab
 render-thread samples, nearly all of it drawing the grafted parts (as before); the particle code was in 1 to 3 of
 about 3,250 samples.
 
+**Base Fusion rules, colours and repair (v0.10.0):** test server with the whole Nimmerland pack (slow cloud machine,
+so compare, don't read the numbers as your server's). 80 normal Pokémon out: median tick 24.7 ms. 80 Base Fusions of
+the same species: 22.8 ms, so no difference beyond the usual noise. Asking a fusion for a stat takes 0.3 µs.
+Converting an old fusion takes 1.5 to 3 ms, once. The backup folder is read in the background (15 files: 3 to 7 ms) and
+repaired 3 fusions per step at login. On the client a texture takes about 7 ms, once per pair, and drawing a Base
+Fusion costs the same as its body. The Lab's retry sends at most six small messages.
+
 **Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
 It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
 Cobblemon itself keeps asking every Pokémon for its types, name, stats and evolutions (evolutions once a second for
@@ -480,6 +528,15 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **0.9.1, 2026-12-27 (same cloud test client, 1920x1080, GUI scale 3):** Lab with Ceruledge, Scizor, Lucario,
   Charizard shot before and after: corners closed, all text in the normal font, nothing runs past its box. Only
   drawing changed (no new per-frame work, no server code), so the server-side lag check is unchanged from 0.9.0.
+- **0.10.0, 2026-12-28:** ten fusions made by the real Project Fusion on a test server (Smeargle, Kyogre, Charizard,
+  Lucario, Snorlax, Shedinja, Garchomp, Gardevoir, Tyranitar, Ditto as bodies), compared field by field: level, IVs,
+  EVs, stats, types, name, ability, nature, shiny, alpha, moves, item, ball. Converting: 0 differences. A Base Fusion of
+  the same two parts in the Lab: 0 differences. Separating: 10 of 10 right, with the heads' items. Fusions converted by
+  0.9.1 and repaired from the backup folder: 0 differences, nothing given twice on a second login. In the full
+  Nimmerland client ten Base Fusions were looked at: no patches, details keep their own colour.
+  Ten Base Fusions in wild battles: Showdown gets the same HP and stats, the right ability, and 1 HP for the one with
+  Wonder Guard. `./gradlew build`: 33 tests pass. Not looked at in this version: the "no answer" message on the Lab
+  screen, two players at once.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.

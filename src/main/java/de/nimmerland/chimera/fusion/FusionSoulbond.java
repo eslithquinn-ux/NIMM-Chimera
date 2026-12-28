@@ -111,7 +111,8 @@ public final class FusionSoulbond {
         } else {
             body = soulbondForm(body.getSpecies());
         }
-        return head != null && body != null ? FusionShowdown.speciesId(head, body) : null;
+        return head != null && body != null ? FusionShowdown.speciesId(head, body) + FusionShowdown.modeSuffix(fused)
+                : null;
     }
 
     /** Transforms the right part and gives the fusion the Dreambound ability. True if it really changed. */

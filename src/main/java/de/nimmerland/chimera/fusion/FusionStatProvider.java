@@ -15,6 +15,7 @@ import com.cobblemon.mod.common.pokemon.EVs;
 import com.cobblemon.mod.common.pokemon.FormData;
 import com.cobblemon.mod.common.pokemon.IVs;
 import com.cobblemon.mod.common.pokemon.Pokemon;
+import de.nimmerland.chimera.genetics.FusionMode;
 import com.cobblemon.mod.common.pokemon.Species;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -51,14 +52,17 @@ public class FusionStatProvider implements StatProvider {
         }
 
         // Misma fórmula que Cobblemon (la de los juegos), cambiando solo el stat base
-        int base = FusionCalculator.baseStat(head, body, stat,
-                FusionConfig.statBonusPercent(FusionAspects.modeOf(pokemon.getAspects())));
+        FusionMode mode = FusionAspects.modeOf(pokemon.getAspects());
+        int base = FusionCalculator.baseStat(head, body, stat, FusionConfig.statBonusPercent(mode), mode);
         int iv = pokemon.getIvs().getEffectiveBattleIV(stat);
         int ev = pokemon.getEvs().getOrDefault(stat);
         int level = pokemon.getLevel();
 
         int scaled = (2 * base + iv + ev / 4) * level / 100;
         if (stat == Stats.HP) {
+            if (mode == FusionMode.BASE && BaseFusion.oneHp(pokemon)) {
+                return 1;
+            }
             return scaled + level + 10;
         }
         return pokemon.getEffectiveNature().modifyStat(stat, scaled + 5);

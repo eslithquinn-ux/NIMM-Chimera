@@ -8,6 +8,7 @@ package de.nimmerland.chimera.fusion;
 import de.nimmerland.chimera.genetics.ChimeraGenome;
 import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
 
+import com.cobblemon.mod.common.api.mark.Mark;
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.cobblemon.mod.common.pokemon.FormData;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -127,12 +128,28 @@ public final class FusionData {
         return aspects;
     }
 
+    /**
+     * Chimera: a saved Pokémon. Cobblemon's own loadFromNBT forgets that it was an alpha (it saves "Alpha" but doesn't
+     * read it back this way), so separated alphas came out as normal ones.
+     */
+    public static Pokemon load(RegistryAccess registryAccess, CompoundTag tag) {
+        Pokemon pokemon = Pokemon.Companion.loadFromNBT(registryAccess, tag);
+        if (tag.getBoolean("Alpha") && !pokemon.isAlpha()) {
+            Mark mark = pokemon.getActiveMark();
+            pokemon.setAlpha(true);
+            if (mark != null) {
+                pokemon.setActiveMark(mark); // setAlpha shows the alpha mark; the player may have picked another
+            }
+        }
+        return pokemon;
+    }
+
     public static Pokemon readHead(Pokemon visible, RegistryAccess registryAccess) {
-        return Pokemon.Companion.loadFromNBT(registryAccess, data(visible).getCompound(HEAD));
+        return load(registryAccess, data(visible).getCompound(HEAD));
     }
 
     public static Pokemon readBody(Pokemon visible, RegistryAccess registryAccess) {
-        return Pokemon.Companion.loadFromNBT(registryAccess, data(visible).getCompound(BODY));
+        return load(registryAccess, data(visible).getCompound(BODY));
     }
 
     /**
@@ -282,6 +299,12 @@ public final class FusionData {
     /** Guarda la experiencia con la que nace la fusión, para saber al separarla cuánta ha ganado. */
     public static void markStartExperience(Pokemon visible) {
         data(visible).putInt(START_EXPERIENCE, visible.getExperience());
+        visible.onChange(null);
+    }
+
+    /** Chimera: the same with a given value (a converted fusion that had already earned some). */
+    public static void setStartExperience(Pokemon visible, int experience) {
+        data(visible).putInt(START_EXPERIENCE, experience);
         visible.onChange(null);
     }
 
