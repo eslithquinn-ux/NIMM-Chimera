@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.9.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.1-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -24,11 +24,20 @@ Fuse two of your Pokémon into a new one, with its own look, types, stats and na
 
 | Tier | What you get | Price |
 |---|---|---|
-| **Base Fusion** | The base in the donor's colours | up to 100,000 |
+| **Base Fusion** | Works like the old Project Fusion: the base in the donor's colours, and the base goes on living | up to 100,000 |
 | **Chimera Fusion** | The base in the donor's colours, swapped colour for colour (its main colour takes the donor's main colour), and the donor's most striking part always grows on it, plus more horns, ears, wings or tail | 100,000 to 500,000 |
 | **Chaos Fusion** | Anything goes, even the donor's head, arms and legs. 10 % better base stats. | 500,000 to 1,000,000 |
 
 Stronger, rarer and shiny Pokémon cost more. Every pair has a fixed rarity from Common to Legendary, which decides how many parts the donor gives.
+
+### Base Fusion, the Project Fusion way
+
+- **The base goes on living.** Its level, IVs, EVs, moves, friendship, ball and held item stay. The donor's moves go to the bench.
+- **Stats:** two thirds of the donor's HP, Sp. Atk and Sp. Def with one third of the base's, and the other way round for Attack, Defence and Speed.
+- **Types:** the first from the donor, the second from the base. You can change them in the Lab.
+- **Ability and nature:** you pick whose it keeps. At first the base's are picked.
+- **Shiny or alpha** if one of the two is.
+- **Separating** gives both back. They share the experience the fusion earned.
 
 ## Good to know
 
@@ -60,6 +69,8 @@ Search **fusion** in EMI or JEI to see everything.
 You can change the prices in `config/nimm_chimera_prices.json` (`corruptedSeparate` is the MissingNo. split price). Which species corrupt their fusions is `corruptorSpecies` in `config/nimm_chimera.json` (default: MissingNo.).
 
 **Coming from Project Fusion?** Back up the world and try it on a copy first. Then remove the Project Fusion jar and add Chimera. Fusions, machines and items are converted by themselves when players and chunks load. [What happens to what](TECHNICAL.md#replacing-project-fusion-v040)
+
+**Did an older Chimera version already convert them?** Fusions get their shiny or alpha look and their better IVs and EVs back by themselves. To get everything else back too (ability, nature, types), take the `pokemon` folder out of a world backup from **before** the switch and put it in the server's main folder as `old-pokemon`. Start the server. Each player's fusions are repaired once, when the player joins. If someone separated an old fusion or fused it anew since then, they get a copy of it in their PC.
 
 ## Credits and licence
 

@@ -54,6 +54,16 @@ public record FusionBody(String species, Set<String> aspects) {
         return new FusionBody(species, aspects);
     }
 
+    /** Chimera: the same body in its normal colours (a Base Fusion takes its shiny colours from the head). */
+    public FusionBody notShiny() {
+        if (!aspects.contains(SHINY)) {
+            return this;
+        }
+        Set<String> plain = new TreeSet<>(aspects);
+        plain.remove(SHINY);
+        return new FusionBody(species, plain);
+    }
+
     /** El resolver de la especie del cuerpo, o null si este cliente no la conoce. */
     public VaryingRenderableResolver resolver() {
         Map<ResourceLocation, VaryingRenderableResolver> resolvers = VaryingModelRepository.INSTANCE.getVariations();

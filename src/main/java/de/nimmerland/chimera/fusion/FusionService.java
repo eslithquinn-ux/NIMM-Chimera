@@ -133,6 +133,7 @@ public final class FusionService {
 
         double healthRatio = (double) fused.getCurrentHealth() / fused.getMaxHealth();
         giveFusionExperience(fused, parts);
+        BaseFusion.carryCosmetic(fused, parts.head(), parts.body());
         applyHealthRatio(head, healthRatio);
         applyHealthRatio(body, healthRatio);
         // Lo desbloqueado como fusión vuelve a cada parte, y combine lo pasa a la fusión nueva
@@ -177,8 +178,11 @@ public final class FusionService {
         if (experienceGained > 0) {
             // Sin jugador: no están en el equipo, y addExperienceWithPlayer manda al cliente la animación de
             // experiencia de un Pokémon que no conoce
-            parts.head().addExperience(EXPERIENCE_SOURCE, experienceGained);
-            parts.body().addExperience(EXPERIENCE_SOURCE, experienceGained);
+            boolean shared = BaseFusion.followsBody(fused);
+            parts.head().addExperience(EXPERIENCE_SOURCE, shared ? BaseFusion.headShare(experienceGained)
+                    : experienceGained);
+            parts.body().addExperience(EXPERIENCE_SOURCE, shared ? BaseFusion.bodyShare(experienceGained)
+                    : experienceGained);
         }
     }
 
@@ -215,14 +219,22 @@ public final class FusionService {
             returnToPlayer(player, bodyItem);
         } else if (headItem.isEmpty() != bodyItem.isEmpty()) {
             kept = headItem.isEmpty() ? bodyItem : headItem;
+        } else if (options.mode() == FusionMode.BASE) {
+            // Base Fusion: the body goes on living and keeps its item (nothing to return if both hands are empty)
+            kept = bodyItem;
+            returnToPlayer(player, headItem);
         } else {
             kept = ItemStack.EMPTY;
             returnToPlayer(player, headItem);
             returnToPlayer(player, bodyItem);
         }
 
-        makeFusion(player.registryAccess(), head, body, natureFromBody, abilityFromBody);
+        makeFusion(player.registryAccess(), head, body, natureFromBody, abilityFromBody,
+                options.mode());
         applyOptions(head, options);
+        if (options.mode() == FusionMode.BASE) {
+            head.heal();
+        }
 
         // El objeto, ya con las copias guardadas, y la forma que le dé (las megas las vuelve a poner quien llama)
         if (!kept.isEmpty()) {
@@ -243,6 +255,9 @@ public final class FusionService {
             ChimeraGenomeStorage.write(options.genome(), fusion);
         }
         ChimeraOptions.write(fusion, options.mode(), options.types());
+        if (options.mode() == FusionMode.BASE) {
+            BaseFusion.markRules(fusion);
+        }
         fusion.onChange(null);
         fusion.updateAspects();
     }
@@ -258,6 +273,12 @@ public final class FusionService {
      */
     public static void makeFusion(RegistryAccess registryAccess, Pokemon head, Pokemon body,
                                   boolean natureFromBody, boolean abilityFromBody) {
+        makeFusion(registryAccess, head, body, natureFromBody, abilityFromBody, FusionMode.CHAOS);
+    }
+
+    /** Chimera: a Base Fusion goes on as its body (BaseFusion), the other tiers as the average of both parts. */
+    public static void makeFusion(RegistryAccess registryAccess, Pokemon head, Pokemon body,
+                                  boolean natureFromBody, boolean abilityFromBody, FusionMode mode) {
         double healthRatio = (double) head.getCurrentHealth() / head.getMaxHealth();
         // Evoluciones ya desbloqueadas (Cable Link, objetos): se pasan a la fusión al final
         List<Evolution> headUnlocked = FusionEvolutions.unlocked(head);
@@ -270,14 +291,22 @@ public final class FusionService {
         head.getEvolutionProxy().server().clear();
 
         // Lo que la cabeza podía recordar antes de cambiar de nivel: la media puede bajarle el nivel
-        Set<MoveTemplate> headMovesBefore = head.getAllAccessibleMoves();
+        Set<MoveTemplate> headMovesBefore = new LinkedHashSet<>(head.getAllAccessibleMoves());
 
-        applyAverages(head, body);
+        if (mode == FusionMode.BASE) {
+            headMovesBefore.addAll(FusionMoves.templates(head.getMoveSet()));
+            BaseFusion.inheritLooks(head, head, body);
+            BaseFusion.continueAs(head, body);
+        } else {
+            applyAverages(head, body);
+        }
         FusionData.markStartExperience(head);
         addMovesToBench(head, headMovesBefore, body);
 
         if (natureFromBody) {
             head.setNature(body.getNature());
+            // A minted nature hides the real one: it comes from the same Pokémon
+            head.setMintedNature(body.getMintedNature());
         }
         if (abilityFromBody) {
             // Forzada: si no, Cobblemon la cambiaría por una de la especie de la cabeza en cuanto pudiera
@@ -377,6 +406,13 @@ public final class FusionService {
         Pokemon body = parts.body();
         int experienceGained = FusionData.experienceGained(fused);
 
+        BaseFusion.carryCosmetic(fused, head, body);
+        boolean shared = BaseFusion.followsBody(fused);
+        // An item a part still holds from before it was fused (converted Project Fusion heads) stays with it, unless
+        // the fusion's own item goes to the same part: then it goes to the player
+        ItemStack headItem = takeItem(head);
+        ItemStack bodyItem = takeItem(body);
+
         // Los dos salen con el % de vida de la fusión (si no, fusionar y separar curaría gratis)
         double healthRatio = (double) fused.getCurrentHealth() / fused.getMaxHealth();
         applyHealthRatio(head, healthRatio);
@@ -402,6 +438,9 @@ public final class FusionService {
             returnToPlayer(player, item);
         }
 
+        giveBack(player, head, headItem);
+        giveBack(player, body, bodyItem);
+
         // El cuerpo se coloca ANTES de quitar la fusión: si no hubiera sitio, la fusión se queda como estaba en vez
         // de perderse el cuerpo. Si el equipo está lleno, Cobblemon lo manda al PC (y avisa al jugador)
         PlayerPartyStore party = Cobblemon.INSTANCE.getStorage().getParty(player);
@@ -417,8 +456,10 @@ public final class FusionService {
         // Cada parte recibe toda la experiencia ganada como fusión. Se da después de colocarlos para que
         // Cobblemon haga lo normal al subir de nivel: avisar al jugador, aprender movimientos, evoluciones...
         if (experienceGained > 0) {
-            head.addExperienceWithPlayer(player, EXPERIENCE_SOURCE, experienceGained);
-            body.addExperienceWithPlayer(player, EXPERIENCE_SOURCE, experienceGained);
+            head.addExperienceWithPlayer(player, EXPERIENCE_SOURCE, shared ? BaseFusion.headShare(experienceGained)
+                    : experienceGained);
+            body.addExperienceWithPlayer(player, EXPERIENCE_SOURCE, shared ? BaseFusion.bodyShare(experienceGained)
+                    : experienceGained);
         }
 
         Chimera.LOGGER.info("{} ha desfusionado {} + {}",
@@ -499,6 +540,17 @@ public final class FusionService {
             }
         }
         return 0;
+    }
+
+    private static void giveBack(ServerPlayer player, Pokemon part, ItemStack item) {
+        if (item.isEmpty()) {
+            return;
+        }
+        if (part.heldItem().isEmpty()) {
+            part.swapHeldItem(item, false, true);
+        } else {
+            returnToPlayer(player, item);
+        }
     }
 
     private static void returnToPlayer(ServerPlayer player, ItemStack item) {

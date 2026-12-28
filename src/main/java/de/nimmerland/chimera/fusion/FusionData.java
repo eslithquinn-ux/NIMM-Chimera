@@ -8,6 +8,7 @@ package de.nimmerland.chimera.fusion;
 import de.nimmerland.chimera.genetics.ChimeraGenome;
 import de.nimmerland.chimera.genetics.ChimeraGenomeStorage;
 
+import com.cobblemon.mod.common.api.mark.Mark;
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.cobblemon.mod.common.pokemon.FormData;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -21,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Lee y escribe los datos de fusión dentro del Pokémon visible.
@@ -127,12 +129,28 @@ public final class FusionData {
         return aspects;
     }
 
+    /**
+     * Chimera: a saved Pokémon. Cobblemon's own loadFromNBT forgets that it was an alpha (it saves "Alpha" but doesn't
+     * read it back this way), so separated alphas came out as normal ones.
+     */
+    public static Pokemon load(RegistryAccess registryAccess, CompoundTag tag) {
+        Pokemon pokemon = Pokemon.Companion.loadFromNBT(registryAccess, tag);
+        if (tag.getBoolean("Alpha") && !pokemon.isAlpha()) {
+            Mark mark = pokemon.getActiveMark();
+            pokemon.setAlpha(true);
+            if (mark != null) {
+                pokemon.setActiveMark(mark); // setAlpha shows the alpha mark; the player may have picked another
+            }
+        }
+        return pokemon;
+    }
+
     public static Pokemon readHead(Pokemon visible, RegistryAccess registryAccess) {
-        return Pokemon.Companion.loadFromNBT(registryAccess, data(visible).getCompound(HEAD));
+        return load(registryAccess, data(visible).getCompound(HEAD));
     }
 
     public static Pokemon readBody(Pokemon visible, RegistryAccess registryAccess) {
-        return Pokemon.Companion.loadFromNBT(registryAccess, data(visible).getCompound(BODY));
+        return load(registryAccess, data(visible).getCompound(BODY));
     }
 
     /**
@@ -285,6 +303,12 @@ public final class FusionData {
         visible.onChange(null);
     }
 
+    /** Chimera: the same with a given value (a converted fusion that had already earned some). */
+    public static void setStartExperience(Pokemon visible, int experience) {
+        data(visible).putInt(START_EXPERIENCE, experience);
+        visible.onChange(null);
+    }
+
     /** Experiencia ganada como fusión (0 en fusiones antiguas que no guardaban el dato). */
     public static int experienceGained(Pokemon visible) {
         CompoundTag data = data(visible);
@@ -370,6 +394,16 @@ public final class FusionData {
     public static String[] partSpeciesIds(Pokemon visible) {
         CompoundTag data = visible.getPersistentData().getCompound(KEY);
         return new String[] {data.getString(HEAD_SPECIES), data.getString(BODY_SPECIES)};
+    }
+
+    /** Chimera: the ids of the two saved parts (null for a part saved without one). */
+    public static UUID[] partIds(Pokemon visible) {
+        CompoundTag data = data(visible);
+        return new UUID[] {idOf(data.getCompound(HEAD)), idOf(data.getCompound(BODY))};
+    }
+
+    private static UUID idOf(CompoundTag part) {
+        return part.hasUUID("UUID") ? part.getUUID("UUID") : null;
     }
 
     /** True while {@link #signature} would give the same references again; allocates nothing. */

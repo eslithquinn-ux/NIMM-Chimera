@@ -5,6 +5,7 @@
  */
 package de.nimmerland.chimera.fusion;
 
+import de.nimmerland.chimera.genetics.ChimeraOptions;
 import de.nimmerland.chimera.Chimera;
 import com.cobblemon.mod.common.CobblemonSounds;
 import com.cobblemon.mod.common.api.Priority;
@@ -233,6 +234,7 @@ public final class FusionEvolutions {
     private static Component fusionName(Pokemon fusion) {
         FormData head = FusionData.headForm(fusion);
         FormData body = FusionData.bodyForm(fusion);
-        return Component.literal(FusionCalculator.name(head.getSpecies().getName(), body.getSpecies().getName()));
+        return Component.literal(FusionCalculator.name(head.getSpecies().getName(), body.getSpecies().getName(),
+                ChimeraOptions.mode(fusion)));
     }
 }

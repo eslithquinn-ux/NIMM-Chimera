@@ -3,6 +3,7 @@
  */
 package de.nimmerland.chimera.fusion;
 
+import de.nimmerland.chimera.Chimera;
 import com.cobblemon.mod.common.api.types.ElementalType;
 import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -171,7 +172,7 @@ public final class FusionStation {
             return 0;
         }
         int total = 0;
-        for (int stat : FusionSelection.preview(player, head, body).baseStats()) {
+        for (int stat : FusionSelection.preview(player, head, body, mode).baseStats()) {
             total += stat;
         }
         return FusionPrice.fuse(head, body, total, mode, genome);
@@ -205,26 +206,41 @@ public final class FusionStation {
 
     // ---- Preview ----
 
+    /**
+     * The client asks again if no answer comes (FusionStationScreen.tick), so a request dropped by the rate limit is
+     * only late. A pair that is gone gets the party as it is now; a pair that fails is written to the log.
+     */
     public static void handlePreview(ServerPlayer player, StationPreviewRequestPayload request) {
         if (!OPEN.containsKey(player.getUUID()) || !allowPreview(player)) {
             return;
         }
+        try {
+            answerPreview(player, request);
+        } catch (RuntimeException e) {
+            Chimera.LOGGER.error("Chimera: couldn't make the Lab preview of {} + {} for {}", request.headId(),
+                    request.bodyId(), player.getName().getString(), e);
+        }
+    }
+
+    private static void answerPreview(ServerPlayer player, StationPreviewRequestPayload request) {
         Pair pair = resolve(player, request.headId(), request.bodyId(), request.refuse(), request.swapped(), true);
         if (pair == null) {
+            refresh(player);
             return;
         }
         FusionPreview base = FusionSelection.preview(player, pair.head, pair.body);
-        // Head/Body look: the body in the head's colours (see FusionAspects.COLOUR_MODE)
-        java.util.Set<String> colourAspects = new HashSet<>(base.model().getAspects());
-        colourAspects.add(FusionAspects.COLOUR_MODE);
-        FusionPreview preview = new FusionPreview(base.name(), base.types(), base.level(), base.baseStats(),
-                new RenderablePokemon(base.model().getSpecies(), colourAspects, ItemStack.EMPTY), base.discovered());
+        // Base Fusion: its own rules (BaseFusion) and the body in the head's colours (FusionAspects.COLOUR_MODE)
+        boolean corrupts = FusionCorruption.corrupts(pair.head, pair.body);
+        FusionPreview preview = corrupts ? base
+                : FusionSelection.preview(player, pair.head, pair.body, FusionMode.BASE);
         ChimeraGenome genome = genomeFor(player, pair.head, pair.body);
         java.util.Set<String> aspects = new HashSet<>(base.model().getAspects());
         genome.addAspects(aspects);
-        if (FusionCorruption.corrupts(pair.head, pair.body)) {
+        if (corrupts) {
             // The Lab locks the tier to Chaos and shows the corrupted look and name
             aspects.add(FusionCorruption.ASPECT);
+            java.util.Set<String> colourAspects = new HashSet<>(base.model().getAspects());
+            colourAspects.add(FusionAspects.COLOUR_MODE);
             colourAspects.add(FusionCorruption.ASPECT);
             net.minecraft.network.chat.Component name = net.minecraft.network.chat.Component.literal(
                     FusionCorruption.scramble(base.name().getString(), genome.seed()));
@@ -232,12 +248,11 @@ public final class FusionStation {
                     new RenderablePokemon(preview.model().getSpecies(), colourAspects, ItemStack.EMPTY),
                     preview.discovered());
         }
-        FusionPreview chimera = new FusionPreview(preview.name(), preview.types(), preview.level(),
-                preview.baseStats(),
-                new RenderablePokemon(preview.model().getSpecies(), aspects, ItemStack.EMPTY), preview.discovered());
+        FusionPreview chimera = new FusionPreview(corrupts ? preview.name() : base.name(), base.types(), base.level(),
+                base.baseStats(),
+                new RenderablePokemon(base.model().getSpecies(), aspects, ItemStack.EMPTY), base.discovered());
         List<String> allowed = new ArrayList<>();
-        List<ElementalType> glitch = FusionCorruption.corrupts(pair.head, pair.body)
-                ? FusionCorruption.glitchOnly() : null;
+        List<ElementalType> glitch = corrupts ? FusionCorruption.glitchOnly() : null;
         if (glitch != null) {
             // MissingNo.: always pure Glitch (Es), so the Lab shows that and offers no typing to pick
             List<net.minecraft.network.chat.Component> typeNames = List.of(glitch.get(0).getDisplayName());
@@ -266,7 +281,7 @@ public final class FusionStation {
     private static boolean allowPreview(ServerPlayer player) {
         long now = player.serverLevel().getGameTime();
         long[] window = PREVIEW_WINDOW.computeIfAbsent(player.getUUID(), id -> new long[]{now, 0});
-        if (now - window[0] >= 20) {
+        if (now - window[0] >= 20 || now < window[0]) {
             window[0] = now;
             window[1] = 0;
         }

@@ -587,8 +587,16 @@ public final class FusionGraft {
 
     private static ResourceLocation plainBodyTexture(ResourceLocation name, PosableState state) {
         FusionBody colour = colourBody(name, state);
+        if (colour != null && state.getCurrentAspects().contains(FusionAspects.COLOUR_MODE)) {
+            // Base Fusion, like Project Fusion: the body in its normal colours is the canvas, the paint comes from
+            // the head, and from the shiny head if the fusion is shiny
+            FusionBody plain = colour.notShiny();
+            return FusionTextures.baseFusion(plain.resolver().getTexture(plain.state()),
+                    () -> plain.resolver().getPoser(plain.state()), colourHeadTexture(name, state, colour),
+                    () -> VaryingModelRepository.INSTANCE.getVariations().get(name).getPoser(textureState));
+        }
         if (colour != null) {
-            // Project Fusion style: the body as it is, repainted in the head's colours
+            // A Chimera Fusion that can't grow anything: the body as it is, repainted in the head's colours
             return FusionTextures.recolored(colour.resolver().getTexture(colour.state()),
                     colourHeadTexture(name, state, colour), byRole(state));
         }

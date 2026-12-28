@@ -7,6 +7,7 @@ package de.nimmerland.chimera.client.texture;
 
 import de.nimmerland.chimera.Chimera;
 import com.cobblemon.mod.common.client.render.VaryingRenderableResolver;
+import com.cobblemon.mod.common.client.render.models.blockbench.PosableModel;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -20,6 +21,8 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 /**
  * Texturas de las fusiones, generadas en memoria la primera vez que se pintan (solo cliente, hilo de render).
@@ -131,7 +134,9 @@ public final class FusionTextures {
 
         ResourceLocation result = target;
         try {
-            result = generate(target, palette, byRole);
+            result = generate(target, palette, (targetImage, paletteImage) -> byRole
+                    ? RolePalette.recolor(pixels(targetImage), pixels(paletteImage))
+                    : FusionPalette.recolor(pixels(targetImage), pixels(paletteImage)));
         } catch (Exception e) {
             // Mejor una fusión con sus colores originales que un crash al pintar
             Chimera.LOGGER.warn("No se pudo generar la textura de fusión {}", key, e);
@@ -140,6 +145,36 @@ public final class FusionTextures {
         RECOLORED.put(key, result);
         return result;
     }
+
+    /**
+     * Base Fusion (Es, 2026-12-28: "exactly how Project Fusion worked"): the body's texture with whole areas in the
+     * head's colours (BasePalette). The models say which pixels are really seen (ModelTexels). Made once, cached.
+     */
+    public static ResourceLocation baseFusion(ResourceLocation body, Supplier<PosableModel> bodyModel,
+                                              ResourceLocation head, Supplier<PosableModel> headModel) {
+        BaseKey baseKey = new BaseKey(body, head);
+        String key = BASE_KEYS.computeIfAbsent(baseKey, k -> "base|" + k.body() + "|" + k.head());
+        ResourceLocation cached = RECOLORED.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        ResourceLocation result = body;
+        try {
+            result = generate(body, head, (bodyImage, headImage) -> BasePalette.recolor(
+                    pixels(bodyImage), ModelTexels.of(bodyModel.get(), bodyImage.getWidth(), bodyImage.getHeight()),
+                    pixels(headImage), ModelTexels.of(headModel.get(), headImage.getWidth(), headImage.getHeight())));
+        } catch (Exception e) {
+            Chimera.LOGGER.warn("Chimera: couldn't make the Base Fusion texture {}", key, e);
+        }
+        RECOLORED.put(key, result);
+        return result;
+    }
+
+    private record BaseKey(ResourceLocation body, ResourceLocation head) {
+    }
+
+    /** The cache keys of Base Fusions, so drawing one makes no new strings. */
+    private static final Map<BaseKey, String> BASE_KEYS = new HashMap<>();
 
     /**
      * Chimera: the texture corrupted by MissingNo. (see CorruptedPixels), made once per texture and seed and cached
@@ -275,14 +310,15 @@ public final class FusionTextures {
         de.nimmerland.chimera.client.FusionParticles.clear();
         FUSIONS.clear();
         RECOLORED.clear();
+        BASE_KEYS.clear();
     }
 
-    private static ResourceLocation generate(ResourceLocation target, ResourceLocation palette, boolean byRole)
+    private static ResourceLocation generate(ResourceLocation target, ResourceLocation palette,
+                                             BiFunction<NativeImage, NativeImage, int[]> recolour)
             throws IOException {
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
         try (NativeImage targetImage = read(resources, target); NativeImage paletteImage = read(resources, palette)) {
-            int[] recolored = byRole ? RolePalette.recolor(pixels(targetImage), pixels(paletteImage))
-                    : FusionPalette.recolor(pixels(targetImage), pixels(paletteImage));
+            int[] recolored = recolour.apply(targetImage, paletteImage);
 
             // La imagen pasa a ser de la DynamicTexture, que la libera al liberar la textura (no va en el try)
             int width = targetImage.getWidth();

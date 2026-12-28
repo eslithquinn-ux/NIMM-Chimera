@@ -27,6 +27,7 @@ import com.cobblemon.mod.common.pokemon.RenderablePokemon;
 import kotlin.Unit;
 import de.nimmerland.chimera.network.ModNetworking;
 import net.minecraft.network.chat.Component;
+import de.nimmerland.chimera.genetics.FusionMode;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -431,29 +432,41 @@ public final class FusionSelection {
     }
 
     static FusionPreview preview(ServerPlayer player, Pokemon head, Pokemon body) {
+        return preview(player, head, body, FusionMode.CHIMERA);
+    }
+
+    /** What the pair becomes in this tier (a Base Fusion has its own rules, see BaseFusion). */
+    static FusionPreview preview(ServerPlayer player, Pokemon head, Pokemon body, FusionMode mode) {
         FormData headForm = head.getForm();
         FormData bodyForm = body.getForm();
 
         List<Component> types = new ArrayList<>();
-        for (ElementalType type : FusionCalculator.withExtraTypes(FusionCalculator.types(headForm, bodyForm),
+        for (ElementalType type : FusionCalculator.withExtraTypes(FusionCalculator.types(headForm, bodyForm, mode),
                 headForm, bodyForm)) {
             types.add(type.getDisplayName());
         }
 
         List<Integer> baseStats = new ArrayList<>();
         for (Stat stat : FusionService.PERMANENT_STATS) {
-            baseStats.add(FusionCalculator.baseStat(headForm, bodyForm, stat, FusionConfig.statBonusPercent()));
+            baseStats.add(FusionCalculator.baseStat(headForm, bodyForm, stat, FusionConfig.statBonusPercent(), mode));
         }
 
         // Para el visor 3D: la cabeza con los aspects que tendrá como fusión (sin objeto: al fusionar vuelve al jugador)
         Set<String> aspects = new HashSet<>(head.getAspects());
         aspects.addAll(FusionAspects.fusionAspects(body.getSpecies(), body.getAspects()));
+        if (mode == FusionMode.BASE) {
+            aspects.add(FusionAspects.COLOUR_MODE);
+            if (body.getShiny()) {
+                aspects.add("shiny");
+            }
+        }
         RenderablePokemon model = new RenderablePokemon(head.getSpecies(), aspects, ItemStack.EMPTY);
 
         return new FusionPreview(
-                Component.literal(FusionCalculator.name(head.getSpecies().getName(), body.getSpecies().getName())),
+                Component.literal(FusionCalculator.name(head.getSpecies().getName(), body.getSpecies().getName(),
+                        mode)),
                 types,
-                (head.getLevel() + body.getLevel()) / 2,
+                mode == FusionMode.BASE ? body.getLevel() : (head.getLevel() + body.getLevel()) / 2,
                 baseStats,
                 model,
                 // Con las formas que tienen ahora: si una parte está en mega, la fusión saldrá en mega, que en el Fusion
