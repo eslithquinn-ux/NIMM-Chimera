@@ -134,9 +134,9 @@ public final class FusionTextures {
 
         ResourceLocation result = target;
         try {
-            result = generate(target, palette, (targetImage, paletteImage) -> byRole
-                    ? RolePalette.recolor(pixels(targetImage), pixels(paletteImage))
-                    : FusionPalette.recolor(pixels(targetImage), pixels(paletteImage)));
+            result = generate(target, palette, (targetColours, paletteColours) -> byRole
+                    ? RolePalette.recolor(targetColours.pixels(), paletteColours.pixels())
+                    : FusionPalette.recolor(targetColours.pixels(), paletteColours.pixels()));
         } catch (Exception e) {
             // Mejor una fusión con sus colores originales que un crash al pintar
             Chimera.LOGGER.warn("No se pudo generar la textura de fusión {}", key, e);
@@ -160,9 +160,8 @@ public final class FusionTextures {
         }
         ResourceLocation result = body;
         try {
-            result = generate(body, head, (bodyImage, headImage) -> BasePalette.recolor(
-                    pixels(bodyImage), ModelTexels.of(bodyModel.get(), bodyImage.getWidth(), bodyImage.getHeight()),
-                    pixels(headImage), ModelTexels.of(headModel.get(), headImage.getWidth(), headImage.getHeight())));
+            result = generate(body, head, (bodyColours, headColours) -> BasePalette.recolor(
+                    bodyColours.pixels(), bodyColours.use(bodyModel), headColours.pixels(), headColours.use(headModel)));
         } catch (Exception e) {
             Chimera.LOGGER.warn("Chimera: couldn't make the Base Fusion texture {}", key, e);
         }
@@ -314,11 +313,13 @@ public final class FusionTextures {
     }
 
     private static ResourceLocation generate(ResourceLocation target, ResourceLocation palette,
-                                             BiFunction<NativeImage, NativeImage, int[]> recolour)
+                                             BiFunction<PictureColours, PictureColours, int[]> recolour)
             throws IOException {
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
         try (NativeImage targetImage = read(resources, target); NativeImage paletteImage = read(resources, palette)) {
-            int[] recolored = recolour.apply(targetImage, paletteImage);
+            PictureColours before = PictureColours.of(resources, target, targetImage, pixels(targetImage));
+            int[] after = recolour.apply(before, PictureColours.of(resources, palette, paletteImage, pixels(paletteImage)));
+            int[] recolored = before.paint(pixels(targetImage), after);
 
             // La imagen pasa a ser de la DynamicTexture, que la libera al liberar la textura (no va en el try)
             int width = targetImage.getWidth();
@@ -333,7 +334,7 @@ public final class FusionTextures {
             Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
             GENERATED.add(id);
             // Es: particles and flames of a fusion take its colours; remember how this texture's colours changed
-            de.nimmerland.chimera.client.FusionParticles.remember(id, pixels(targetImage), recolored);
+            de.nimmerland.chimera.client.FusionParticles.remember(id, before.pixels(), after);
             return id;
         }
     }

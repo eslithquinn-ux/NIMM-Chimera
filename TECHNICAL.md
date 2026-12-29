@@ -3,6 +3,22 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.2
+
+Es, 2026-12-29: everything "should run on a toaster". Nimmermore now packs the pictures of its Pokémon tightly (every
+different piece only once), which halves the graphics memory they need.
+
+- **Fusions keep their colours** (`client/texture/PictureColours.java`): the palettes choose colours by how much of the
+  picture and the model each colour fills, and that is different in a packed picture. So Nimmermore puts the numbers of
+  the original beside it (`<picture>.png.colours`, one line per colour: ARGB, faces that show it, pixels), and Chimera
+  counts with those. Without that file a picture is counted as before. If a resource pack brings its own picture, the
+  numbers of another pack are ignored.
+- **No blur behind the album, the fusion viewer and the confirm screens:** the game's blur took longer than everything
+  else on them. The world behind is still darkened. Time to draw on a PC without a graphics card: album 60 to 0.6 ms,
+  viewer 58 to 3 ms. The Lab screen needs 16 ms, about as much as Cobblemon's PC (17 ms), nearly all of it for its live
+  Pokémon.
+- Players only: nothing changes on the server, and saved fusions stay as they are.
+
 ## What's new in v0.10.1
 
 Es, 2026-12-28: players who replaced an old fusion since the switch should get a copy of it.
@@ -449,6 +465,9 @@ Fusion costs the same as its body. The Lab's retry sends at most six small messa
 Copies of replaced fusions (v0.10.1): 6 to 10 ms each, once, so only one per step. Looking through a completely full PC
 (3,000 Pokémon) for them takes 3 to 7 ms, once per login while the backup folder is there. Without the folder: nothing.
 
+**Original colour numbers (v0.10.2):** read once per fusion texture, when it is made; nothing per frame and nothing on
+the server.
+
 **Idle cost (v0.7.1):** Chimera does nothing on its own. No timers, nothing that walks through Pokémon or the world.
 It only works when something happens: fusing, splitting, a part evolving, a mega/Soulbond change, the Lab screen.
 Cobblemon itself keeps asking every Pokémon for its types, name, stats and evolutions (evolutions once a second for
@@ -560,6 +579,10 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   owner, two untouched ones were repaired. With a full PC nothing was lost, the copies came at the next login. All
   copies the same as the original (level, IVs, EVs, stats, types, ability, nature, shiny, alpha, moves, ball), and so
   are both Pokémon when a copy is separated. No item twice, no id twice, no second copy at a later login.
+- **0.10.2, 2026-12-29:** 66 Base Fusions with every Nimmermore Pokémon as base and donor, photographed with the old
+  and the packed pictures: same shapes and colours (with 0.10.1 a few get other colours, because it counts the packed
+  picture). Five MissingNo. fusions with the packed pictures: corrupted as they should be. `/chimera scan` on all 1,089
+  models: nothing falls back to colours only. Lab, album, viewer and tier animations clicked through without an error.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
