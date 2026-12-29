@@ -218,6 +218,12 @@ public class FusionDexScreen extends Screen {
                         % FusionGraft.Sizing.values().length])).bounds(x, y, toggleWidth, SMALL).build());
     }
 
+    /** Without the game's blur: on a PC with weak graphics it takes longer than everything else on this screen. */
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderTransparentBackground(graphics);
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
