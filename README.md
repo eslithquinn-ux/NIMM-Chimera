@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.10.2-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.4-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -45,6 +45,7 @@ Stronger, rarer and shiny Pokémon cost more. Every pair has a fixed rarity from
 - Fusions still **evolve** through their two Pokémon and stay fused.
 - With Mega Showdown, fusions can **mega evolve**. With Project Nimmermore, they can **Soulbond**.
 - It works with every Pokémon, also from addons. A few unusual models only pass on their colours.
+- **Both Pokémon move as one.** The donor's head, wings and tail move in time with the base: they walk, fly, sleep, attack and cry together.
 - Particles, flames and glowing parts of a fusion (Charizard's tail flame, Gastly's smoke, Magcargo's lava...) take the fusion's colours.
 - **MissingNo. corrupts whatever it fuses with.** Any fusion with MissingNo. (every look, also the admin one) is always a pure Glitch-type Chaos Fusion, costs 1,000,000 to split, and comes out deranged: glitched skin with missing-texture squares, twitching parts, glitch squares floating off it, a scrambled name and its own fusion animation. It works with every Pokémon, also ones from addons and datapacks.
 - **Stellar Pokémon can't be fused.** Try it anyway and the Lab tells you why, with a different line each time.

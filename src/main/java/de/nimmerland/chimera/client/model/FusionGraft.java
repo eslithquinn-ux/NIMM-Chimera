@@ -260,7 +260,7 @@ public final class FusionGraft {
     /** Estado (entidad o menú) → especie de la cabeza; se apunta cuando Cobblemon pide el modelo. */
     private static final Map<PosableState, ResourceLocation> HEADS = new WeakHashMap<>();
     /** Estado de animación propio de la cabeza pegada de cada fusión (para que parpadee a su ritmo, etc.). */
-    private static final Map<PosableState, FloatingState> HEAD_STATES = new WeakHashMap<>();
+    private static final Map<PosableState, DonorState> HEAD_STATES = new WeakHashMap<>();
     /** Cabezas de cada modelo (no cambian). */
     private static final Map<PosableModel, ModelHeads> HEAD_BONES = new WeakHashMap<>();
     /** Tamaño de cada cabeza con sus hijos, para escalar la cabeza nueva. */
@@ -349,7 +349,7 @@ public final class FusionGraft {
                          HeadBone bodyTrunk, HeadBone headSpine, HeadBone bodySpine, List<ModelPart> hidden,
                          List<HeadBone> chains, List<HeadBone> companions, HeadBone top, HeadBone headTop,
                          List<Limb> attachedLimbs, float[] lift, ChimeraAnatomy.Rules donorRules,
-                         boolean withHead, List<Crown> crowns, HeadBone crownSkull, Matrix4f crownRestInverse) {
+                         boolean withHead, List<Crown> crowns, HeadBone crownSkull, Matrix4f crownRestInverse, Fit fit) {
     }
 
     /** Genes for head features (Chaos and Chimera Fusions) are named "crown_" + the feature class: "crown_horn". */
@@ -1094,12 +1094,100 @@ public final class FusionGraft {
                 hidden.add(decoration.bone.part);
             }
         }
-        return new Graft(body, headResolver, bodyResolver, headModel, bodyModel, head, whole, heads.limbs(), bodies,
+        Graft graft = new Graft(body, headResolver, bodyResolver, headModel, bodyModel, head, whole, heads.limbs(), bodies,
                 swapTail ? heads.tail() : null, swapTail ? bodyHeads.tail() : null, trunkDecorations,
                 neckDecorations, heads.trunk(), bodyHeads.trunk(), heads.spineEnd(), bodyHeads.spineEnd(), hidden,
                 allHeads ? heads.chains() : List.of(), companions, top, headTop, limbs,
                 limbs.stream().anyMatch(Limb::leg) ? new float[] {Float.NaN} : null, donorRules, withHead,
-                List.copyOf(crowns), crownSkull, crownRestInverse);
+                List.copyOf(crowns), crownSkull, crownRestInverse,
+                new Fit(ModelStance.of(headModel), ModelStance.of(bodyModel)));
+        fit(graft);
+        return graft;
+    }
+
+    // ---- Chimera 0.10.3: both Pokémon in one movement ----
+    // Everything grafted is fitted once, with both models standing still (ModelStance), and from then on it hangs from
+    // the base: it goes wherever the base's own bone goes. The donor only adds the movement of the part itself (the
+    // swing of its tail, the beat of its wings, its blink), never the movement of the body it came from.
+
+    /**
+     * How the donor's parts sit on the base, worked out once per graft.
+     *
+     * @param donor donor's stance, base the base's; null if a model couldn't be posed (then nothing is fitted and the
+     *              pieces are placed anew in every frame, as before 0.10.3)
+     */
+    private static final class Fit {
+        private final ModelStance donor;
+        private final ModelStance base;
+        /** Decoration bone → where it sits, seen from the base's trunk. */
+        private final Map<ModelPart, Matrix4f> onTrunk = new java.util.IdentityHashMap<>();
+        private float tailScale;
+        private float chainScale;
+        /** Whether the base turns its head when it looks around (its look bone is on the way to the head). */
+        private boolean baseLooks = true;
+
+        private Fit(ModelStance donor, ModelStance base) {
+            this.donor = donor;
+            this.base = base;
+        }
+
+        private boolean ready() {
+            return donor != null && base != null;
+        }
+    }
+
+    private static void fit(Graft graft) {
+        Fit fit = graft.fit;
+        if (!fit.ready()) {
+            return;
+        }
+        fit.donor.during(() -> fit.base.during(() -> {
+            fit.tailScale = graft.headTail == null ? 0 : tailScale(graft);
+            fit.chainScale = graft.chains.isEmpty() ? 0 : chainScale(graft);
+            if (!graft.bodies.isEmpty()) {
+                fit.baseLooks = fit.base.looks(graft.bodies.get(0).path);
+            }
+            if (!graft.trunkDecorations.isEmpty()) {
+                Matrix4f trunk = trunkMatrix(graft);
+                if (trunk != null && Math.abs(trunk.determinant()) > 1e-6F) {
+                    trunk.invert();
+                    for (Map.Entry<ModelPart, Matrix4f> placed : placeDecorations(graft).entrySet()) {
+                        fit.onTrunk.put(placed.getKey(), new Matrix4f(trunk).mul(placed.getValue()));
+                    }
+                }
+            }
+        }));
+    }
+
+    /** Where the base's trunk is right now; a body-is-head base without its rolling, as everything on it (ballSpace). */
+    private static Matrix4f trunkMatrix(Graft graft) {
+        if (graft.top != null) {
+            return new Matrix4f().translation(matrixAlong(graft.top.path).getTranslation(new Vector3f()))
+                    .rotate(withoutRoll(rotationAlong(graft.top.path)));
+        }
+        return graft.bodyTrunk == null ? null : matrixAlong(graft.bodyTrunk.path);
+    }
+
+    /**
+     * How much the base's bone at the end of this path has turned since the stance, in the model's axes.
+     */
+    private static Quaternionf turned(ModelStance stance, List<ModelPart> path) {
+        return rotationAlong(path).mul(stance.rotationAlong(path).conjugate());
+    }
+
+    /** Turn that takes the base's head to the donor's (in the frame of the base's head, see renderPieces). */
+    private static Quaternionf headCorrection(Graft graft, HeadBone bodyHead) {
+        Fit fit = graft.fit;
+        if (!fit.ready()) {
+            return rotationAlong(bodyHead.path).conjugate().mul(rotationAlong(graft.head.path));
+        }
+        Quaternionf correction = fit.base.rotationAlong(bodyHead.path).conjugate();
+        if (!fit.baseLooks) {
+            // The base never turns its head: the donor's looks around by itself, as it does on its own body
+            correction.mul(new Quaternionf().rotationZYX(0, Math.clamp(lookYaw, -45F, 45F) * Mth.DEG_TO_RAD,
+                    Math.clamp(lookPitch, -45F, 45F) * Mth.DEG_TO_RAD));
+        }
+        return correction.mul(fit.donor.rotationAlong(graft.head.path));
     }
 
     /**
@@ -1602,7 +1690,7 @@ public final class FusionGraft {
         // Sus animaciones leen el contexto de render, que solo tiene si ya se ha pintado alguna vez por sí mismo:
         // le prestamos el del cuerpo, que se está pintando ahora
         graft.headModel.setContext(model.getContext());
-        FloatingState headState = animateHead(graft, state);
+        PosableState headState = animateHead(graft, state);
 
         // Como Cobblemon: entityCutout descarta la cara de atrás. Sin eso, los planos de grosor cero (orejas,
         // bocas...) pintan sus dos caras en el mismo sitio y parpadean (z-fighting)
@@ -1657,8 +1745,6 @@ public final class FusionGraft {
     private static void renderPieces(Graft graft, VertexConsumer consumer, PoseStack poseStack, int light,
                                      int overlay, int color) {
         ModelPart head = graft.head.part;
-        // Orientación de la cabeza en su propio modelo, ya animado (respecto a la raíz)
-        Quaternionf headRotation = rotationAlong(graft.head.path);
         // Para los adornos del cuello: del marco de la cabeza en su modelo al de cada uno (antes de que se le quiten
         // a la cabeza su posición y giro para pintarla). También para las demás cabezas del racimo de Exeggutor
         Matrix4f toHead = graft.neckDecorations.isEmpty() && graft.companions.isEmpty() ? null
@@ -1673,9 +1759,9 @@ public final class FusionGraft {
         for (HeadBone bodyHead : graft.chains.isEmpty() && graft.withHead ? graft.bodies : List.<HeadBone>of()) {
             float scale = Math.clamp(soften(bodyCluster * size(bodyHead.part) / pastedSize(graft)), MIN_SCALE, MAX_SCALE)
                     * INFLATE * graft.donorRules.headScale();
-            // Quitamos el giro que traía la cabeza del cuerpo y ponemos el de la cabeza en su modelo:
-            // así mira hacia donde mira en su modelo (y hacia el jugador, con su animación de mirar)
-            Quaternionf correction = rotationAlong(bodyHead.path).conjugate().mul(headRotation);
+            // Chimera: standing still, the head faces the way it does in its own model; from there it moves with the
+            // base's head (nods in its step, lies down when it sleeps or faints)
+            Quaternionf correction = headCorrection(graft, bodyHead);
 
             poseStack.pushPose();
             try {
@@ -1743,16 +1829,15 @@ public final class FusionGraft {
      */
     private static void renderChains(Graft graft, VertexConsumer consumer, PoseStack poseStack, int light, int overlay,
                                      int color) {
-        float scale = trunkScale(graft);
-        if (scale <= 0) {
-            scale = Math.clamp(soften(size(graft.bodies.get(0).part) / size(graft.head.part)), MIN_SCALE, MAX_SCALE);
-        }
-        scale *= graft.donorRules.headScale();
+        Fit fit = graft.fit;
+        float scale = fit.ready() ? fit.chainScale : chainScale(graft);
+        Quaternionf turned = fit.ready() ? turned(fit.base, graft.bodySpine.path) : new Quaternionf();
         Vector3f anchor = matrixAlong(graft.bodySpine.path).getTranslation(new Vector3f());
         List<Matrix4f> matrices = new ArrayList<>();
         Vector3f center = new Vector3f();
         for (HeadBone chain : graft.chains) {
-            Matrix4f matrix = matrixAlong(chain.path);
+            Matrix4f matrix = fit.ready() ? fit.donor.matrixAlong(parentPath(chain)).mul(matrixAlong(List.of(chain.part)))
+                    : matrixAlong(chain.path);
             matrices.add(matrix);
             center.add(matrix.getTranslation(new Vector3f()));
         }
@@ -1761,11 +1846,12 @@ public final class FusionGraft {
         for (int i = 0; i < graft.chains.size(); i++) {
             ModelPart part = graft.chains.get(i).part;
             Matrix4f matrix = matrices.get(i);
-            Vector3f offset = matrix.getTranslation(new Vector3f()).sub(center).mul(scale);
+            Vector3f offset = turned.transform(matrix.getTranslation(new Vector3f()).sub(center).mul(scale));
             PartPose saved = part.storePose();
             poseStack.pushPose();
             try {
                 poseStack.translate(anchor.x + offset.x, anchor.y + offset.y, anchor.z + offset.z);
+                poseStack.mulPose(turned);
                 poseStack.mulPose(matrix.getNormalizedRotation(new Quaternionf()));
                 poseStack.scale(scale, scale, scale);
                 // Su posición y giro ya van arriba
@@ -1777,6 +1863,14 @@ public final class FusionGraft {
                 poseStack.popPose();
             }
         }
+    }
+
+    private static float chainScale(Graft graft) {
+        float scale = trunkScale(graft);
+        if (scale <= 0) {
+            scale = Math.clamp(soften(size(graft.bodies.get(0).part) / size(graft.head.part)), MIN_SCALE, MAX_SCALE);
+        }
+        return scale * graft.donorRules.headScale();
     }
 
     /**
@@ -1993,6 +2087,7 @@ public final class FusionGraft {
             poseStack.pushPose();
             try {
                 poseStack.mulPose(new Matrix4f(now).mul(crown.rest));
+                moveOnItsOwn(graft, part, poseStack);
                 // Its position and angle are in the matrix already
                 part.setPos(0, 0, 0);
                 part.setRotation(0, 0, 0);
@@ -2150,10 +2245,53 @@ public final class FusionGraft {
      */
     private static void renderDecorations(Graft graft, VertexConsumer consumer, PoseStack poseStack, int light,
                                           int overlay, int color) {
+        Matrix4f trunk = graft.fit.ready() ? trunkMatrix(graft) : null;
+        Map<ModelPart, Matrix4f> places = trunk != null ? graft.fit.onTrunk : placeDecorations(graft);
+        for (Decoration decoration : graft.trunkDecorations) {
+            ModelPart part = decoration.bone.part;
+            Matrix4f place = places.get(part);
+            if (!part.visible || place == null) {
+                continue;
+            }
+            PartPose saved = part.storePose();
+            poseStack.pushPose();
+            try {
+                if (trunk != null) {
+                    poseStack.mulPose(new Matrix4f(trunk).mul(place));
+                    moveOnItsOwn(graft, part, poseStack);
+                } else {
+                    poseStack.mulPose(place);
+                }
+                // Su posición y giro ya van arriba
+                part.setPos(0, 0, 0);
+                part.setRotation(0, 0, 0);
+                part.render(poseStack, consumer, light, overlay, color);
+            } finally {
+                part.loadPose(saved);
+                poseStack.popPose();
+            }
+        }
+    }
+
+    /** What the part itself does right now (a wing beat, a twitch), on top of the place it was fitted in. */
+    private static void moveOnItsOwn(Graft graft, ModelPart part, PoseStack poseStack) {
+        if (!graft.fit.ready()) {
+            return;
+        }
+        Matrix4f still = graft.fit.donor.matrix(part);
+        if (still != null) {
+            poseStack.mulPose(still.invert().translate(part.x / 16F, part.y / 16F, part.z / 16F)
+                    .rotate(new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot)));
+        }
+    }
+
+    /** Where each decoration goes on the base's trunk, with both models as they stand right now (see above). */
+    private static Map<ModelPart, Matrix4f> placeDecorations(Graft graft) {
+        Map<ModelPart, Matrix4f> places = new java.util.IdentityHashMap<>();
         TrunkSpace head = headSpace(graft);
         TrunkSpace body = bodySpace(graft);
         if (head == null || body == null || head.box[0] > head.box[3] || body.box[0] > body.box[3]) {
-            return;
+            return places;
         }
         // Chimera: never much bigger than the grafted head (Carvanha's fin and Wartortle's shell on Emboar were x3-4)
         float trunkScale = Math.min(trunkScale(head, body), pieceCap(graft));
@@ -2165,9 +2303,6 @@ public final class FusionGraft {
 
         for (Decoration decoration : graft.trunkDecorations) {
             ModelPart part = decoration.bone.part;
-            if (!part.visible) {
-                continue;
-            }
             // Pivote del adorno respecto al pivote de su tronco, en los ejes de la columna de su modelo
             Matrix4f matrix = matrixAlong(decoration.bone.path);
             Vector3f pivot = toHeadFrame.transform(matrix.getTranslation(new Vector3f()).sub(head.origin));
@@ -2215,21 +2350,9 @@ public final class FusionGraft {
             // Esa escala por ejes, vista en los del modelo
             Matrix3f stretch = new Matrix3f(body.frame).scale(axes).mul(new Matrix3f(body.frame).transpose());
 
-            PartPose saved = part.storePose();
-            poseStack.pushPose();
-            try {
-                poseStack.translate(placed.x, placed.y, placed.z);
-                poseStack.mulPose(new Matrix4f(stretch));
-                poseStack.mulPose(rotation);
-                // Su posición y giro ya van arriba
-                part.setPos(0, 0, 0);
-                part.setRotation(0, 0, 0);
-                part.render(poseStack, consumer, light, overlay, color);
-            } finally {
-                part.loadPose(saved);
-                poseStack.popPose();
-            }
+            places.put(part, new Matrix4f().translation(placed).mul(new Matrix4f(stretch)).rotate(rotation));
         }
+        return places;
     }
 
     /**
@@ -2627,25 +2750,30 @@ public final class FusionGraft {
                                    int color) {
         HeadBone headAnchor = graft.headTail.anchor();
         HeadBone bodyAnchor = graft.bodyTail.anchor();
-        float headLength = length(headAnchor.part);
-        float bodyLength = length(bodyAnchor.part);
-        // La escala que iguala los largos de las dos colas
-        float fit = headLength <= 0 || bodyLength <= 0 ? 0 : bodyLength / headLength;
-        float scale = trunkScale(graft);
-        if (scale <= 0) {
-            // Sin troncos con los que comparar: igualar el largo de las colas
-            scale = fit <= 0 ? 1F : Math.clamp(soften(fit), MIN_SCALE, MAX_SCALE);
-        } else if (fit > 0) {
-            // En proporción a su cuerpo, pero ni mucho más larga que la que sustituye (la de Groudon salía gigante)
-            // ni tan corta que no se note (ver TAIL_MIN)
-            scale = Math.clamp(scale, Math.min(TAIL_MIN * fit, TAIL_BOOST * scale), TAIL_GROWTH * fit);
+        Fit fit = graft.fit;
+        float scale = fit.ready() ? fit.tailScale : tailScale(graft);
+        Quaternionf own;
+        if (fit.ready()) {
+            // Chimera: the way it points in its own model standing still, turned as the base turns its own tail (it
+            // stays behind a Charizard that leans forward to fly, instead of pointing up with its hips), plus its swing
+            own = turned(fit.base, bodyAnchor.path).mul(fit.donor.rotationAlong(parentPath(headAnchor)))
+                    .mul(rotationAlong(List.of(headAnchor.part)));
+        } else {
+            own = rotationAlong(headAnchor.path);
         }
-        scale = Math.min(scale, pieceCap(graft) * TAIL_GROWTH) * graft.donorRules.tailScale();
-        scale *= INFLATE;
-        Quaternionf correction = rotationAlong(bodyAnchor.path).conjugate().mul(rotationAlong(headAnchor.path));
+        Quaternionf correction = rotationAlong(bodyAnchor.path).conjugate().mul(own);
         // Del marco de la pieza principal al del hueso del que cuelgan todas las piezas: así cada una se pinta tal
         // cual (con su posición y giro) y la principal queda justo en el pivote
-        Matrix4f fromAnchor = matrixAlong(headAnchor.path).invert().mul(matrixAlong(parentPath(headAnchor)));
+        // Chimera: only the tail's own bone matters. A donor may shrink it to nothing in some poses (Ekans asleep or in
+        // battle, all of Koraidon's); there is no way back from that, and the fusion lost its tail: full size instead
+        ModelPart anchor = headAnchor.part;
+        float xScale = anchor.xScale;
+        float yScale = anchor.yScale;
+        float zScale = anchor.zScale;
+        if (Math.abs(xScale * yScale * zScale) < 1e-4F) {
+            anchor.xScale = anchor.yScale = anchor.zScale = 1F;
+        }
+        Matrix4f fromAnchor = matrixAlong(List.of(anchor)).invert();
 
         poseStack.pushPose();
         try {
@@ -2662,7 +2790,30 @@ public final class FusionGraft {
             }
         } finally {
             poseStack.popPose();
+            anchor.xScale = xScale;
+            anchor.yScale = yScale;
+            anchor.zScale = zScale;
         }
+    }
+
+    private static float tailScale(Graft graft) {
+        HeadBone headAnchor = graft.headTail.anchor();
+        HeadBone bodyAnchor = graft.bodyTail.anchor();
+        float headLength = length(headAnchor.part);
+        float bodyLength = length(bodyAnchor.part);
+        // La escala que iguala los largos de las dos colas
+        float fit = headLength <= 0 || bodyLength <= 0 ? 0 : bodyLength / headLength;
+        float scale = trunkScale(graft);
+        if (scale <= 0) {
+            // Sin troncos con los que comparar: igualar el largo de las colas
+            scale = fit <= 0 ? 1F : Math.clamp(soften(fit), MIN_SCALE, MAX_SCALE);
+        } else if (fit > 0) {
+            // En proporción a su cuerpo, pero ni mucho más larga que la que sustituye (la de Groudon salía gigante)
+            // ni tan corta que no se note (ver TAIL_MIN)
+            scale = Math.clamp(scale, Math.min(TAIL_MIN * fit, TAIL_BOOST * scale), TAIL_GROWTH * fit);
+        }
+        scale = Math.min(scale, pieceCap(graft) * TAIL_GROWTH) * graft.donorRules.tailScale();
+        return scale * INFLATE;
     }
 
     /** Largo de una cola: el lado más largo de su caja (con sus hijos), en bloques; 0 si no tiene cubos. */
@@ -3009,49 +3160,169 @@ public final class FusionGraft {
         }
     }
 
+    /** Where the fusion being drawn looks, in degrees; only used on bases that don't turn their head themselves. */
+    private static float lookYaw;
+    private static float lookPitch;
+
     /**
-     * Aplica al modelo de la cabeza sus animaciones de reposo, con un estado propio por fusión (lo mismo que hace
-     * Cobblemon para pintar un Pokémon en un menú). Si la fusión es una entidad, la cabeza mira hacia donde mira.
+     * The donor's own animation state of one fusion (0.10.3). It has no clock of its own: it is always set to the
+     * base's time (see animateHead). Cobblemon's FloatingState can't be used for this: it adds what it is given in
+     * every frame, so the donor's parts ran faster the more pictures a second the game showed, and it plays the
+     * animation's sounds through the menu, at full volume, for every fusion in sight.
      */
-    /**
-     * Chimera: the host's current pose type, if the donor model has a pose for it; STAND otherwise. Cobblemon picks
-     * poses by type, so mapping type to type works across any two models.
-     */
-    private static PoseType hostPoseType(Graft graft, PosableState state) {
-        try {
-            String poseName = state.getCurrentPose();
-            Pose hostPose = poseName == null ? null : graft.bodyModel.getPose(poseName);
-            if (hostPose != null) {
-                for (PoseType type : hostPose.getPoseTypes()) {
-                    if (type != PoseType.NONE && graft.headModel.getPose(type) != null) {
-                        return type;
-                    }
-                }
-            }
-        } catch (RuntimeException e) {
-            // Missing pose data only costs the matching animation
+    private static final class DonorState extends PosableState {
+        /** How often the pose is looked up again while the base stays in its own (it may enter battle, get wet...). */
+        private static final int POSE_TICKS = 5;
+
+        @Override
+        public Entity getEntity() {
+            return null;
         }
-        return PoseType.STAND;
+
+        @Override
+        public com.cobblemon.mod.common.api.scheduling.SchedulingTracker getSchedulingTracker() {
+            return com.cobblemon.mod.common.api.scheduling.ClientTaskTracker.INSTANCE;
+        }
+
+        @Override
+        public void updatePartialTicks(float partialTicks) {
+            setCurrentPartialTicks(partialTicks);
+        }
+
+        /** The donor's pose, kept for a moment: asking every pose for its conditions in every frame costs too much. */
+        private Pose wanted;
+        private String wantedFor;
+        private PoseType wantedType;
+        private int askAgain;
+
+        private Pose wanted(Graft graft, PosableState base) {
+            PoseType type = base.getEntity() instanceof com.cobblemon.mod.common.entity.PosableEntity entity
+                    ? entity.getCurrentPoseType() : null;
+            int now = Mth.floor(getAnimationSeconds() * 20F);
+            if (wanted == null || type != wantedType || !java.util.Objects.equals(base.getCurrentPose(), wantedFor)
+                    || now >= askAgain || now < askAgain - POSE_TICKS
+                    || graft.headModel.getPoses().get(wanted.getPoseName()) != wanted) {
+                wanted = donorPose(graft, base, type);
+                wantedFor = base.getCurrentPose();
+                wantedType = type;
+                askAgain = now + POSE_TICKS;
+            }
+            return wanted;
+        }
+
+        private void setTime(float seconds) {
+            float ticks = seconds * 20F;
+            int whole = Mth.floor(ticks);
+            updateAge(whole);
+            setCurrentPartialTicks(ticks - whole);
+        }
     }
 
-    private static FloatingState animateHead(Graft graft, PosableState state) {
-        FloatingState headState = HEAD_STATES.computeIfAbsent(state, key -> new FloatingState());
-        headState.setCurrentAspects(state.getCurrentAspects());
-        headState.setCurrentModel(graft.headModel);
-        // Chimera: the donor's parts move the way the host is moving right now (walking, flying, swimming,
-        // sleeping...), so grafted wings flap in flight instead of always playing the standing idle
-        headState.setPoseToFirstSuitable(hostPoseType(graft, state));
-        headState.updatePartialTicks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
-
-        float headYaw = 0;
-        float headPitch = 0;
-        Entity entity = state.getEntity();
-        if (entity instanceof LivingEntity living) {
-            headYaw = Mth.wrapDegrees(living.getYHeadRot() - living.yBodyRot);
-            headPitch = living.getXRot();
+    /**
+     * Chimera: the donor's pose that goes with what the base is doing now (walking, flying, sleeping, battle...).
+     * Cobblemon picks poses by type and condition; the conditions (in battle, sprinting, in water) are asked of the
+     * fusion itself, because the donor's parts have no entity of their own to ask.
+     */
+    private static Pose donorPose(Graft graft, PosableState state, PoseType now) {
+        Set<PoseType> types = java.util.EnumSet.noneOf(PoseType.class);
+        String poseName = state.getCurrentPose();
+        Pose basePose = poseName == null ? null : graft.bodyModel.getPoses().get(poseName);
+        if (now != null) {
+            types.add(now);
+        } else if (basePose != null) {
+            types.addAll(basePose.getPoseTypes());
         }
-        graft.headModel.applyAnimations(null, headState, 0, 0, 0, headYaw, headPitch);
-        return headState;
+        types.remove(PoseType.NONE);
+        Pose pose = donorPose(graft.headModel, state, types);
+        if (pose == null && basePose != null) {
+            // The donor doesn't know this one (a Pokémon that can't fly): what the base's pose stands for as well
+            pose = donorPose(graft.headModel, state, basePose.getPoseTypes());
+        }
+        return pose != null ? pose : donorPose(graft.headModel, state, Set.of(PoseType.STAND));
+    }
+
+    private static Pose donorPose(PosableModel model, PosableState state, Set<PoseType> types) {
+        Pose any = null;
+        for (Pose pose : model.getPoses().values()) {
+            if (Collections.disjoint(pose.getPoseTypes(), types)) {
+                continue;
+            }
+            try {
+                if (pose.isSuitable(state)) {
+                    return pose;
+                }
+            } catch (RuntimeException e) {
+                // A condition that needs something this fusion hasn't got: as if it weren't met
+            }
+            if (any == null) {
+                any = pose;
+            }
+        }
+        return any;
+    }
+
+    /**
+     * Puts the donor's model into the pose of this fusion, just before its parts are drawn: the donor's pose for what
+     * the base is doing, at the base's own time, so both are always in the same moment of their movement.
+     */
+    private static PosableState animateHead(Graft graft, PosableState state) {
+        DonorState donor = HEAD_STATES.computeIfAbsent(state, key -> new DonorState());
+        donor.setCurrentAspects(state.getCurrentAspects());
+        donor.setCurrentModel(graft.headModel);
+        donor.setTime(state.getAnimationSeconds());
+        // Cobblemon ends attacks and glides in the entity's tick, which the donor's parts don't have
+        var playing = donor.getPrimaryAnimation();
+        if (playing != null && (playing.getStarted() + playing.getDuration() <= donor.getAnimationSeconds()
+                || playing.getStarted() > donor.getAnimationSeconds())) {
+            donor.setPrimaryAnimation(null);
+            playing.getAfterAction().accept(kotlin.Unit.INSTANCE);
+        }
+        Pose pose = donor.wanted(graft, state);
+        if (pose != null && !pose.getPoseName().equals(donor.getCurrentPose())) {
+            Pose from = donor.getCurrentPose() == null ? null : graft.headModel.getPoses().get(donor.getCurrentPose());
+            if (from == null) {
+                donor.setPrimaryAnimation(null);
+                donor.setPose(pose.getPoseName());
+            } else if (donor.getPrimaryAnimation() == null) {
+                if (from.getTransformTicks() > 0) {
+                    // Glides over, like the base does
+                    graft.headModel.moveToPose(donor, pose);
+                } else {
+                    donor.setPose(pose.getPoseName());
+                }
+            }
+        }
+
+        lookYaw = 0;
+        lookPitch = 0;
+        if (state.getEntity() instanceof LivingEntity living && !living.isDeadOrDying()
+                && !(living instanceof com.cobblemon.mod.common.entity.PosableEntity posable
+                && posable.getCurrentPoseType() == PoseType.SLEEP)) {
+            lookYaw = Mth.wrapDegrees(living.getYHeadRot() - living.yBodyRot);
+            lookPitch = living.getXRot();
+        }
+        // The base's head already looks around and takes the donor's along; without a stance, the donor's own does
+        boolean own = !graft.fit.ready();
+        graft.headModel.applyAnimations(null, donor, 0, 0, 0, own ? lookYaw : 0, own ? lookPitch : 0);
+        return donor;
+    }
+
+    /**
+     * The base starts an attack, a cry, a recoil... (PosableStateMixin): the donor's parts play their own version of
+     * it at the same time, so its mouth opens and its tail strikes too. A donor without one just goes along.
+     */
+    public static void alsoPlay(PosableState state, Set<String> names) {
+        if (!isFusion(state) || state instanceof DonorState) {
+            return;
+        }
+        CachedGraft cached = GRAFTS.get(state);
+        DonorState donor = HEAD_STATES.get(state);
+        if (cached == null || cached.graft() == null || donor == null
+                || donor.getCurrentModel() != cached.graft().headModel()) {
+            return;
+        }
+        donor.setTime(state.getAnimationSeconds());
+        donor.addFirstAnimation(names);
     }
 
     // ---- Buscar las cabezas de un modelo ----

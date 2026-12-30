@@ -372,7 +372,7 @@ public final class FusionStationScreen extends Screen {
         showingAnimation = false;
         u = Math.min(width / 640F, height / 360F);
         oy = (height - 360 * u) / 2;
-        Holo.textScale = Math.max(0.7F, Math.min(1.25F, u));
+        Holo.textScale = textScale();
         float m = 8 * u;
         leftX = m;
         leftW = 127 * u;
@@ -394,6 +394,15 @@ public final class FusionStationScreen extends Screen {
         initParty();
         initOptions();
         initActions();
+    }
+
+    /**
+     * The text shrinks with the layout, or it runs out of its boxes in a small window with a big GUI scale. It stops
+     * at two screen pixels per font pixel, which is still sharp.
+     */
+    private float textScale() {
+        float smallest = Math.min(0.7F, 2F * Holo.px());
+        return Math.max(smallest, Math.min(1.25F, u));
     }
 
     private String role(boolean body) {
@@ -882,7 +891,7 @@ public final class FusionStationScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Holo.textScale = Math.max(0.7F, Math.min(1.25F, u));
+        Holo.textScale = textScale();
         Holo.background(g, width, height);
         float m = 8 * u;
         float right = width - m;
@@ -1434,10 +1443,11 @@ public final class FusionStationScreen extends Screen {
         }
         float maxW = Math.min(230 * u, width - 2 * (175 * u));
         float ts = Holo.textScale * size;
-        List<FormattedCharSequence> lines = font.split(Holo.text(info.getString(), Holo.S),
-                (int) (maxW / ts));
+        // The whole text, always: a long one gets a wider box, as far as the window allows, and as many lines as it needs
+        Component text = Holo.text(info.getString(), Holo.S);
+        List<FormattedCharSequence> lines = font.split(text, (int) (maxW / ts));
         if (lines.size() > 3) {
-            lines = lines.subList(0, 3);
+            lines = font.split(text, (int) (Math.max(maxW, Math.min(330 * u, width - 24 * u)) / ts));
         }
         float lineH = Holo.height(Holo.S) * size + 1.5F * ts;
         float w = 0;

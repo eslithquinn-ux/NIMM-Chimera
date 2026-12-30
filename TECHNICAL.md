@@ -3,6 +3,36 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.4
+
+- **Hover help shows its whole text** (`FusionStationScreen.renderInfo`). The box cut everything after three lines, so
+  the end of the Chimera and Chaos texts was missing at bigger GUI scales. A long text now gets a wider box (up to 330
+  units instead of 230) and as many lines as it needs. Client only, the server can stay on 0.10.2.
+- **Small windows:** with a big GUI scale the Lab's text stayed bigger than its boxes and ran over the frame. It now shrinks with the
+  layout down to two screen pixels per font pixel (`textScale()`),
+  and the small labels keep 3/4 of the normal size there (`Holo.size`).
+
+## What's new in v0.10.3
+
+Es, 2026-12-30: "make sure that if we fuse that the animations work together", after a Lucario fused with another Lucario
+moved weirdly. Older than any Nimmermore update: every Chimera and Chaos Fusion had it (Base Fusions have no donor parts).
+
+- **One clock.** The donor's parts ran on Cobblemon's `FloatingState`, which adds the partial tick in every frame: the more
+  FPS, the faster (about 1.5 times at 60 FPS, 3.6 times at 144), never in step with the base. Now they have their own
+  `DonorState` (`FusionGraft`), always set to the base's time. It also no longer plays the donor's animation sounds
+  through the menu at full volume.
+- **The parts hang from the base.** Both models are fitted together once, standing still (`client/model/ModelStance.java`:
+  every bone in the first moment of the idle animation). From then on the head follows the base's head bone, wings and
+  other parts its trunk, the tail its tail bone; the donor only adds the part's own movement (wing beat, tail swing,
+  blink). Before, they kept the direction they have in their own model while the base bent, lay down or fainted.
+- **The same thing at the same time.** The donor's pose is chosen by the fusion's own pose type, with its conditions
+  (battle, sprint, water) asked of the fusion, and glides over like the base's. Attacks, cries, recoil and fainting play on
+  both (`PosableStateMixin`, `PokemonClientDelegateMixin`). A donor without such an animation goes along with the base.
+- **Tails that a model shrinks to nothing** (Koraidon's, Ekans's asleep) broke the placing maths and vanished on the
+  fusion. They now show at full size.
+- A model that can't be posed on its own is placed anew in every frame, as before, with one warning in the log.
+- Players only: nothing changes on the server, and saved fusions stay as they are.
+
 ## What's new in v0.10.2
 
 Es, 2026-12-29: everything "should run on a toaster". Nimmermore now packs the pictures of its Pokémon tightly (every
@@ -241,7 +271,8 @@ at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
   - **Typing** (Auto or any two types of the parts), **nature** and **ability** (from donor or base).
 - **Top and bottom:** the title "Chimera Lab" with the subtitle "Fuse two souls", and "Nimmerland SMP" at the
   bottom.
-- **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen.
+- **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen, always
+  with its whole text.
   It never covers the models or the result.
 - **Separating is always free.** Re-fusing costs part of a fusion's price (`refusePercent`).
 - Creative mode is free. Without CobbleDollars installed, fusing is free.
@@ -465,6 +496,11 @@ Fusion costs the same as its body. The Lab's retry sends at most six small messa
 Copies of replaced fusions (v0.10.1): 6 to 10 ms each, once, so only one per step. Looking through a completely full PC
 (3,000 Pokémon) for them takes 3 to 7 ms, once per login while the backup folder is there. Without the folder: nothing.
 
+**Animations in step (v0.10.3):** client only, no server code. The fitting is measured once per model and once per fusion
+look, not per frame, and the donor's pose is looked up when the base changes its own or 4 times a second. Drawing time per
+fusion (60 random ones, software PC, old and new side by side, medians of 5 rounds): 0.23 to 0.33 ms, before 0.26 to
+0.34 ms.
+
 **Original colour numbers (v0.10.2):** read once per fusion texture, when it is made; nothing per frame and nothing on
 the server.
 
@@ -586,6 +622,13 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
+- **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
+- **0.10.3, 2026-12-30:** filmed in the real client with the old and the new build: Lucario and Lucario_2.0 (Chimera and
+  Chaos, both ways) and 20 more pairs, most with our own Pokémon, standing, walking, flying, swimming, asleep, attacking and
+  crying. Donor clock against base clock: 1.00 in every pair (old build 2.3 to 9.9 at the slowed test speed). 704 random
+  Chimera and Chaos Fusions (every Pokémon of ours 6 times as head and as body) in 7 poses and 5 attacks: no error, no part
+  flying off; the one with broken coordinates was the shrunken tail, fixed and drawn again 60 times. Not tested: a real
+  battle, the full players' pack, several players.
 
 ## Building
 
