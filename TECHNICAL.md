@@ -3,6 +3,12 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.4
+
+- **Hover help shows its whole text** (`FusionStationScreen.renderInfo`). The box cut everything after three lines, so
+  the end of the Chimera and Chaos texts was missing at bigger GUI scales. A long text now gets a wider box (up to 330
+  units instead of 230) and as many lines as it needs. Client only, the server can stay on 0.10.2.
+
 ## What's new in v0.10.3
 
 Es, 2026-12-30: "make sure that if we fuse that the animations work together", after a Lucario fused with another Lucario
@@ -262,7 +268,8 @@ at GUI scale 3 and 4, and 2560x1080 ultrawide: wider screens get a wider stage).
   - **Typing** (Auto or any two types of the parts), **nature** and **ability** (from donor or base).
 - **Top and bottom:** the title "Chimera Lab" with the subtitle "Fuse two souls", and "Nimmerland SMP" at the
   bottom.
-- **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen.
+- **Hover help:** point at anything for a short explanation in one small Jade-style box at the top of the screen, always
+  with its whole text.
   It never covers the models or the result.
 - **Separating is always free.** Re-fusing costs part of a fusion's price (`refusePercent`).
 - Creative mode is free. Without CobbleDollars installed, fusing is free.
@@ -612,6 +619,7 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
+- **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
 - **0.10.3, 2026-12-30:** filmed in the real client with the old and the new build: Lucario and Lucario_2.0 (Chimera and
   Chaos, both ways) and 20 more pairs, most with our own Pokémon, standing, walking, flying, swimming, asleep, attacking and
   crying. Donor clock against base clock: 1.00 in every pair (old build 2.3 to 9.9 at the slowed test speed). 704 random

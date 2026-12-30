@@ -1434,10 +1434,11 @@ public final class FusionStationScreen extends Screen {
         }
         float maxW = Math.min(230 * u, width - 2 * (175 * u));
         float ts = Holo.textScale * size;
-        List<FormattedCharSequence> lines = font.split(Holo.text(info.getString(), Holo.S),
-                (int) (maxW / ts));
+        // The whole text, always: a long one gets a wider box, as far as the window allows, and as many lines as it needs
+        Component text = Holo.text(info.getString(), Holo.S);
+        List<FormattedCharSequence> lines = font.split(text, (int) (maxW / ts));
         if (lines.size() > 3) {
-            lines = lines.subList(0, 3);
+            lines = font.split(text, (int) (Math.max(maxW, Math.min(330 * u, width - 24 * u)) / ts));
         }
         float lineH = Holo.height(Holo.S) * size + 1.5F * ts;
         float w = 0;
