@@ -8,6 +8,9 @@ For normal use, the [README](README.md) is enough.
 - **Hover help shows its whole text** (`FusionStationScreen.renderInfo`). The box cut everything after three lines, so
   the end of the Chimera and Chaos texts was missing at bigger GUI scales. A long text now gets a wider box (up to 330
   units instead of 230) and as many lines as it needs. Client only, the server can stay on 0.10.2.
+- **Small windows:** with a big GUI scale the Lab's text stayed bigger than its boxes and ran over the frame. It now shrinks with the
+  layout down to two screen pixels per font pixel (`textScale()`),
+  and the small labels keep 3/4 of the normal size there (`Holo.size`).
 
 ## What's new in v0.10.3
 

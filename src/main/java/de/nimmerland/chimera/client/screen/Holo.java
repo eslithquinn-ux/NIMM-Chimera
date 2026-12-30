@@ -108,7 +108,11 @@ final class Holo {
     private static float size(ResourceLocation face) {
         if (face == XS) {
             float screen = textScale * (float) Minecraft.getInstance().getWindow().getGuiScale();
-            return screen <= 1 ? 1F : Math.max(1, Math.round(0.75F * screen)) / screen;
+            if (screen <= 1) {
+                return 1F;
+            }
+            // up to 2 screen pixels, rounding would give the full size again and the labels would not fit their boxes
+            return screen <= 2.1F ? 0.75F : Math.round(0.75F * screen) / screen;
         }
         return face == TITLE ? 1.5F : face == HERO ? 2F : 1F;
     }
