@@ -105,6 +105,10 @@ public final class FusionStationScreen extends Screen {
     // Layout (set in init), in GUI units. u = one unit of the 640 x 360 design; panels hug the screen edges and the
     // stage takes what is left in the middle (wide screens get a wider stage, not bigger panels)
     private float u;
+    /** The same for heights: more than u in a window that is narrow and high, so that small text has room between its lines. */
+    private float v;
+    /** Wider panels where a unit is hardly more than a screen pixel: text can't get smaller there. 1 in normal windows. */
+    private float roomy;
     private float oy;
     private float leftX;
     private float leftW;
@@ -364,19 +368,21 @@ public final class FusionStationScreen extends Screen {
 
     /** Design units (640 x 360) to GUI y. */
     private float y(float design) {
-        return oy + design * u;
+        return oy + design * v;
     }
 
     @Override
     protected void init() {
         showingAnimation = false;
         u = Math.min(width / 640F, height / 360F);
-        oy = (height - 360 * u) / 2;
+        v = Math.min(height / 360F, 1.35F * u);
+        oy = (height - 360 * v) / 2;
         Holo.textScale = textScale();
+        roomy = Math.max(1F, Math.min(1.3F, 1.3F * Holo.px() / u));
         float m = 8 * u;
         leftX = m;
-        leftW = 127 * u;
-        rightW = 173 * u;
+        leftW = 127 * u * roomy;
+        rightW = 173 * u * (1 + (roomy - 1) * 0.7F);
         rightX = width - m - rightW;
         float stageL = leftX + leftW;
         centerX = (stageL + rightX) / 2;
@@ -386,7 +392,7 @@ public final class FusionStationScreen extends Screen {
         podY = y(140);
         circleY = y(238);
         podBox = 80 * u;
-        fusionBox = 150 * u;
+        fusionBox = (150 - 40 * (roomy - 1) / 0.3F) * u;
 
         addRenderableWidget(new HoloButton(width - m - 15 * u, y(14), 14 * u, 14 * u, Component.literal("X"),
                 HoloButton.Style.CLOSE, button -> onClose())
@@ -418,14 +424,14 @@ public final class FusionStationScreen extends Screen {
     }
 
     private float cardH() {
-        return 37.5F * u;
+        return 37.5F * v;
     }
 
     private void initParty() {
         float x = leftX + 7 * u;
         float w = leftW - 14 * u;
-        float bw = 28 * u;
-        float bh = 13 * u;
+        float bw = 28 * u * roomy;
+        float bh = 13 * v;
         for (int i = 0; i < entries.size() && i < 6; i++) {
             StationEntry entry = entries.get(i);
             float y = cardY(i);
@@ -473,7 +479,7 @@ public final class FusionStationScreen extends Screen {
             FusionMode tier = tiers[i];
             String id = modeId(tier);
             boolean locked = corrupt && tier != FusionMode.CHAOS;
-            addRenderableWidget(new HoloButton(x0 + i * (third + 3 * u), y(70), third, 13 * u,
+            addRenderableWidget(new HoloButton(x0 + i * (third + 3 * u), y(70), third, 13 * v,
                     Component.translatable("gui.nimm_chimera.station.mode." + id + ".short_label"),
                     HoloButton.Style.GHOST, button -> {
                         mode = tier;
@@ -494,7 +500,7 @@ public final class FusionStationScreen extends Screen {
         StationMon body = bodyMon();
         StationMon natureSource = natureFromBody ? body : head;
         StationMon abilitySource = abilityFromBody ? body : head;
-        float fh = 19 * u;
+        float fh = 19 * v;
         float r1 = y(269.5F);
         float r2 = y(290.5F);
         // Typing: two fields, or three when the parts allow a third type
@@ -593,10 +599,10 @@ public final class FusionStationScreen extends Screen {
 
     private void initActions() {
         float by = y(308);
-        float bh = 28 * u;
+        float bh = 28 * v;
         float pw = 104 * u;
         float gw = 48 * u;
-        float gh = 15 * u;
+        float gh = 15 * v;
         float gy = by + (bh - gh) / 2;
         float gap = 5 * u;
         StationEntry fusion = selectedFusion();
@@ -916,9 +922,9 @@ public final class FusionStationScreen extends Screen {
                     Holo.XS, 0.6F);
             float cw = Math.max(70 * u, Math.max(label, Holo.width(font, money, Holo.M, 0.5F)) + 27 * u);
             float cx = right - 20 * u - cw;
-            Holo.panel(g, cx, y(8), cw, 25 * u, 4 * u, 2 | 8, Holo.GOLD);
+            Holo.panel(g, cx, y(8), cw, 25 * v, 4 * u, 2 | 8, Holo.GOLD);
             if (free) {
-                Holo.draw(g, font, money, Holo.SB, cx + cw / 2, y(8) + (25 * u - Holo.height(Holo.SB)) / 2,
+                Holo.draw(g, font, money, Holo.SB, cx + cw / 2, y(8) + (25 * v - Holo.height(Holo.SB)) / 2,
                         Holo.MINT, 0.8F, 0);
             } else {
                 Holo.coin(g, cx + 10 * u, y(20.5F), 4.5F * u);
@@ -930,11 +936,11 @@ public final class FusionStationScreen extends Screen {
         }
 
         // Panels
-        Holo.panel(g, leftX, y(47), leftW, 268 * u, 6 * u, 2 | 8, Holo.FRAME);
+        Holo.panel(g, leftX, y(47), leftW, 268 * v, 6 * u, 2 | 8, Holo.FRAME);
         Holo.header(g, font, leftX + 7 * u, y(53), leftW - 14 * u,
                 Component.translatable("gui.nimm_chimera.station.party").getString(),
                 Math.min(6, entries.size()) + " / 6", Holo.GOLD);
-        Holo.panel(g, rightX, y(47), rightW, 268 * u, 6 * u, 1 | 4, Holo.FRAME);
+        Holo.panel(g, rightX, y(47), rightW, 268 * v, 6 * u, 1 | 4, Holo.FRAME);
         Holo.header(g, font, rightX + 9 * u, y(53), rightW - 18 * u,
                 Component.translatable("gui.nimm_chimera.station.analysis").getString(),
                 null, Holo.GOLD);
@@ -1096,7 +1102,7 @@ public final class FusionStationScreen extends Screen {
 
             FusionPartView view = entry.mon().view();
             float tx = pcx + pr + 3 * u;
-            float maxW = x + w - 36 * u - tx;
+            float maxW = x + w - 28 * u * roomy - 8 * u - tx;
             String plain = view.name().getString();
             ResourceLocation face = Holo.width(font, plain, Holo.M, 0.5F) <= maxW ? Holo.M
                     : Holo.width(font, plain, Holo.SB, 0.5F) <= maxW ? Holo.SB : Holo.S;
@@ -1217,7 +1223,7 @@ public final class FusionStationScreen extends Screen {
     /** Name and level under a pad, never wider than the room beside the fusion's box, so its model can't cover them. */
     private void nameLevel(GuiGraphics g, FusionPartView view, float cx, float y) {
         float room = 2 * ((bodyCx - headCx) / 2 - fusionBox / 2 - 2 * u);
-        Holo.drawIn(g, font, view.name().getString(), Holo.S, cx, y, Holo.TEXT, 0.8F, 0, Math.max(40 * u, room));
+        Holo.drawIn(g, font, view.name().getString(), Holo.S, cx, y, Holo.TEXT, 0.8F, 0, Math.max((roomy > 1.2F ? 74 : 40) * u, room));
         Holo.draw(g, font, Component.translatable("gui.fusionmon.level", view.level()).getString(), Holo.XS, cx,
                 y + Holo.height(Holo.S) + 2 * u, Holo.SOFT, 0.8F, 0);
     }
@@ -1367,7 +1373,7 @@ public final class FusionStationScreen extends Screen {
         if (head != null && body != null) {
             List<PartRow> rows = partRows(head, body);
             rows = shorten(rows);
-            float step = Math.min(13 * u, 69 * u / rows.size());
+            float step = Math.min(13 * v, 69 * v / rows.size());
             float rh = step - 2 * u;
             float ry = y(127);
             for (PartRow row : rows) {
@@ -1377,7 +1383,7 @@ public final class FusionStationScreen extends Screen {
                         hover ? 0xB0182452 : Holo.ROW);
                 Holo.line(g, x0 + 0.6F, ry, x0 + 0.6F, ry + rh, 1.2F, color, 1.5F);
                 float ty = ry + (rh - Holo.height(Holo.SB)) / 2 + 0.3F;
-                float pw = 76 * u;
+                float pw = 76 * u * (1 + (roomy - 1) * 0.7F);
                 float tw = Holo.drawIn(g, font, row.part(), Holo.S, x0 + 6 * u, ty, Holo.TEXT, 0.6F, -1,
                         xw - pw - 12 * u);
                 // dotted leader to the source chip
@@ -1387,6 +1393,9 @@ public final class FusionStationScreen extends Screen {
                 String who = row.source() == 2 ? tr("gui.nimm_chimera.part.both")
                         : role(row.source() == 1) + " · " + (row.source() == 1 ? body : head).view().name()
                         .getString();
+                if (row.source() != 2 && Holo.width(font, who, Holo.XS, 0.6F) > pw - 6 * u) {
+                    who = (row.source() == 1 ? body : head).view().name().getString(); // the colour says which one it is
+                }
                 Holo.chip(g, font, x0 + xw - pw / 2 - 2 * u, ry + (rh - 8 * u) / 2, pw, 8 * u, who, color);
                 if (hover) {
                     hoverInfo = row.info();
@@ -1394,8 +1403,17 @@ public final class FusionStationScreen extends Screen {
                 ry += step;
             }
         } else {
-            Holo.draw(g, font, tr("gui.nimm_chimera.station.parts_empty"), Holo.XS, x0 + xw / 2, y(150), Holo.DIM,
-                    0.8F, 0);
+            float ty = y(150);
+            StringBuilder line = new StringBuilder();
+            for (String word : tr("gui.nimm_chimera.station.parts_empty").split(" ")) {
+                if (!line.isEmpty() && Holo.width(font, line + " " + word, Holo.XS, 0.8F) > xw) {
+                    Holo.draw(g, font, line.toString(), Holo.XS, x0 + xw / 2, ty, Holo.DIM, 0.8F, 0);
+                    ty += Holo.height(Holo.XS) + 2 * u;
+                    line.setLength(0);
+                }
+                line.append(line.isEmpty() ? "" : " ").append(word);
+            }
+            Holo.draw(g, font, line.toString(), Holo.XS, x0 + xw / 2, ty, Holo.DIM, 0.8F, 0);
         }
 
         // base stats: donor, base, fusion
@@ -1418,14 +1436,15 @@ public final class FusionStationScreen extends Screen {
         FusionPreview fusionPreview = modePreview();
         List<Integer> fs = fusionPreview != null ? fusionPreview.baseStats() : List.of();
         float sy = y(220);
-        float barX = x0 + 17 * u;
-        float barW = xw - 17 * u - 18 * u;
+        float label = Math.max(17 * u, Holo.width(font, "ATK", Holo.XS, 0.6F) + 3 * u);
+        float barX = x0 + label;
+        float barW = xw - label - 18 * u;
         for (int i = 0; i < 6; i++) {
-            float rowH = 7 * u;
+            float rowH = 7 * v;
             Holo.draw(g, font, names[i], Holo.XS, x0, sy + (rowH - Holo.height(Holo.XS)) / 2, Holo.SOFT, 0.6F, -1);
             Holo.fill(g, new float[] {barX, sy, barX + barW, sy, barX + barW, sy + rowH, barX, sy + rowH},
                     0x8C141A36);
-            float[][] bars = {{hs[i], 0.6F * u, 1.4F * u}, {bs[i], 2.4F * u, 1.4F * u}};
+            float[][] bars = {{hs[i], 0.6F * v, 1.4F * v}, {bs[i], 2.4F * v, 1.4F * v}};
             int[] colors = {Holo.VIOLET, Holo.BLUE};
             for (int k = 0; k < 2; k++) {
                 if (bars[k][0] > 0) {
@@ -1439,10 +1458,10 @@ public final class FusionStationScreen extends Screen {
             if (i < fs.size() && !hidden) {
                 int value = fs.get(i);
                 float len = barW * Math.min(1F, value / 200F);
-                float top = sy + 4.3F * u;
-                Holo.fill(g, new float[] {barX, top, barX + len, top, barX + len, top + 2.2F * u, barX,
-                        top + 2.2F * u}, Holo.MINT);
-                Holo.line(g, barX, top + 1.1F * u, barX + len, top + 1.1F * u, 0, Holo.MINT, 1.5F);
+                float top = sy + 4.3F * v;
+                Holo.fill(g, new float[] {barX, top, barX + len, top, barX + len, top + 2.2F * v, barX,
+                        top + 2.2F * v}, Holo.MINT);
+                Holo.line(g, barX, top + 1.1F * v, barX + len, top + 1.1F * v, 0, Holo.MINT, 1.5F);
                 number = String.valueOf(value);
             } else if (fs.isEmpty()) {
                 number = "";
@@ -1452,7 +1471,7 @@ public final class FusionStationScreen extends Screen {
                 hoverInfo = Component.translatable("gui.nimm_chimera.station.stat.tip", names[i], hs[i], bs[i],
                         number.isEmpty() ? "?" : number);
             }
-            sy += 7.8F * u;
+            sy += 7.8F * v;
         }
         Holo.divider(g, x0, y(267), xw, Holo.GOLD);
     }

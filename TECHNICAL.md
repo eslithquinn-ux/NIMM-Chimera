@@ -3,6 +3,12 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.7
+
+- Fusion Lab in narrow, high windows (4:3, 640x480): heights have their own unit `v`, and both panels get wider (`roomy`) where a unit
+  is hardly more than a screen pixel. 16:9 windows from 854x480 up look as before, apart from a chip that shows only the name when
+  role and name don't fit together.
+
 ## What's new in v0.10.6
 
 - **Turning and zooming** (`ModelViewport`, so Lab, album, viewer, inspector and the classic screens): a model only moves while the
@@ -642,9 +648,10 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 - **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
+- **0.10.7, 2026-12-31:** real client, the Lab at 640x480, 854x480 and 1024x768, empty and with Garchomp + Crabominable: no words touch.
 - **0.10.6, 2026-12-31:** real client, windows of 1280x720 at GUI scale 1, 2 and 3, 854x480 and 1024x768: dragged right and down, zoomed in
   and out at the edge, short and long names, the biggest silhouettes (Blastoise + Crabominable), four donor parts, empty screen: nothing covered or cut.
-  At 640x480 the smallest labels still touch, the text can't get smaller than one screen pixel per font pixel. The Lab with the
+  At 640x480 the smallest labels touched, fixed in 0.10.7. The Lab with the
   software renderer: 12 ms per frame. One Base Fusion made, then turned and zoomed in the album and
   the viewer. The inspector and the classic screens use the same viewer but were not clicked through.
 - **0.10.5, 2026-12-31:** dedicated server and two real clients with NIMM Core 0.9.0: opened from the phone, two Pokémon fused
