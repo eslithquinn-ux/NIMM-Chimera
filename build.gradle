@@ -8,6 +8,10 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 repositories {
     maven { url 'https://maven.impactdev.net/repository/development/' }
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 neoForge {
@@ -23,6 +27,8 @@ dependencies {
     // Cobblemon is provided by the server/client at runtime
     compileOnly 'com.cobblemon:neoforge:1.8.4+1.21.1'
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+    // Optional at runtime (compat/CreateCompat): Create 6.0.10, the version in the players' pack
+    compileOnly('maven.modrinth:create:UjX6dr61') { transitive = false }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
     // FusionPrice reads its config with Gson (Minecraft ships it; the plain test classpath doesn't)
     testImplementation 'com.google.code.gson:gson:2.10.1'

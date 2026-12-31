@@ -81,6 +81,13 @@ public class ChimeraLabBlock extends HorizontalDirectionalBlock implements net.m
         return pos.relative(facing.getClockWise(), -side).below(up);
     }
 
+    /** Is the neighbour on this side another part of the same Lab? (Tells physics mods what belongs together.) */
+    public static boolean joins(BlockGetter level, BlockPos pos, BlockState state, Direction side) {
+        BlockState other = level.getBlockState(pos.relative(side));
+        return other.is(state.getBlock()) && other.getValue(FACING) == state.getValue(FACING)
+                && corePos(pos.relative(side), other).equals(corePos(pos, state));
+    }
+
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction facing = context.getHorizontalDirection().getOpposite();
@@ -122,6 +129,9 @@ public class ChimeraLabBlock extends HorizontalDirectionalBlock implements net.m
             BlockState coreState = level.getBlockState(core);
             if (coreState.is(this)) {
                 Block.dropResources(coreState, level, core, null, player, player.getMainHandItem());
+            } else {
+                // A leftover from before 0.10.8, when a Physics Assembler tore Labs apart: give the Lab back
+                Block.dropResources(state.setValue(PART, CORE), level, pos, null, player, player.getMainHandItem());
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -129,7 +139,9 @@ public class ChimeraLabBlock extends HorizontalDirectionalBlock implements net.m
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
-        if (!state.is(newState.getBlock())) {
+        // moved = picked up and set down elsewhere (Create Aeronautics takes the parts one by one): nothing is broken,
+        // so the other parts stay until it is their turn
+        if (!moved && !state.is(newState.getBlock())) {
             // One part gone: the whole machine goes (the others drop nothing)
             BlockPos core = corePos(pos, state);
             Direction facing = state.getValue(FACING);
