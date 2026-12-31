@@ -266,6 +266,7 @@
   "gui.nimm_chimera.part.colours.fallback_tip": "Esta pareja no puede cambiar partes: se fusiona con los colores de %s.",
   "gui.nimm_chimera.part.body": "Cuerpo y esqueleto",
   "gui.nimm_chimera.part.body.tip": "Cuerpo, esqueleto y animaciones de %s.",
+  "gui.nimm_chimera.part.more": "%s partes más",
   "gui.nimm_chimera.part.head": "Cabeza",
   "gui.nimm_chimera.part.from_tip": "De %s.",
   "gui.nimm_chimera.part.donor_tip": "Crece de %s sobre %s.",

@@ -31,8 +31,8 @@ import java.io.IOException;
 
 /**
  * Visor 3D de un Pokémon dentro de una pantalla (lo usan el visor de fusiones y el inspector de especies): encuadrado
- * solo y girando solo mientras no se toque; arrastrar con el botón izquierdo gira, con el derecho mueve, y la rueda
- * acerca.
+ * solo. Es (2026-12-31): it only turns while the left button is held, exactly the way the mouse goes, and the wheel
+ * zooms to the spot under the mouse. The right button moves it.
  *
  * Cobblemon coloca los modelos de los menús con unos valores de retrato de cada especie (profileTranslation/Scale),
  * pensados para su cuadrito del resumen: en una caja grande el modelo salía cortado por arriba. Con
@@ -48,22 +48,25 @@ final class ModelViewport {
     private static final int MODEL_LIGHT = 15;
     private static final float MIN_ZOOM = 0.25F;
     private static final float MAX_ZOOM = 5F;
-    /** Mientras no se arrastre, el modelo gira solo (una vuelta en este tiempo). */
-    private static final long TURN_MILLIS = 12000;
+    private static final float YAW = 30;
+    private static final float PITCH = 13;
 
-    // Cámara: giro (grados), zoom y desplazamiento (píxeles)
+    // Cámara: giro, zoom y desplazamiento (píxeles)
     /** Chimera Lab screen: it draws its own rounded glass box, so no grey frame here. */
     private boolean frame = true;
     /** How much of the box the model's bounding sphere fills (the Lab's round frames use more: the sphere is loose). */
     private float fit = FIT;
-    private float yaw = 30;
-    private float pitch = 13;
+    private final Quaternionf turn = start();
     private float zoom = 1;
     private float panX;
     private float panY;
-    /** Si se está arrastrando el modelo (con qué botón), y si ya se ha movido a mano (deja de girar solo). */
+    /** Si se está arrastrando el modelo (con qué botón). */
     private int dragButton = -1;
-    private boolean manualCamera;
+    /** Where the model was drawn last, for the mouse: middle of the box, its side, and the model's radius in pixels. */
+    private float middleX;
+    private float middleY;
+    private int side = 1;
+    private float radius = 1;
     /** Encuadre (ver measure): de qué modelo es, centro del modelo y radio que ocupa, en bloques. */
     private String fitKey;
     private Vector3f fitCenter = new Vector3f();
@@ -104,9 +107,13 @@ final class ModelViewport {
         }
         measure(model, state, fitExtra);
 
-        Quaternionf rotation = cameraRotation();
+        Quaternionf rotation = new Quaternionf(turn);
         // Píxeles por bloque para que el modelo quepa; drawProfilePokemon escala además x20 (el "20F" de abajo)
         float pixels = box * fit / (2 * fitRadius) * zoom;
+        middleX = x + box / 2F;
+        middleY = y + box / 2F;
+        side = box;
+        radius = pixels * fitRadius;
         // El centro del modelo, ya girado, en el centro de la caja
         Vector3f center = rotation.transform(new Vector3f(fitCenter));
 
@@ -143,7 +150,7 @@ final class ModelViewport {
                   float size, float yaw, float partialTick) {
         state.setCurrentAspects(model.getAspects());
         measure(model, state, "");
-        Quaternionf rotation = QuaternionUtilsKt.fromEulerXYZDegrees(new Quaternionf(), new Vector3f(pitch, yaw, 0F));
+        Quaternionf rotation = QuaternionUtilsKt.fromEulerXYZDegrees(new Quaternionf(), new Vector3f(PITCH, yaw, 0F));
         draw(graphics.pose(), model, state, rotation, centerX, centerY, size / (2 * fitRadius), false, partialTick);
     }
 
@@ -173,7 +180,7 @@ final class ModelViewport {
                     VertexSorting.ORTHOGRAPHIC_Z);
             // La caja del visor pasa a medir size: lo que se movió con el ratón se agranda igual
             float ratio = size / (float) box;
-            draw(new PoseStack(), model, state, cameraRotation(), size / 2F + panX * ratio, size / 2F + panY * ratio,
+            draw(new PoseStack(), model, state, new Quaternionf(turn), size / 2F + panX * ratio, size / 2F + panY * ratio,
                     size * FIT / (2 * fitRadius) * zoom, silhouette, partialTick);
             try (NativeImage image = new NativeImage(size, size, false)) {
                 RenderSystem.bindTexture(target.getColorTextureId());
@@ -208,10 +215,8 @@ final class ModelViewport {
         }
     }
 
-    /** Giro de la cámara ahora mismo: el elegido con el ratón, o el que lleva girando solo. */
-    private Quaternionf cameraRotation() {
-        float shownYaw = manualCamera ? yaw : yaw + (System.currentTimeMillis() % TURN_MILLIS) * 360F / TURN_MILLIS;
-        return QuaternionUtilsKt.fromEulerXYZDegrees(new Quaternionf(), new Vector3f(pitch, shownYaw, 0F));
+    private static Quaternionf start() {
+        return QuaternionUtilsKt.fromEulerXYZDegrees(new Quaternionf(), new Vector3f(PITCH, YAW, 0F));
     }
 
     /**
@@ -271,13 +276,12 @@ final class ModelViewport {
     /** Arrastrar: true si lo ha usado el visor. */
     boolean drag(double dragX, double dragY) {
         if (dragButton == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            if (!manualCamera) {
-                // Seguir desde donde estaba girando solo
-                yaw += (System.currentTimeMillis() % TURN_MILLIS) * 360F / TURN_MILLIS;
-                manualCamera = true;
+            // Like a ball under the mouse: around the axis across the way it went, so its front goes along with it
+            float way = (float) Math.sqrt(dragX * dragX + dragY * dragY);
+            if (way > 0) {
+                turn.premul(new Quaternionf().rotationAxis(way / radius, (float) dragY / way, (float) -dragX / way, 0F))
+                        .normalize();
             }
-            yaw += (float) dragX;
-            pitch = Mth.clamp(pitch + (float) dragY, -90F, 90F);
             return true;
         }
         if (dragButton == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
@@ -288,17 +292,26 @@ final class ModelViewport {
         return false;
     }
 
-    void scroll(double scrollY) {
-        zoom = Mth.clamp(zoom * (scrollY > 0 ? 1.1F : 1 / 1.1F), MIN_ZOOM, MAX_ZOOM);
+    /** What is under the mouse stays there. On the way back out the model returns to the middle. */
+    void scroll(double mouseX, double mouseY, double scrollY) {
+        float before = zoom;
+        zoom = Mth.clamp(zoom * (float) Math.pow(1.15, scrollY), MIN_ZOOM, MAX_ZOOM);
+        panX = pan((float) mouseX - middleX, panX, before);
+        panY = pan((float) mouseY - middleY, panY, before);
     }
 
-    /** Cámara como al principio (girando sola). */
+    private float pan(float mouse, float pan, float before) {
+        // Moved further with the right button: zooming in leaves it there
+        float reach = Math.max((zoom - 1) * side / 2, zoom > before ? Math.abs(pan) : Math.abs(pan) * 0.8F);
+        return zoom <= 1 && zoom < before ? before > 1 ? 0 : pan * 0.6F
+                : Mth.clamp(mouse - (mouse - pan) * zoom / before, -reach, reach);
+    }
+
+    /** Cámara como al principio. */
     void reset() {
-        yaw = 30;
-        pitch = 13;
+        turn.set(start());
         zoom = 1;
         panX = 0;
         panY = 0;
-        manualCamera = false;
     }
 }

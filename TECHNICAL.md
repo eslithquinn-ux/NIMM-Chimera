@@ -3,6 +3,19 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.6
+
+- **Turning and zooming** (`ModelViewport`, so Lab, album, viewer, inspector and the classic screens): a model only moves while the
+  mouse is held, it no longer turns by itself. It turns like a ball under the mouse (a quaternion in screen space, angle = way /
+  drawn radius), so its front goes exactly where the mouse goes, also up and over. The wheel keeps the point under the mouse in
+  place, on the way out the model returns to the middle. The right button still moves it.
+- **No covered or cut words** (Es, 2026-12-31): `Holo.drawIn` makes a long text smaller instead of ending it with "…"
+  (`FusionScreenLayout.centered`/`fitted` in the classic screens). The hover box sits between the two pads and never grows out of
+  that room, long texts get smaller, a refusal is shown there too. Names and levels under the pads are two lines, not wider than the room beside
+  the fusion's box. The four fields at the bottom right are taller, stats and body parts moved up. At most six rows
+  of body parts, then "3 more parts" with the list on hover.
+- Client only, a server can stay on 0.10.5.
+
 ## What's new in v0.10.5
 
 - **Fusing from other items:** `FusionStation.openWith(player, carried)` opens the portable screen for an item with a Fusion Injector built in.
@@ -629,6 +642,10 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 - **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
+- **0.10.6, 2026-12-31:** real client, windows of 1280x720 at GUI scale 1, 2 and 3, 854x480 and 1024x768: dragged right and down, zoomed in
+  and out at the edge, short and long names, the biggest silhouettes (Blastoise + Crabominable), four donor parts, empty screen: nothing covered or cut.
+  At 640x480 the smallest labels still touch, the text can't get smaller than one screen pixel per font pixel. The Lab with the
+  software renderer: 12 ms per frame. The album, viewer, inspector and classic screens use the same viewer but were not clicked through.
 - **0.10.5, 2026-12-31:** dedicated server and two real clients with NIMM Core 0.9.0: opened from the phone, two Pokémon fused
   for 105,000, refused after the phone left the inventory. Opening costs the server 0.1 ms. The Lab and the injector in the hand use the same
   code as before and were not clicked through again.

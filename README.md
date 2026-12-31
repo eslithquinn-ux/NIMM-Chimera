@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.10.5-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.6-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -34,6 +34,7 @@ Stronger, rarer and shiny Pokémon cost more. Every pair has a fixed rarity from
 
 - **The base goes on living.** Its level, IVs, EVs, moves, friendship, ball and held item stay. The donor's moves go to the bench.
 - **Stats:** two thirds of the donor's HP, Sp. Atk and Sp. Def with one third of the base's, and the other way round for Attack, Defence and Speed.
+- **Look closer:** hold the left mouse button and drag to turn a Pokémon exactly the way the mouse goes. The wheel zooms to the spot under the mouse.
 - **Types:** the first from the donor, the second from the base. You can change them in the Lab.
 - **Ability and nature:** you pick whose it keeps. At first the base's are picked.
 - **Shiny or alpha** if one of the two is.
