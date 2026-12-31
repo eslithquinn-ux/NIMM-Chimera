@@ -3,6 +3,23 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.8
+
+Player report (MinakKru, 2026-12-31): a Physics Assembler (Create Aeronautics) on any part of the Lab except the bottom middle
+left phantom blocks, one invisible block, and no item when that was broken. (0.10.5 to 0.10.7 are the NimmPhone branch.)
+
+- **Cause 1:** the assembler starts at the block it touches and only takes neighbours that belong to it. Create knows that
+  for beds and doors in its own code; there is **no block tag** for it. So it took one Lab part. `compat/CreateCompat.java`
+  now answers for the Lab through Create's API (`BlockMovementChecks.registerAttachedCheck`): all six parts come along, also
+  when glue touches only one of them. Only loaded with Create installed, which stays optional.
+- **Cause 2:** `ChimeraLabBlock.onRemove` deleted the other five parts as soon as one was picked up, as if it had been
+  broken. The game doesn't send block changes to players in that moment, so they kept seeing blocks that were gone. A part
+  that is only moved (`moved`) now leaves the others alone.
+- **Only the core draws the Lab and drops the item,** so a torn off side part was invisible and gave nothing. Breaking such a
+  leftover (a part without its core) now drops the Lab. One Lab can't give two: normal breaking takes all six parts at once.
+- Fusing at a Lab on a moving build works: distance check and animation message are right there (Sable translates them).
+- Server only: players can stay on 0.10.4.
+
 ## What's new in v0.10.4
 
 - **Hover help shows its whole text** (`FusionStationScreen.renderInfo`). The box cut everything after three lines, so
@@ -622,6 +639,14 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
+- **0.10.8, 2026-12-31:** real client with its own server, Create 6.0.10, Create Aeronautics 1.3.3 and Sable 2.0.7 (as in pack v12),
+  old and new build side by side. A Physics Assembler on each of the six parts (all four directions), and on a glued deck
+  whose glue touches one side part. Old: one part taken every time, five phantom blocks on the player's side, no item from
+  a side part. New: all six parts every time, no phantom blocks, one item when broken on the build, and whole again after
+  putting it down (4 of 4). Fusing at the Lab on a build: allowed when close, refused 30 blocks away. Normal breaking of
+  each part: one item. Leftovers of the old bug: one item. Lag: nothing ticks; Create's question costs about 0.3
+  microseconds per block side, the same as before, and only while something is assembled. Starts without Create too. Not tested: the full pack, a
+  dedicated server with several players, a ship under way.
 - **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
 - **0.10.3, 2026-12-30:** filmed in the real client with the old and the new build: Lucario and Lucario_2.0 (Chimera and
   Chaos, both ways) and 20 more pairs, most with our own Pokémon, standing, walking, flying, swimming, asleep, attacking and

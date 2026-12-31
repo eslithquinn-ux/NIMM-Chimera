@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.10.4-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.8-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
@@ -50,6 +50,7 @@ Stronger, rarer and shiny Pokémon cost more. Every pair has a fixed rarity from
 - **MissingNo. corrupts whatever it fuses with.** Any fusion with MissingNo. (every look, also the admin one) is always a pure Glitch-type Chaos Fusion, costs 1,000,000 to split, and comes out deranged: glitched skin with missing-texture squares, twitching parts, glitch squares floating off it, a scrambled name and its own fusion animation. It works with every Pokémon, also ones from addons and datapacks.
 - **Stellar Pokémon can't be fused.** Try it anyway and the Lab tells you why, with a different line each time.
 - Fusions never spawn in the wild.
+- **On ships and other moving builds:** with Create Aeronautics, a Physics Assembler on any part of the Chimera Lab takes the whole Lab, and you can fuse there too. A Lab that an older version tore apart: break what is left of it, you get the Lab back, then place it again.
 
 ## Recipes
 

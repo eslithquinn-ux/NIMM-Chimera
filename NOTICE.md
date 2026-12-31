@@ -20,6 +20,7 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
   `client/mixin/SnowstormParticleMixin.java`, `fusion/FusionSouls.java`, the v0.10 files `fusion/BaseFusion.java`,
   `client/texture/BasePalette.java`, `client/texture/ModelTexels.java`, `client/texture/PictureColours.java`,
   `client/model/ModelStance.java`, `client/mixin/PosableStateMixin.java`, `client/mixin/PokemonClientDelegateMixin.java`,
+  `compat/CreateCompat.java`,
   and the tests).
 - Project Fusion (All Rights Reserved) is not used: no code or assets. Chimera only reads the ids and save-data keys
   it left in worlds, to convert them.

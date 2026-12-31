@@ -68,6 +68,11 @@ public class Chimera {
 		// Nimmermore Soulbond for fusions (only if Nimmermore with the hook is installed)
 		modBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class,
 				event -> event.enqueueWork(de.nimmerland.chimera.compat.NimmermoreSoulbondCompat::register));
+		// Create Aeronautics' Physics Assembler takes the whole Lab, not just the part it touches (only with Create)
+		if (Platform.isModLoaded("create")) {
+			modBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class,
+					event -> event.enqueueWork(() -> de.nimmerland.chimera.compat.CreateCompat.register()));
+		}
 
 		NeoForge.EVENT_BUS.addListener(ServerStartingEvent.class, event -> checkStatProvider());
 		// Species may change on /reload: the cached part forms are looked up again
