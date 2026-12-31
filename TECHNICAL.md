@@ -645,7 +645,8 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **0.10.6, 2026-12-31:** real client, windows of 1280x720 at GUI scale 1, 2 and 3, 854x480 and 1024x768: dragged right and down, zoomed in
   and out at the edge, short and long names, the biggest silhouettes (Blastoise + Crabominable), four donor parts, empty screen: nothing covered or cut.
   At 640x480 the smallest labels still touch, the text can't get smaller than one screen pixel per font pixel. The Lab with the
-  software renderer: 12 ms per frame. The album, viewer, inspector and classic screens use the same viewer but were not clicked through.
+  software renderer: 12 ms per frame. One Base Fusion made, then turned and zoomed in the album and
+  the viewer. The inspector and the classic screens use the same viewer but were not clicked through.
 - **0.10.5, 2026-12-31:** dedicated server and two real clients with NIMM Core 0.9.0: opened from the phone, two Pokémon fused
   for 105,000, refused after the phone left the inventory. Opening costs the server 0.1 ms. The Lab and the injector in the hand use the same
   code as before and were not clicked through again.
