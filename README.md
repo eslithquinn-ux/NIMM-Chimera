@@ -6,14 +6,14 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.10.4-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.5-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.
 
 ## How to fuse
 
-1. Craft a **Chimera Lab** and place it, or use the portable **Fusion Injector**.
+1. Craft a **Chimera Lab** and place it, or use the portable **Fusion Injector**. Crafted together with a phone (NIMM Core's NimmPhone) the injector becomes the phone's Fusion app.
 2. Right-click it and pick a **Base** (gives the body) and a **Donor** (gives colours and parts) from your party.
 3. Choose a tier. The price is on the **Fuse** button. A fusion you have never made shows as a silhouette.
 4. Press **Fuse**. You pay with Poké dollars from CobbleDollars. Without CobbleDollars, and in creative, fusing is free.

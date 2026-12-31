@@ -3,6 +3,12 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.5
+
+- **Fusing from other items:** `FusionStation.openWith(player, carried)` opens the portable screen for an item with a Fusion Injector built in.
+  `carried` is asked again on every button, like the injector itself. NIMM Core's NimmPhone calls it by name (Fusion app), so
+  keep the name and the two parameters. Nothing else changed, prices and checks are the same.
+
 ## What's new in v0.10.4
 
 - **Hover help shows its whole text** (`FusionStationScreen.renderInfo`). The box cut everything after three lines, so
@@ -623,6 +629,9 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
 - **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
+- **0.10.5, 2026-12-31:** dedicated server and two real clients with NIMM Core 0.9.0: opened from the phone, two Pokémon fused
+  for 105,000, refused after the phone left the inventory. Opening costs the server 0.1 ms. The Lab and the injector in the hand use the same
+  code as before and were not clicked through again.
 - **0.10.3, 2026-12-30:** filmed in the real client with the old and the new build: Lucario and Lucario_2.0 (Chimera and
   Chaos, both ways) and 20 more pairs, most with our own Pokémon, standing, walking, flying, swimming, asleep, attacking and
   crying. Donor clock against base clock: 1.00 in every pair (old build 2.3 to 9.9 at the slowed test speed). 704 random
