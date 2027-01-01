@@ -131,11 +131,13 @@ class HoloButton extends Button {
                 int ink = active ? Holo.INK : Holo.DIM;
                 float th = Holo.height(Holo.TITLE);
                 if (sub != null) {
-                    float sh = Holo.height(Holo.XS);
-                    // keep the pair optically centred
-                    float top = y + (h - th - sh) / 2 + 1.5F * Holo.textScale;
+                    // a letter is 7 of the line's 8 pixels high: count only what is seen, with a clear gap between the two
+                    float seen = th * 7 / 8;
+                    float gap = 2.5F * Holo.textScale;
+                    float top = y + (h - seen - gap - Holo.height(Holo.XS) * 7 / 8) / 2;
                     Holo.draw(g, font, text, Holo.TITLE, x + w / 2, top, ink, 2F, 0);
-                    Holo.draw(g, font, sub, Holo.XS, x + w / 2, top + th + 1, active ? subColor : Holo.DIM, 0.8F, 0);
+                    Holo.drawIn(g, font, sub, Holo.XS, x + w / 2, top + seen + gap, active ? subColor : Holo.DIM, 0.8F, 0,
+                            w - 8);
                 } else {
                     Holo.draw(g, font, text, Holo.TITLE, x + w / 2, y + (h - th) / 2, ink, 2F, 0);
                 }
@@ -148,7 +150,8 @@ class HoloButton extends Button {
                 float lx = x + 5;
                 float lh = Holo.height(Holo.XS);
                 float vh = Holo.height(Holo.SB);
-                float top = y + (h - lh - vh - 1) / 2;
+                float gap = 1.5F * Holo.textScale;
+                float top = y + (h - (lh + vh) * 7 / 8 - gap) / 2;
                 Holo.draw(g, font, label != null ? label : "", Holo.XS, lx, top, Holo.DIM, 0.4F, -1);
                 float right = x + w - 4;
                 if (tag != null && active) {
@@ -157,8 +160,9 @@ class HoloButton extends Button {
                 } else if (active) {
                     Holo.draw(g, font, "›", Holo.M, right, y + (h - Holo.height(Holo.M)) / 2, Holo.GOLD, 0, 1);
                 }
-                Holo.draw(g, font, Holo.fit(font, text, Holo.SB, 0.8F, right - lx), Holo.SB, lx, top + lh + 1,
-                        active ? Holo.TEXT : Holo.DIM, 0.8F, -1);
+                float room = right - lx - (tag == null ? 8 * Holo.textScale : 0);
+                Holo.drawIn(g, font, text, Holo.SB, lx, top + lh * 7 / 8 + gap, active ? Holo.TEXT : Holo.DIM, 0.8F, -1,
+                        room);
             }
             case PICK -> {
                 float[] shape = Holo.cut(x, y, w, h, Math.min(2, h / 4), 1 | 2 | 4 | 8);
@@ -170,8 +174,8 @@ class HoloButton extends Button {
                     Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(accent, active ? (hot ? 1F : 0.7F)
                             : 0.25F), hot ? 1.2F : 0);
                 }
-                Holo.draw(g, font, text, Holo.XS, x + w / 2, y + (h - Holo.height(Holo.XS)) / 2 + 0.3F,
-                        selected ? Holo.INK : active ? accent : Holo.DIM, 0.7F, 0);
+                Holo.drawIn(g, font, text, Holo.XS, x + w / 2, y + (h - Holo.height(Holo.XS)) / 2 + 0.3F,
+                        selected ? Holo.INK : active ? accent : Holo.DIM, 0.7F, 0, w - 4);
             }
             default -> {
                 int edge = style == Style.DANGER ? Holo.MAGENTA : accent;
@@ -187,8 +191,8 @@ class HoloButton extends Button {
                 int color = !active ? Holo.DIM : selected || hot ? Holo.TEXT : style == Style.DANGER ? Holo.MAGENTA
                         : Holo.SOFT;
                 float spacing = Holo.width(font, text, Holo.SB, 1.2F) <= w - 8 ? 1.2F : 0F;
-                Holo.draw(g, font, Holo.fit(font, text, Holo.SB, spacing, w - 6), Holo.SB, x + w / 2,
-                        y + (h - Holo.height(Holo.SB)) / 2 + 0.3F, color, spacing, 0);
+                Holo.drawIn(g, font, text, Holo.SB, x + w / 2, y + (h - Holo.height(Holo.SB)) / 2 + 0.3F, color,
+                        spacing, 0, w - 6);
             }
         }
     }

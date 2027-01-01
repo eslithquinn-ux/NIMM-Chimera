@@ -479,7 +479,7 @@ public class SpeciesInspectorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        viewport.scroll(scrollY);
+        viewport.scroll(mouseX, mouseY, scrollY);
         return true;
     }
 

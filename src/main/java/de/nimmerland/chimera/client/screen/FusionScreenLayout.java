@@ -126,8 +126,8 @@ final class FusionScreenLayout {
             MutableComponent name = part.name().copy().withColor(nameColor)
                     .append(Component.literal(" ").append(Component.translatable("gui.fusionmon.level", part.level()))
                             .withColor(GRAY));
-            graphics.drawCenteredString(font, fit(font, name, maxWidth), x, y, WHITE);
-            graphics.drawCenteredString(font, fit(font, joinTypes(part.types()), maxWidth), x, y + LINE, GRAY);
+            centered(graphics, font, name, maxWidth, x, y, WHITE);
+            centered(graphics, font, joinTypes(part.types()), maxWidth, x, y + LINE, GRAY);
         }
 
         // ---- Ratón: cada visor por separado ----
@@ -157,7 +157,7 @@ final class FusionScreenLayout {
             if (viewport == null) {
                 return false;
             }
-            viewport.scroll(scrollY);
+            viewport.scroll(mouseX, mouseY, scrollY);
             return true;
         }
 
@@ -244,12 +244,19 @@ final class FusionScreenLayout {
         return result;
     }
 
-    /** El texto tal cual si cabe; si no, cortado con "…" (los nombres largos no pisan el visor de al lado). */
-    static Component fit(Font font, Component text, int maxWidth) {
-        if (font.width(text) <= maxWidth) {
-            return text;
-        }
-        String plain = font.plainSubstrByWidth(text.getString(), Math.max(0, maxWidth - font.width("…")));
-        return Component.literal(plain + "…").withStyle(text.getStyle());
+    /** Centred on x. Es: no word may be cut off or touch another one, so a long text gets smaller instead. */
+    static void centered(GuiGraphics graphics, Font font, Component text, int maxWidth, int x, int y, int color) {
+        int width = font.width(text);
+        fitted(graphics, font, text, maxWidth, x - Math.min(width, maxWidth) / 2F, y, color);
+    }
+
+    /** From x to the right, at most maxWidth wide. */
+    static void fitted(GuiGraphics graphics, Font font, Component text, int maxWidth, float x, int y, int color) {
+        float scale = Math.min(1F, maxWidth / (float) Math.max(1, font.width(text)));
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y + font.lineHeight * (1 - scale) / 2, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, text, 0, 0, color);
+        graphics.pose().popPose();
     }
 }

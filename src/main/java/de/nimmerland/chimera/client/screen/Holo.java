@@ -189,16 +189,21 @@ final class Holo {
         return w;
     }
 
-    /** s cut with "…" to fit maxWidth (GUI units) in this face. */
-    static String fit(Font font, String s, ResourceLocation face, float spacing, float maxWidth) {
-        s = cased(s, face);
-        if (width(font, s, face, spacing) <= maxWidth) {
-            return s;
+    /** Like draw, but never wider than maxWidth: Es wants no word cut off, so a long text gets smaller instead. */
+    static float drawIn(GuiGraphics g, Font font, String s, ResourceLocation face, float x, float y, int color,
+                        float spacing, int align, float maxWidth) {
+        float w = width(font, s, face, spacing);
+        if (w <= maxWidth) {
+            return draw(g, font, s, face, x, y, color, spacing, align);
         }
-        while (s.length() > 1 && width(font, s + "…", face, spacing) > maxWidth) {
-            s = s.substring(0, s.length() - 1);
-        }
-        return s + "…";
+        w = width(font, s, face, 0);
+        float k = Math.min(1F, maxWidth / w);
+        g.pose().pushPose();
+        g.pose().translate(x, y + height(face) * (1 - k) / 2, 0);
+        g.pose().scale(k, k, 1);
+        draw(g, font, s, face, 0, 0, color, 0, align);
+        g.pose().popPose();
+        return w * k;
     }
 
     // ---- quads ----
@@ -513,7 +518,7 @@ final class Holo {
         }
         fill(g, pts, alpha(color, 0.25F));
         stroke(g, pts, true, px() * 1.5F, alpha(color, 0.9F), 0);
-        draw(g, font, s, XS, cx, y + (h - height(XS)) / 2 - 0.3F, TEXT, 0.8F, 0);
+        drawIn(g, font, s, XS, cx, y + (h - height(XS)) / 2 + 0.4F * textScale, TEXT, 0.8F, 0, w - h * 0.7F);
     }
 
     /** The Poke dollar coin: a gold ring with a diamond. */

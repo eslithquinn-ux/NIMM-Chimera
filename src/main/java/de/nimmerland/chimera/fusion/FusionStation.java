@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The Fusion Station: one screen for everything the Fusion Injector does (fuse, separate, re-fuse in another order,
@@ -54,10 +55,10 @@ public final class FusionStation {
 
     /**
      * Players with the station open, and where they opened it: a Chimera Lab (its core block, checked again on every
-     * button: still there, same dimension, within reach) or a Fusion Injector (lab == null: they must still carry
-     * one). Requests from anyone else are ignored.
+     * button: still there, same dimension, within reach) or something they carry (lab == null: they must still carry
+     * it), normally a Fusion Injector. Requests from anyone else are ignored.
      */
-    private record Source(BlockPos lab, ResourceKey<Level> dimension) {
+    private record Source(BlockPos lab, ResourceKey<Level> dimension, Predicate<ServerPlayer> carried) {
     }
 
     private static final Map<UUID, Source> OPEN = new HashMap<>();
@@ -71,12 +72,22 @@ public final class FusionStation {
 
     /** From the Fusion Injector. */
     public static void open(ServerPlayer player) {
-        open(player, new Source(null, null));
+        open(player, new Source(null, null, p -> FusionInjectorItem.findInjector(p) != null));
+    }
+
+    /**
+     * For other mods: from an item with a Fusion Injector built in (NIMM Core's NimmPhone calls this by name).
+     * {@code carried} is asked again on every button, like the injector itself.
+     */
+    public static void openWith(ServerPlayer player, Predicate<ServerPlayer> carried) {
+        if (carried.test(player)) {
+            open(player, new Source(null, null, carried));
+        }
     }
 
     /** From a Chimera Lab (its core block). */
     public static void openLab(ServerPlayer player, BlockPos core) {
-        open(player, new Source(core.immutable(), player.level().dimension()));
+        open(player, new Source(core.immutable(), player.level().dimension(), null));
     }
 
     private static void open(ServerPlayer player, Source source) {
@@ -178,14 +189,14 @@ public final class FusionStation {
         return FusionPrice.fuse(head, body, total, mode, genome);
     }
 
-    /** Still at the Lab (or still carrying an injector)? */
+    /** Still at the Lab (or still carrying the injector or what has one built in)? */
     private static boolean sourceValid(ServerPlayer player) {
         Source source = OPEN.get(player.getUUID());
         if (source == null) {
             return false;
         }
         if (source.lab == null) {
-            return FusionInjectorItem.findInjector(player) != null;
+            return source.carried.test(player);
         }
         return player.level().dimension() == source.dimension
                 && player.level().isLoaded(source.lab)
