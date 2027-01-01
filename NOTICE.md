@@ -12,7 +12,7 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
   `network/OpenStationPayload.java`, the v0.4 files `block/`, `economy/`, `compat/pf/`, `item/ChimeraBall.java`,
   `item/ChimeraTooltipBlockItem.java`, `client/screen/ChimeraUi.java`, the v0.5
   files `client/LabRenderer.java`, `network/LabFxPayload.java`, the v0.6 files `client/screen/Holo.java`,
-  `client/screen/HoloButton.java`, the v0.7 files `client/screen/TierAnimation.java`,
+  `client/screen/HoloButton.java`, `client/screen/StageArt.java`, the v0.7 files `client/screen/TierAnimation.java`,
   `fusion/FusionFacts.java`, `fusion/FusionLoadCheck.java`, the v0.8 files `fusion/FusionCorruption.java`,
   `client/FusionGlitch.java`, `client/texture/CorruptedPixels.java`, the v0.9 files `client/texture/RolePalette.java`,
   `client/texture/GreyParticleSprites.java`, `client/FusionParticles.java`, `client/FusionStorm.java`,
@@ -31,7 +31,6 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
 
 - Since v0.9.1 the screens use Minecraft's own font; no fonts are shipped (Marcellus and Cinzel, SIL OFL, were
   shipped from v0.6.0 to v0.9.0).
-- The screen background `gui/lab/holo_bg.png` is Chimera's own art (MIT, v0.6.0; the star-chart version v0.7.0).
 - The mod icon `assets/nimm_chimera/icon.png` is a simpler version of the v0.5 icon with the NIMM ribbon, own art (MIT).
 
 Thank you to Rupikola and the Fusionmon contributors.

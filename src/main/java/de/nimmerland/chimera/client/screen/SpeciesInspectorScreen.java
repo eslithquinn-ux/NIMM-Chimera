@@ -50,11 +50,11 @@ import java.util.Set;
  */
 public class SpeciesInspectorScreen extends Screen {
 
-    private static final int WHITE = 0xFFFFFF;
-    private static final int GRAY = 0xAAAAAA;
-    private static final int YELLOW = 0xFFFF55;
-    private static final int GREEN = 0x55FF55;
-    private static final int RED = 0xFF7777;
+    private static final int WHITE = 0xEDE9FE;
+    private static final int GRAY = 0xB3ADD6;
+    private static final int YELLOW = 0xFFE296;
+    private static final int GREEN = 0x86D9A0;
+    private static final int RED = 0xF08A9B;
     private static final int SMALL = 20;
     private static final int GAP = 4;
     private static final int MARGIN = 6;
@@ -119,31 +119,31 @@ public class SpeciesInspectorScreen extends Screen {
             }
         });
         x += 80 + GAP;
-        addRenderableWidget(Button.builder(Component.literal("◀"), b -> step(-1)).bounds(x, MARGIN, SMALL, SMALL).build());
+        addRenderableWidget(Button.builder(Component.literal("◀"), b -> step(-1)).bounds(x, MARGIN, SMALL, SMALL).build(HoloButton::new));
         x += SMALL + GAP;
-        addRenderableWidget(Button.builder(Component.literal("▶"), b -> step(1)).bounds(x, MARGIN, SMALL, SMALL).build());
+        addRenderableWidget(Button.builder(Component.literal("▶"), b -> step(1)).bounds(x, MARGIN, SMALL, SMALL).build(HoloButton::new));
         x += SMALL + GAP;
         filterButton = addRenderableWidget(Button.builder(Component.empty(), b -> cycleFilter())
-                .bounds(x, MARGIN, 100, SMALL).build());
+                .bounds(x, MARGIN, 100, SMALL).build(HoloButton::new));
         x += 100 + GAP;
         shapeButton = addRenderableWidget(Button.builder(Component.empty(), b -> cycleShape())
-                .bounds(x, MARGIN, 100, SMALL).build());
+                .bounds(x, MARGIN, 100, SMALL).build(HoloButton::new));
         shapeButton.active = !table.isEmpty();
 
         // Abajo: [Vista][Sexo] [Bien][Fallo][nota...]
         int y = height - SMALL - MARGIN;
         x = MARGIN;
         viewButton = addRenderableWidget(Button.builder(Component.empty(), b -> cycleView())
-                .bounds(x, y, 80, SMALL).build());
+                .bounds(x, y, 80, SMALL).build(HoloButton::new));
         x += 80 + GAP;
         genderButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleGender())
-                .bounds(x, y, 50, SMALL).build());
+                .bounds(x, y, 50, SMALL).build(HoloButton::new));
         x += 50 + GAP * 3;
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.inspect.ok"), b -> markOk())
-                .bounds(x, y, 60, SMALL).build());
+                .bounds(x, y, 60, SMALL).build(HoloButton::new));
         x += 60 + GAP;
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.inspect.wrong"), b -> markWrong())
-                .bounds(x, y, 60, SMALL).build());
+                .bounds(x, y, 60, SMALL).build(HoloButton::new));
         x += 60 + GAP;
         noteBox = addRenderableWidget(new EditBox(font, x, y, Math.max(60, width - MARGIN - x), SMALL,
                 Component.translatable("gui.fusionmon.inspect.note")));
@@ -155,7 +155,8 @@ public class SpeciesInspectorScreen extends Screen {
     /** Without the game's blur: on a PC with weak graphics it takes longer than everything else on this screen. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(graphics);
+        Holo.textScale = 1F;
+        Holo.background(graphics, width, height);
     }
 
     @Override
@@ -479,7 +480,7 @@ public class SpeciesInspectorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        viewport.scroll(scrollY);
+        viewport.scroll(mouseX, mouseY, scrollY);
         return true;
     }
 

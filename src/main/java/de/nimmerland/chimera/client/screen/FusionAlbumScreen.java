@@ -122,7 +122,8 @@ public class FusionAlbumScreen extends Screen {
     /** Without the game's blur: on a PC with weak graphics it takes longer than everything else on this screen. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(graphics);
+        Holo.textScale = 1F;
+        Holo.background(graphics, width, height);
     }
 
     @Override
@@ -144,19 +145,19 @@ public class FusionAlbumScreen extends Screen {
     }
 
     private void renderList(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.fill(listX - 1, listTop - 1, listX + listWidth + 1, listTop + listRows * ROW + 1, 0xFF555555);
-        graphics.fill(listX, listTop, listX + listWidth, listTop + listRows * ROW, 0xFF1E1E1E);
+        graphics.fill(listX - 1, listTop - 1, listX + listWidth + 1, listTop + listRows * ROW + 1, Holo.EDGE);
+        graphics.fill(listX, listTop, listX + listWidth, listTop + listRows * ROW, Holo.WELL);
         for (int row = 0; row < listRows && scroll + row < shown.size(); row++) {
             Entry entry = shown.get(scroll + row);
             int y = listTop + row * ROW;
             boolean hovered = mouseX >= listX && mouseX < listX + listWidth && mouseY >= y && mouseY < y + ROW;
             if (entry == selected) {
-                graphics.fill(listX, y, listX + listWidth, y + ROW, 0xFF3A3A60);
+                graphics.fill(listX, y, listX + listWidth, y + ROW, Holo.HOVER);
             } else if (hovered) {
-                graphics.fill(listX, y, listX + listWidth, y + ROW, 0xFF2A2A2A);
+                graphics.fill(listX, y, listX + listWidth, y + ROW, Holo.ROW);
             }
-            Component name = FusionScreenLayout.fit(font, Component.literal(entry.name), listWidth - 6);
-            graphics.drawString(font, name, listX + 3, y + 2,
+            Component name = Component.literal(entry.name);
+            FusionScreenLayout.fitted(graphics, font, name, listWidth - 6, listX + 3, y + 2,
                     entry == selected ? FusionScreenLayout.YELLOW : FusionScreenLayout.WHITE);
         }
         // Barra de desplazamiento, si no caben todas
@@ -164,7 +165,7 @@ public class FusionAlbumScreen extends Screen {
             int trackHeight = listRows * ROW;
             int thumb = Math.max(8, trackHeight * listRows / shown.size());
             int thumbY = listTop + (trackHeight - thumb) * scroll / Math.max(1, shown.size() - listRows);
-            graphics.fill(listX + listWidth - 2, thumbY, listX + listWidth, thumbY + thumb, 0xFF888888);
+            graphics.fill(listX + listWidth - 2, thumbY, listX + listWidth, thumbY + thumb, Holo.PANEL_EDGE);
         }
     }
 
@@ -176,12 +177,11 @@ public class FusionAlbumScreen extends Screen {
                 .append(Component.literal("  ·  ").withColor(FusionScreenLayout.GRAY))
                 .append(types(FusionCalculator.types(selected.head, selected.body)).copy()
                         .withColor(FusionScreenLayout.WHITE));
-        graphics.drawCenteredString(font, FusionScreenLayout.fit(font, name, detailWidth), detailCenter, y,
-                FusionScreenLayout.WHITE);
+        FusionScreenLayout.centered(graphics, font, name, detailWidth, detailCenter, y, FusionScreenLayout.WHITE);
         y += FusionScreenLayout.LINE;
         Component parts = Component.translatable("gui.fusionmon.album.parts",
                 partName(selected.head), partName(selected.body));
-        graphics.drawCenteredString(font, parts, detailCenter, y, FusionScreenLayout.GRAY);
+        FusionScreenLayout.centered(graphics, font, parts, detailWidth, detailCenter, y, FusionScreenLayout.GRAY);
         y += FusionScreenLayout.LINE + 4;
         List<Integer> stats = new ArrayList<>();
         for (Stat stat : STATS) {
@@ -353,7 +353,7 @@ public class FusionAlbumScreen extends Screen {
             return true;
         }
         if (inBox(mouseX, mouseY)) {
-            viewport.scroll(scrollY);
+            viewport.scroll(mouseX, mouseY, scrollY);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

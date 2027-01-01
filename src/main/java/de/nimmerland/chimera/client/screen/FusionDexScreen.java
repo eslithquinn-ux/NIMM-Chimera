@@ -57,10 +57,10 @@ import java.util.function.Predicate;
  */
 public class FusionDexScreen extends Screen {
 
-    private static final int WHITE = 0xFFFFFF;
-    private static final int GRAY = 0xAAAAAA;
-    private static final int YELLOW = 0xFFFF55;
-    private static final int GREEN = 0x55FF55;
+    private static final int WHITE = 0xEDE9FE;
+    private static final int GRAY = 0xB3ADD6;
+    private static final int YELLOW = 0xFFE296;
+    private static final int GREEN = 0x86D9A0;
     private static final int SMALL = 20;
     private static final int RANDOM_WIDTH = 40;
     private static final int GAP = 4;
@@ -149,27 +149,27 @@ public class FusionDexScreen extends Screen {
                 Component.translatable("gui.fusionmon.dex.head")));
         headBox.setHint(Component.translatable("gui.fusionmon.dex.head"));
         x += boxWidth + GAP;
-        addRenderableWidget(Button.builder(Component.literal("◀"), b -> stepHead(-1)).bounds(x, ROW_Y, SMALL, SMALL).build());
+        addRenderableWidget(Button.builder(Component.literal("◀"), b -> stepHead(-1)).bounds(x, ROW_Y, SMALL, SMALL).build(HoloButton::new));
         x += SMALL + GAP;
-        addRenderableWidget(Button.builder(Component.literal("▶"), b -> stepHead(1)).bounds(x, ROW_Y, SMALL, SMALL).build());
+        addRenderableWidget(Button.builder(Component.literal("▶"), b -> stepHead(1)).bounds(x, ROW_Y, SMALL, SMALL).build(HoloButton::new));
         x += SMALL + GAP;
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.dex.random"), b -> setHead(random()))
-                .bounds(x, ROW_Y, RANDOM_WIDTH, SMALL).build());
+                .bounds(x, ROW_Y, RANDOM_WIDTH, SMALL).build(HoloButton::new));
 
         addRenderableWidget(Button.builder(Component.literal("⇄"), b -> swap())
-                .bounds(width / 2 - 15, ROW_Y, 30, SMALL).build());
+                .bounds(width / 2 - 15, ROW_Y, 30, SMALL).build(HoloButton::new));
 
         x = width - MARGIN - boxWidth - buttons;
         bodyBox = addRenderableWidget(new EditBox(font, x, ROW_Y, boxWidth, SMALL,
                 Component.translatable("gui.fusionmon.dex.body")));
         bodyBox.setHint(Component.translatable("gui.fusionmon.dex.body"));
         x += boxWidth + GAP;
-        addRenderableWidget(Button.builder(Component.literal("◀"), b -> stepBody(-1)).bounds(x, ROW_Y, SMALL, SMALL).build());
+        addRenderableWidget(Button.builder(Component.literal("◀"), b -> stepBody(-1)).bounds(x, ROW_Y, SMALL, SMALL).build(HoloButton::new));
         x += SMALL + GAP;
-        addRenderableWidget(Button.builder(Component.literal("▶"), b -> stepBody(1)).bounds(x, ROW_Y, SMALL, SMALL).build());
+        addRenderableWidget(Button.builder(Component.literal("▶"), b -> stepBody(1)).bounds(x, ROW_Y, SMALL, SMALL).build(HoloButton::new));
         x += SMALL + GAP;
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.dex.random"), b -> setBody(random()))
-                .bounds(x, ROW_Y, RANDOM_WIDTH, SMALL).build());
+                .bounds(x, ROW_Y, RANDOM_WIDTH, SMALL).build(HoloButton::new));
 
         // Al escribir se elige la especie que mejor encaje; el texto se deja como está para seguir escribiendo
         headBox.setValue(displayName(head));
@@ -192,36 +192,37 @@ public class FusionDexScreen extends Screen {
         x = width / 2 - (8 * toggleWidth + 7 * GAP) / 2;
         int y = height - SMALL - 4;
         shinyButton = addRenderableWidget(Button.builder(Component.empty(), b -> shiny = !shiny)
-                .bounds(x, y, toggleWidth, SMALL).build());
+                .bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         genderButton = addRenderableWidget(Button.builder(Component.empty(), b -> female = !female)
-                .bounds(x, y, toggleWidth, SMALL).build());
+                .bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         modeButton = addRenderableWidget(Button.builder(Component.empty(),
-                b -> FusionGraft.setEnabled(!FusionGraft.isEnabled())).bounds(x, y, toggleWidth, SMALL).build());
+                b -> FusionGraft.setEnabled(!FusionGraft.isEnabled())).bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         tailButton = addRenderableWidget(Button.builder(Component.empty(),
-                b -> FusionGraft.setTails(!FusionGraft.hasTails())).bounds(x, y, toggleWidth, SMALL).build());
+                b -> FusionGraft.setTails(!FusionGraft.hasTails())).bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         decorButton = addRenderableWidget(Button.builder(Component.empty(),
-                b -> FusionGraft.setDecorations(!FusionGraft.hasDecorations())).bounds(x, y, toggleWidth, SMALL).build());
+                b -> FusionGraft.setDecorations(!FusionGraft.hasDecorations())).bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         topButton = addRenderableWidget(Button.builder(Component.empty(),
-                b -> FusionGraft.setTops(!FusionGraft.hasTops())).bounds(x, y, toggleWidth, SMALL).build());
+                b -> FusionGraft.setTops(!FusionGraft.hasTops())).bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         alignButton = addRenderableWidget(Button.builder(Component.empty(),
                 b -> FusionGraft.setAlign(FusionGraft.Align.values()[(FusionGraft.getAlign().ordinal() + 1)
-                        % FusionGraft.Align.values().length])).bounds(x, y, toggleWidth, SMALL).build());
+                        % FusionGraft.Align.values().length])).bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
         x += toggleWidth + GAP;
         sizeButton = addRenderableWidget(Button.builder(Component.empty(),
                 b -> FusionGraft.setSizing(FusionGraft.Sizing.values()[(FusionGraft.getSizing().ordinal() + 1)
-                        % FusionGraft.Sizing.values().length])).bounds(x, y, toggleWidth, SMALL).build());
+                        % FusionGraft.Sizing.values().length])).bounds(x, y, toggleWidth, SMALL).build(HoloButton::new));
     }
 
     /** Without the game's blur: on a PC with weak graphics it takes longer than everything else on this screen. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(graphics);
+        Holo.textScale = 1F;
+        Holo.background(graphics, width, height);
     }
 
     @Override
@@ -300,7 +301,14 @@ public class FusionDexScreen extends Screen {
             graphics.drawCenteredString(font, status, width / 2, y, graft ? GREEN : GRAY);
         }
         y += LINE;
-        graphics.drawCenteredString(font, Component.translatable("gui.fusionmon.dex.help"), width / 2, y, GRAY);
+        // The long key list shrinks to the window instead of running out of it
+        Component help = Component.translatable("gui.fusionmon.dex.help");
+        float scale = Math.min(1F, (width - 12F) / font.width(help));
+        graphics.pose().pushPose();
+        graphics.pose().translate(width / 2F, y + (1F - scale) * 4F, 0);
+        graphics.pose().scale(scale, scale, 1F);
+        graphics.drawString(font, help, -font.width(help) / 2, 0, GRAY);
+        graphics.pose().popPose();
     }
 
     /**
@@ -325,7 +333,7 @@ public class FusionDexScreen extends Screen {
             Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("gui.fusionmon.dex.saved", link));
         } catch (IOException | RuntimeException e) {
             Chimera.LOGGER.error("No se ha podido guardar la imagen {}", file, e);
-            exportMessage = Component.translatable("gui.fusionmon.dex.save_failed").withColor(0xFF5555);
+            exportMessage = Component.translatable("gui.fusionmon.dex.save_failed").withColor(0xF08A9B);
         }
         exportMessageUntil = System.currentTimeMillis() + MESSAGE_MILLIS;
     }
@@ -381,7 +389,7 @@ public class FusionDexScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        viewport.scroll(scrollY);
+        viewport.scroll(mouseX, mouseY, scrollY);
         return true;
     }
 

@@ -91,7 +91,8 @@ abstract class FusionScreenBase extends Screen {
     /** Without the game's blur: on a PC with weak graphics it takes longer than everything else on this screen. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(graphics);
+        Holo.textScale = 1F;
+        Holo.background(graphics, width, height);
     }
 
     @Override

@@ -266,6 +266,7 @@
   "gui.nimm_chimera.part.colours.fallback_tip": "This pair can't swap parts, so it fuses as colours from %s.",
   "gui.nimm_chimera.part.body": "Body & skeleton",
   "gui.nimm_chimera.part.body.tip": "Body, skeleton and animations of %s.",
+  "gui.nimm_chimera.part.more": "%s more parts",
   "gui.nimm_chimera.part.head": "Head",
   "gui.nimm_chimera.part.from_tip": "From %s.",
   "gui.nimm_chimera.part.donor_tip": "Grows from %s onto %s.",

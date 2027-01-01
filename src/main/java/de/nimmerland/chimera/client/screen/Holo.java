@@ -1,5 +1,5 @@
 /*
- * NIMM Chimera - "cyberpunk alchemy, holographic" drawing kit for the Chimera Lab screen. Licensed under the MIT
+ * NIMM Chimera - drawing kit of the Chimera screens, in the look all Nimmerland windows share. Licensed under the MIT
  * license (see LICENSE).
  */
 package de.nimmerland.chimera.client.screen;
@@ -20,12 +20,14 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Colours come from the Chimera Lab block (gold, ink blue, lavender and blue flasks, mint crystal).
+ * The panels are the ones every Nimmerland window has: dark violet, top right and bottom left corner cut, a dark title
+ * bar with five stripes fading out. The accents come from the Chimera Lab block (gold, lavender and blue flasks, mint
+ * crystal).
  *
  * Smooth vector drawing for the GUI: anti-aliased lines (a 1-screen-pixel soft fringe), soft neon glows (a wide fringe
  * fading out), filled convex shapes, cut-corner panels, hexagons and ellipses, all as plain coloured quads in float
  * GUI coordinates; plus text in Minecraft's own font at a few pixel-exact sizes, with letter spacing,
- * and two textures of our own drawn with linear filtering (the nebula background and a round glow).
+ * and a round glow, a texture of our own drawn with linear filtering.
  *
  * Nothing is cached per frame and nothing runs outside the open screen: a full Lab frame is a few thousand vertices.
  * The quads are batched: they go out together when the next text, texture or model is drawn (Minecraft's buffer
@@ -36,20 +38,31 @@ final class Holo {
     // The Chimera Lab block's own palette: gold metal, ink-blue base, lavender (head/donor) and blue (body/base)
     // flasks, the mint crystal (the fusion)
     static final int FRAME = 0xFFDEAA5C;
-    static final int GOLD = 0xFFFFE296;
+    static final int GOLD = 0xFFF3D68A;
     static final int GOLD_LO = 0xFF96642C;
     static final int VIOLET = 0xFFB79BFA;
     static final int BLUE = 0xFF7EB8FF;
     static final int MINT = 0xFF86D9A0;
     static final int MAGENTA = 0xFFF08A9B;
     static final int ROSE = 0xFFF08A9B;
-    static final int TEXT = 0xFFEDE9FE;
+    static final int TEXT = 0xFFF4EFFF;
     static final int SOFT = 0xFFB3ADD6;
-    static final int DIM = 0xFF7C76A6;
+    static final int DIM = 0xFF9A92C8;
     static final int INK = 0xFF121020;
-    static final int GLASS = 0xA00C0B1C;
-    static final int ROW = 0x8C17152B;
-    static final int EDGE = 0xFF5A4A3A;
+    // The shared look of all Nimmerland windows
+    static final int GLASS = 0xFF1B1546;
+    static final int BAR = 0xFF120D30;
+    static final int BAR_LINE = 0xFF4F4488;
+    static final int WELL = 0xFF110D2B;
+    static final int PANEL_EDGE = 0xFF4F4488;
+    static final int ROW = 0xFF211A50;
+    static final int ROW_HOVER = 0xFF342C74;
+    static final int BUTTON_EDGE = 0xFF4F4488;
+    static final int HOVER = 0xFF3D3482;
+    static final int HOVER_EDGE = 0xFFCDB6FF;
+    static final int OFF_EDGE = 0xFF2B245A;
+    static final int EDGE = 0xFF4F4488;
+    private static final float[] FADE = {0.8F, 0.5F, 0.25F};
 
     // Text sizes (Minecraft's own font, see size)
     static final ResourceLocation XS = Chimera.id("holo_xs");
@@ -60,7 +73,6 @@ final class Holo {
     static final ResourceLocation TITLE = Chimera.id("holo_title");
     static final ResourceLocation HERO = Chimera.id("holo_hero");
 
-    private static final ResourceLocation BACKGROUND = Chimera.id("textures/gui/lab/holo_bg.png");
     private static final ResourceLocation GLOW = Chimera.id("textures/gui/lab/glow.png");
     private static final Set<ResourceLocation> SMOOTHED = new HashSet<>();
 
@@ -189,16 +201,21 @@ final class Holo {
         return w;
     }
 
-    /** s cut with "…" to fit maxWidth (GUI units) in this face. */
-    static String fit(Font font, String s, ResourceLocation face, float spacing, float maxWidth) {
-        s = cased(s, face);
-        if (width(font, s, face, spacing) <= maxWidth) {
-            return s;
+    /** Like draw, but never wider than maxWidth: Es wants no word cut off, so a long text gets smaller instead. */
+    static float drawIn(GuiGraphics g, Font font, String s, ResourceLocation face, float x, float y, int color,
+                        float spacing, int align, float maxWidth) {
+        float w = width(font, s, face, spacing);
+        if (w <= maxWidth) {
+            return draw(g, font, s, face, x, y, color, spacing, align);
         }
-        while (s.length() > 1 && width(font, s + "…", face, spacing) > maxWidth) {
-            s = s.substring(0, s.length() - 1);
-        }
-        return s + "…";
+        w = width(font, s, face, 0);
+        float k = Math.min(1F, maxWidth / w);
+        g.pose().pushPose();
+        g.pose().translate(x, y + height(face) * (1 - k) / 2, 0);
+        g.pose().scale(k, k, 1);
+        draw(g, font, s, face, 0, 0, color, 0, align);
+        g.pose().popPose();
+        return w * k;
     }
 
     // ---- quads ----
@@ -397,20 +414,13 @@ final class Holo {
         }
     }
 
-    /** The nebula background, covering the whole screen (cropped, never stretched). */
+    /** The night behind a full-screen window: one gradient and a few wide slanted bands, no picture. */
     static void background(GuiGraphics g, int width, int height) {
-        g.flush();
-        smooth(BACKGROUND);
-        float tw = 1280;
-        float th = 720;
-        float scale = Math.max(width / tw, height / th);
-        float w = tw * scale;
-        float h = th * scale;
-        g.pose().pushPose();
-        g.pose().translate((width - w) / 2, (height - h) / 2, 0);
-        g.pose().scale(scale, scale, 1);
-        g.blit(BACKGROUND, 0, 0, 0, 0, 1280, 720, 1280, 720);
-        g.pose().popPose();
+        g.fillGradient(0, 0, width, height, 0xFF0E0A26, 0xFF1A1442);
+        float step = Math.max(40, width / 9F);
+        for (float x = -height; x < width; x += step * 2) {
+            fill(g, new float[] {x + height, 0, x + height + step, 0, x + step, height, x, height}, 0x0CB79BFA);
+        }
     }
 
     /** A soft round glow of radius r. */
@@ -432,88 +442,49 @@ final class Holo {
     // ---- window parts ----
 
     /**
-     * An alchemist's panel (v0.7, Es: "more alchemy style and less modern"): dark ink glass with a faint warm sheen, a
-     * double gold frame (dark outer line, bright inner line with a soft glow) and a gold flourish with a diamond in
-     * every corner. cuts is kept for the layout's corner hints; the frame itself is square, like an engraved plate.
+     * The shared Nimmerland panel: violet, top right and bottom left corner cut by c, one lavender line around it.
+     * Panels that are tall enough get the dark title bar (header writes into it).
      */
-    static void panel(GuiGraphics g, float x, float y, float w, float h, float c, int cuts, int edge) {
-        float[] shape = cut(x, y, w, h, 0, 0);
+    static void panel(GuiGraphics g, float x, float y, float w, float h, float c, int edge) {
+        float[] shape = cut(x, y, w, h, c, 2 | 8);
         fill(g, shape, GLASS);
-        float sheen = Math.min(h, 16 * c / 6);
-        fill(g, cut(x, y, w, sheen, 0, 0), alpha(edge, 0.08F), alpha(edge, 0F), y, y + sheen, false);
-        stroke(g, shape, true, px() * 1.5F, alpha(GOLD_LO, 0.95F), 0);
-        float in = Math.min(2.5F, Math.min(w, h) / 12);
-        stroke(g, cut(x + in, y + in, w - 2 * in, h - 2 * in, 0, 0), true, px() * 1.2F, alpha(edge, 0.85F), 1.1F);
-        float r = Math.min(5.5F, Math.min(w, h) / 6);
-        flourish(g, x + in, y + in, 1, 1, r, edge);
-        flourish(g, x + w - in, y + in, -1, 1, r, edge);
-        flourish(g, x + w - in, y + h - in, -1, -1, r, edge);
-        flourish(g, x + in, y + h - in, 1, -1, r, edge);
-    }
-
-    /** A corner flourish: two quarter arcs curling into the panel and a small gold diamond. */
-    static void flourish(GuiGraphics g, float x, float y, int dx, int dy, float r, int color) {
-        for (int k = 0; k < 2; k++) {
-            float rr = r * (k == 0 ? 0.6F : 1F);
-            float[] arc = new float[2 * 9];
-            for (int i = 0; i <= 8; i++) {
-                double a = Math.PI / 2 * i / 8;
-                arc[2 * i] = x + dx * (float) (rr - rr * Math.cos(a));
-                arc[2 * i + 1] = y + dy * (float) (rr - rr * Math.sin(a));
-            }
-            stroke(g, arc, false, px() * 1.2F, alpha(color, k == 0 ? 0.9F : 0.45F), 0);
+        if (h > c * 12) {
+            bar(g, x, y, w, c * 2.25F, c);
         }
-        fill(g, diamond(x + dx * r * 0.28F, y + dy * r * 0.28F, r * 0.22F), GOLD);
+        stroke(g, shape, true, 1F, edge, 0);
     }
 
-    /**
-     * A panel's header: the title in gold small caps in the middle, filigree lines with diamonds to both sides, and
-     * an optional tag at the right end. x..x+w is the panel's inner width.
-     */
+    /** A dark title bar in the top of a panel whose top right corner is cut by c, its stripes fading out to the left. */
+    static void bar(GuiGraphics g, float x, float y, float w, float h, float c) {
+        fill(g, cut(x, y, w, h, c, 2), BAR);
+        float band = c * 0.45F;
+        for (int k = 0; k < FADE.length; k++) {
+            float right = x + w - c - h - k * band * 2;
+            fill(g, new float[] {right - band, y, right, y, right + h, y + h, right + h - band, y + h},
+                    alpha(BAR_LINE, FADE[k] * 0.55F));
+        }
+        line(g, x, y + h, x + w, y + h, 1F, BAR_LINE, 0);
+    }
+
+    /** A panel's title in the middle of its bar, and an optional tag at the right end. x..x+w is the inner width. */
     static void header(GuiGraphics g, Font font, float x, float y, float w, String title, String tag, int color) {
-        float cx = x + w / 2;
-        float tw = width(font, title, M, 2.4F);
-        draw(g, font, title, M, cx, y - 1, color, 2.4F, 0);
-        float tagW = tag != null ? draw(g, font, tag, XS, x + w, y + 1, DIM, 0.8F, 1) + 3 : 0;
-        float ly = y - 1 + height(M) / 2;
-        float left = x + 6;
-        float right = x + w - tagW;
-        if (cx - tw / 2 - 6 > left) {
-            line(g, left, ly, cx - tw / 2 - 7, ly, px(), alpha(color, 0.45F), 0);
-            fill(g, diamond(cx - tw / 2 - 4, ly, 1.4F), alpha(color, 0.9F));
-        }
-        if (right > cx + tw / 2 + 6) {
-            line(g, cx + tw / 2 + 7, ly, right, ly, px(), alpha(color, 0.45F), 0);
-            fill(g, diamond(cx + tw / 2 + 4, ly, 1.4F), alpha(color, 0.9F));
+        draw(g, font, title, M, x + w / 2, y - 1, color, 2.4F, 0);
+        if (tag != null) {
+            draw(g, font, tag, XS, x + w, y + 1, SOFT, 0.8F, 1);
         }
     }
 
-    /** A thin divider line with a diamond on its left end. */
-    static void divider(GuiGraphics g, float x, float y, float w, int color) {
-        line(g, x + 3, y, x + w, y, px(), alpha(color, 0.25F), 0);
-        fill(g, diamond(x + 1, y, 1.3F), alpha(color, 0.8F));
+    /** A thin divider line. */
+    static void divider(GuiGraphics g, float x, float y, float w) {
+        line(g, x, y, x + w, y, px(), BAR_LINE, 0);
     }
 
-    /** A rounded type/info chip with centred text. */
+    /** A type/info chip with cut corners and centred text. */
     static void chip(GuiGraphics g, Font font, float cx, float y, float w, float h, String s, int color) {
-        float r = h / 2;
-        float[] pts = new float[16 * 2 + 4];
-        int i = 0;
-        for (int k = 0; k <= 8; k++) {
-            double a = Math.PI / 2 + Math.PI * k / 8;
-            pts[i++] = cx - w / 2 + r + (float) (r * Math.cos(a));
-            pts[i++] = y + r - (float) (r * Math.sin(a));
-        }
-        for (int k = 0; k <= 8; k++) {
-            double a = -Math.PI / 2 + Math.PI * k / 8;
-            if (i + 1 < pts.length) {
-                pts[i++] = cx + w / 2 - r + (float) (r * Math.cos(a));
-                pts[i++] = y + r - (float) (r * Math.sin(a));
-            }
-        }
-        fill(g, pts, alpha(color, 0.25F));
-        stroke(g, pts, true, px() * 1.5F, alpha(color, 0.9F), 0);
-        draw(g, font, s, XS, cx, y + (h - height(XS)) / 2 - 0.3F, TEXT, 0.8F, 0);
+        float[] pts = cut(cx - w / 2, y, w, h, h / 3, 1 | 4);
+        fill(g, pts, lerp(BAR, color, 0.3F));
+        stroke(g, pts, true, px() * 1.5F, color, 0);
+        drawIn(g, font, s, XS, cx, y + (h - height(XS)) / 2 - 0.3F, TEXT, 0.8F, 0, w - h * 0.7F);
     }
 
     /** The Poke dollar coin: a gold ring with a diamond. */

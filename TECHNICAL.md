@@ -3,6 +3,26 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.9: new look of the screens
+
+- **One look for all Nimmerland windows** (Es, 2026-12-31): Lab, album, viewer, inspector and confirm screens use night violet panels with
+  a title bar, stripes that fade out, cut corners (top right and bottom left) and solid buttons. The gold filigree and the
+  star chart picture are gone. Colours and shapes live in `Holo` (`panel`, `bar`, `header`, `background`) and `HoloButton`.
+  Nothing moved and nothing works differently. The colours of donor, base and fusion are the same.
+- `FusionStationScreen` draws the party cards in `renderBackground`: they are solid now and would cover the Donor and Base buttons.
+- The viewer's key list shrinks to the window.
+- Speed on a PC without a graphics card, 1920x1080, median per picture of the Lab with 5 Pokémon: 105.5 ms before, 105.8 ms after.
+- **Broken rings** (`StageArt`, Es, 2027-01-01: "lets do chimera lab 6"): logo, Donor and Base platforms and the fusion circle are drawn
+  from lines, no pictures. A short jump every 2.6 seconds, never on a slot or button. Es, same day: "can u make the fusion lines go away":
+  the two curves from the platforms to the circle and the moving scan line are gone.
+- **Centred by what is seen** (`ModelViewport.look`, Es, 2027-01-01: "i want all pokemon perfectly centered based on their model and size"):
+  when a viewer gets another model it draws it once from the front and once from the side into a 256 x 256 picture that nobody sees, and
+  reads which pixels are painted. Size and height come from the painted edges, the middle from the body: every column counts by the square
+  of its painted height, so a tail or a wing tip hardly pulls. Stray sparks (under 1/30 of the longest line) don't count. In the Lab the
+  lowest pixel stands on the platform (`standing`). Applies to Lab, album, viewer, inspector, fusion animation, and to any new mon by itself.
+  Cost: 5 to 45 ms once per new model without a graphics card (about one frame there), nothing in the frames after it, nothing on the server.
+  Trap: Cobblemon's `drawProfilePokemon` turns the rotation it gets around, so always hand it a copy.
+
 ## What's new in v0.10.8
 
 Player report (MinakKru, 2026-12-31): a Physics Assembler (Create Aeronautics) on any part of the Lab except the bottom middle
@@ -19,6 +39,31 @@ left phantom blocks, one invisible block, and no item when that was broken. (0.1
   leftover (a part without its core) now drops the Lab. One Lab can't give two: normal breaking takes all six parts at once.
 - Fusing at a Lab on a moving build works: distance check and animation message are right there (Sable translates them).
 - Server only: players can stay on 0.10.4.
+
+## What's new in v0.10.7
+
+- Fusion Lab in narrow, high windows (4:3, 640x480): heights have their own unit `v`, and both panels get wider (`roomy`) where a unit
+  is hardly more than a screen pixel. 16:9 windows from 854x480 up look as before, apart from a chip that shows only the name when
+  role and name don't fit together.
+
+## What's new in v0.10.6
+
+- **Turning and zooming** (`ModelViewport`, so Lab, album, viewer, inspector and the classic screens): a model only moves while the
+  mouse is held, it no longer turns by itself. It turns like a ball under the mouse (a quaternion in screen space, angle = way /
+  drawn radius), so its front goes exactly where the mouse goes, also up and over. The wheel keeps the point under the mouse in
+  place, on the way out the model returns to the middle. The right button still moves it.
+- **No covered or cut words** (Es, 2026-12-31): `Holo.drawIn` makes a long text smaller instead of ending it with "…"
+  (`FusionScreenLayout.centered`/`fitted` in the classic screens). The hover box sits between the two pads and never grows out of
+  that room, long texts get smaller, a refusal is shown there too. Names and levels under the pads are two lines, not wider than the room beside
+  the fusion's box. The four fields at the bottom right are taller, stats and body parts moved up. At most six rows
+  of body parts, then "3 more parts" with the list on hover.
+- Client only, a server can stay on 0.10.5.
+
+## What's new in v0.10.5
+
+- **Fusing from other items:** `FusionStation.openWith(player, carried)` opens the portable screen for an item with a Fusion Injector built in.
+  `carried` is asked again on every button, like the injector itself. NIMM Core's NimmPhone calls it by name (Fusion app), so
+  keep the name and the two parameters. Nothing else changed, prices and checks are the same.
 
 ## What's new in v0.10.4
 
@@ -195,7 +240,7 @@ from datapacks or mods".
 
 - **Three tiers** (Base, Chimera, Chaos) with their own price bands and their own fusion animations (below).
 - **Both parts go mega**, up to **three types**, evolution inside every tier.
-- **Alchemy look** for every screen (gold frames, star chart); every screen closes with **Escape**
+- **Alchemy look** for every screen (gold frames, star chart; replaced in 0.10.9); every screen closes with **Escape**
   and has an **X**.
 
 ## Three fusion tiers (v0.7.0)
@@ -639,6 +684,9 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
+- **0.10.9, 2027-01-01:** real client, 1920x1080 at GUI scale 3, few mods: Lab empty and with Charizard + Kallista, Rayquaza + Joltik and
+  Wailord + Pikachu, one Chimera Fusion with its animation, album and viewer. Every body stands in the middle, nothing cut off. Median per
+  picture of the Lab as before (105.5 and 105.8 ms without a graphics card, measured before the centring). Not tested: the full pack, a dedicated server.
 - **0.10.8, 2026-12-31:** real client with its own server, Create 6.0.10, Create Aeronautics 1.3.3 and Sable 2.0.7 (as in pack v12),
   old and new build side by side. A Physics Assembler on each of the six parts (all four directions), and on a glued deck
   whose glue touches one side part. Old: one part taken every time, five phantom blocks on the player's side, no item from
@@ -648,6 +696,15 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   microseconds per block side, the same as before, and only while something is assembled. Starts without Create too. Not tested: the full pack, a
   dedicated server with several players, a ship under way.
 - **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
+- **0.10.7, 2026-12-31:** real client, the Lab at 640x480, 854x480 and 1024x768, empty and with Garchomp + Crabominable: no words touch.
+- **0.10.6, 2026-12-31:** real client, windows of 1280x720 at GUI scale 1, 2 and 3, 854x480 and 1024x768: dragged right and down, zoomed in
+  and out at the edge, short and long names, the biggest silhouettes (Blastoise + Crabominable), four donor parts, empty screen: nothing covered or cut.
+  At 640x480 the smallest labels touched, fixed in 0.10.7. The Lab with the
+  software renderer: 12 ms per frame. One Base Fusion made, then turned and zoomed in the album and
+  the viewer. The inspector and the classic screens use the same viewer but were not clicked through.
+- **0.10.5, 2026-12-31:** dedicated server and two real clients with NIMM Core 0.9.0: opened from the phone, two Pokémon fused
+  for 105,000, refused after the phone left the inventory. Opening costs the server 0.1 ms. The Lab and the injector in the hand use the same
+  code as before and were not clicked through again.
 - **0.10.3, 2026-12-30:** filmed in the real client with the old and the new build: Lucario and Lucario_2.0 (Chimera and
   Chaos, both ways) and 20 more pairs, most with our own Pokémon, standing, walking, flying, swimming, asleep, attacking and
   crying. Donor clock against base clock: 1.00 in every pair (old build 2.3 to 9.9 at the slowed test speed). 704 random
