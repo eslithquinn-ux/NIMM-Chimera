@@ -66,7 +66,7 @@ public class UnfuseConfirmScreen extends FusionScreenBase {
         Button split = addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.unfuse.accept"),
                         button -> answer(() -> send(UnfuseChoicePayload.Action.SPLIT)))
                 .bounds(x, buttonsY, BUTTON_WIDTH, FusionScreenLayout.BUTTON)
-                .build());
+                .build(HoloButton::new));
         // Sin sitio para el cuerpo no se puede separar (sí invertir): el botón dice por qué
         if (!data.roomForBody()) {
             split.active = false;
@@ -77,11 +77,11 @@ public class UnfuseConfirmScreen extends FusionScreenBase {
                         button -> answer(() -> send(UnfuseChoicePayload.Action.REVERSE)))
                 .bounds(x, buttonsY, BUTTON_WIDTH, FusionScreenLayout.BUTTON)
                 .tooltip(Tooltip.create(Component.translatable("gui.fusionmon.unfuse.reverse.tooltip")))
-                .build());
+                .build(HoloButton::new));
         x += BUTTON_WIDTH + GAP;
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.confirm.cancel"), button -> answer(this::sendCancel))
                 .bounds(x, buttonsY, BUTTON_WIDTH, FusionScreenLayout.BUTTON)
-                .build());
+                .build(HoloButton::new));
     }
 
     private static void send(UnfuseChoicePayload.Action action) {

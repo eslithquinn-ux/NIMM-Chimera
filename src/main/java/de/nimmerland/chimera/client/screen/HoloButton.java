@@ -1,5 +1,5 @@
 /*
- * NIMM Chimera - holographic button for the Chimera Lab screen. Licensed under the MIT license (see LICENSE).
+ * NIMM Chimera - button of the Chimera screens. Licensed under the MIT license (see LICENSE).
  */
 package de.nimmerland.chimera.client.screen;
 
@@ -10,11 +10,10 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * Glass plates with cut corners and a glowing edge (Holo), in the Chimera Lab's colours. PRIMARY is the
- * lavender-to-blue gradient of the Lab's two flasks with a gold edge (the main action, with an optional second line
- * such as the price), DANGER rose, GHOST gold; PICK is the party's small Donor/Base (or
- * Head/Body) buttons in their accent colour; FIELD shows a small label over its value (typing, nature, ability);
- * CLOSE is the hexagon with an X.
+ * The shared Nimmerland button: flat, top left and bottom right corner cut, one line around it, bright when the mouse is
+ * on it. PRIMARY is gold (the main action, with an optional second line such as the price), DANGER rose; PICK is the
+ * party's small Donor/Base (or Head/Body) buttons in their accent colour; FIELD shows a small label over its value
+ * (typing, nature, ability); CLOSE is the X.
  *
  * Hover help isn't a Minecraft tooltip (it would cover the models): the screen shows {@link #info()} in one small
  * Jade-style box at the top.
@@ -22,6 +21,10 @@ import net.minecraft.network.chat.Component;
 class HoloButton extends Button {
 
     enum Style { PRIMARY, GHOST, DANGER, PICK, FIELD, CLOSE }
+
+    /** Top left and bottom right, the other two than a panel has. */
+    private static final int CUTS = 1 | 4;
+    private static final float EDGE_W = 1F;
 
     private final Style style;
     private int accent = Holo.FRAME;
@@ -46,6 +49,12 @@ class HoloButton extends Button {
         super(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), message, onPress,
                 DEFAULT_NARRATION);
         this.style = style;
+    }
+
+    /** For the plain buttons of the other screens: Button.builder(...).build(HoloButton::new). */
+    HoloButton(Builder builder) {
+        super(builder);
+        this.style = Style.GHOST;
     }
 
     HoloButton accent(int color) {
@@ -104,30 +113,20 @@ class HoloButton extends Button {
         String text = getMessage().getString();
         switch (style) {
             case CLOSE -> {
+                float[] shape = Holo.cut(x, y, w, h, c, CUTS);
+                Holo.fill(g, shape, hot ? 0xFF7A3A5C : 0xFF3A2450);
+                Holo.stroke(g, shape, true, EDGE_W, hot ? Holo.HOVER_EDGE : Holo.ROSE, 0);
                 float cx = x + w / 2;
                 float cy = y + h / 2;
-                float r = Math.min(w, h) / 2;
-                Holo.fill(g, Holo.hexagon(cx, cy, r, 30), hot ? Holo.alpha(Holo.MAGENTA, 0.3F) : Holo.GLASS);
-                Holo.stroke(g, Holo.hexagon(cx, cy, r, 30), true, 0.6F, Holo.MAGENTA, hot ? 2.5F : 1.2F);
-                float k = r * 0.38F;
-                Holo.line(g, cx - k, cy - k, cx + k, cy + k, 1F, Holo.MAGENTA, 0);
-                Holo.line(g, cx + k, cy - k, cx - k, cy + k, 1F, Holo.MAGENTA, 0);
+                float k = Math.min(w, h) * 0.2F;
+                int cross = hot ? Holo.HOVER_EDGE : Holo.ROSE;
+                Holo.line(g, cx - k, cy - k, cx + k, cy + k, 1F, cross, 0);
+                Holo.line(g, cx + k, cy - k, cx - k, cy + k, 1F, cross, 0);
             }
             case PRIMARY -> {
-                // v0.7 alchemy: an engraved gold plate (light top, dark bottom) in a dark outer rim
-                float[] shape = Holo.cut(x, y, w, h, c * 0.8F, 1 | 2 | 4 | 8);
-                if (active) {
-                    int top = hot ? 0xFFFFF0C0 : Holo.GOLD;
-                    int bottom = hot ? Holo.FRAME : Holo.lerp(Holo.FRAME, Holo.GOLD_LO, 0.55F);
-                    Holo.glow(g, x + w / 2, y + h / 2, w * 0.62F, h * 1.1F, hot ? 0x66FFD890 : 0x40E0B070);
-                    Holo.fill(g, shape, top, bottom, y, y + h, false);
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.GOLD_LO, 0);
-                    Holo.stroke(g, Holo.cut(x + 1.5F, y + 1.5F, w - 3, h - 3, c * 0.6F, 1 | 2 | 4 | 8), true,
-                            Holo.px(), Holo.alpha(0xFFFFF6DA, 0.8F), 0);
-                } else {
-                    Holo.fill(g, shape, 0x6014183A);
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.DIM, 0.8F), 0);
-                }
+                float[] shape = Holo.cut(x, y, w, h, c, CUTS);
+                Holo.fill(g, shape, !active ? Holo.BAR : hot ? 0xFFFFF0C0 : Holo.GOLD);
+                Holo.stroke(g, shape, true, EDGE_W, !active ? Holo.OFF_EDGE : hot ? 0xFFFFFFFF : 0xFFFFF6DA, 0);
                 int ink = active ? Holo.INK : Holo.DIM;
                 float th = Holo.height(Holo.TITLE);
                 if (sub != null) {
@@ -143,10 +142,9 @@ class HoloButton extends Button {
                 }
             }
             case FIELD -> {
-                float[] shape = Holo.cut(x, y, w, h, Math.min(2, c), 1 | 2 | 4 | 8);
-                Holo.fill(g, shape, hot ? 0xB0221A3A : 0x9A100D22);
-                Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(Holo.FRAME, active ? (hot ? 0.9F : 0.45F)
-                        : 0.2F), hot ? 1.2F : 0);
+                float[] shape = Holo.cut(x, y, w, h, Math.min(3, c), CUTS);
+                Holo.fill(g, shape, hot ? Holo.ROW_HOVER : Holo.WELL);
+                Holo.stroke(g, shape, true, EDGE_W, hot ? Holo.HOVER_EDGE : active ? Holo.EDGE : Holo.OFF_EDGE, 0);
                 float lx = x + 5;
                 float lh = Holo.height(Holo.XS);
                 float vh = Holo.height(Holo.SB);
@@ -165,31 +163,21 @@ class HoloButton extends Button {
                         room);
             }
             case PICK -> {
-                float[] shape = Holo.cut(x, y, w, h, Math.min(2, h / 4), 1 | 2 | 4 | 8);
-                if (selected) {
-                    Holo.fill(g, shape, Holo.alpha(accent, hot ? 0.95F : 0.85F));
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, accent, 2F);
-                } else {
-                    Holo.fill(g, shape, hot ? Holo.alpha(accent, 0.22F) : 0xB00A0E22);
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(accent, active ? (hot ? 1F : 0.7F)
-                            : 0.25F), hot ? 1.2F : 0);
-                }
+                float[] shape = Holo.cut(x, y, w, h, Math.min(2, h / 4), CUTS);
+                Holo.fill(g, shape, selected ? accent : hot ? Holo.lerp(Holo.BAR, accent, 0.35F) : Holo.BAR);
+                Holo.stroke(g, shape, true, EDGE_W, hot ? Holo.HOVER_EDGE : active ? accent : Holo.OFF_EDGE, 0);
                 Holo.drawIn(g, font, text, Holo.XS, x + w / 2, y + (h - Holo.height(Holo.XS)) / 2 + 0.3F,
                         selected ? Holo.INK : active ? accent : Holo.DIM, 0.7F, 0, w - 4);
             }
             default -> {
-                int edge = style == Style.DANGER ? Holo.MAGENTA : accent;
-                float[] shape = Holo.cut(x, y, w, h, Math.min(2.5F, c), 1 | 2 | 4 | 8);
-                if (selected) {
-                    Holo.fill(g, shape, Holo.alpha(edge, hot ? 0.38F : 0.28F));
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, edge, 2F);
-                } else {
-                    Holo.fill(g, shape, hot ? Holo.alpha(edge, 0.16F) : 0xAA0C1230);
-                    Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(edge, active ? (hot ? 1F : 0.75F)
-                            : 0.25F), active ? (hot ? 2F : 1F) : 0);
-                }
-                int color = !active ? Holo.DIM : selected || hot ? Holo.TEXT : style == Style.DANGER ? Holo.MAGENTA
-                        : Holo.SOFT;
+                boolean danger = style == Style.DANGER;
+                float[] shape = Holo.cut(x, y, w, h, Math.min(3, c), CUTS);
+                Holo.fill(g, shape, !active ? Holo.BAR : danger ? hot ? 0xFF7A3A5C : 0xFF3A2450
+                        : hot || selected ? Holo.HOVER : Holo.ROW);
+                Holo.stroke(g, shape, true, EDGE_W, !active ? Holo.OFF_EDGE : hot || selected ? Holo.HOVER_EDGE
+                        : danger ? Holo.ROSE : Holo.BUTTON_EDGE, 0);
+                int color = !active ? Holo.DIM : danger && !hot ? Holo.ROSE : Holo.TEXT;
+                // long words get less spacing, then smaller letters, and what is still too long shrinks to fit
                 float spacing = Holo.width(font, text, Holo.SB, 1.2F) <= w - 8 ? 1.2F : 0F;
                 Holo.drawIn(g, font, text, Holo.SB, x + w / 2, y + (h - Holo.height(Holo.SB)) / 2 + 0.3F, color,
                         spacing, 0, w - 6);

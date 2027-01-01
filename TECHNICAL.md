@@ -3,6 +3,26 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.9: new look of the screens
+
+- **One look for all Nimmerland windows** (Es, 2026-12-31): Lab, album, viewer, inspector and confirm screens use night violet panels with
+  a title bar, stripes that fade out, cut corners (top right and bottom left) and solid buttons. The gold filigree and the
+  star chart picture are gone. Colours and shapes live in `Holo` (`panel`, `bar`, `header`, `background`) and `HoloButton`.
+  Nothing moved and nothing works differently. The colours of donor, base and fusion are the same.
+- `FusionStationScreen` draws the party cards in `renderBackground`: they are solid now and would cover the Donor and Base buttons.
+- The viewer's key list shrinks to the window.
+- Speed on a PC without a graphics card, 1920x1080, median per picture of the Lab with 5 Pokémon: 105.5 ms before, 105.8 ms after.
+- **Broken rings** (`StageArt`, Es, 2027-01-01: "lets do chimera lab 6"): logo, Donor and Base platforms and the fusion circle are drawn
+  from lines, no pictures. A short jump every 2.6 seconds, never on a slot or button. Es, same day: "can u make the fusion lines go away":
+  the two curves from the platforms to the circle and the moving scan line are gone.
+- **Centred by what is seen** (`ModelViewport.look`, Es, 2027-01-01: "i want all pokemon perfectly centered based on their model and size"):
+  when a viewer gets another model it draws it once from the front and once from the side into a 256 x 256 picture that nobody sees, and
+  reads which pixels are painted. Size and height come from the painted edges, the middle from the body: every column counts by the square
+  of its painted height, so a tail or a wing tip hardly pulls. Stray sparks (under 1/30 of the longest line) don't count. In the Lab the
+  lowest pixel stands on the platform (`standing`). Applies to Lab, album, viewer, inspector, fusion animation, and to any new mon by itself.
+  Cost: 5 to 45 ms once per new model without a graphics card (about one frame there), nothing in the frames after it, nothing on the server.
+  Trap: Cobblemon's `drawProfilePokemon` turns the rotation it gets around, so always hand it a copy.
+
 ## What's new in v0.10.8
 
 Player report (MinakKru, 2026-12-31): a Physics Assembler (Create Aeronautics) on any part of the Lab except the bottom middle
@@ -220,7 +240,7 @@ from datapacks or mods".
 
 - **Three tiers** (Base, Chimera, Chaos) with their own price bands and their own fusion animations (below).
 - **Both parts go mega**, up to **three types**, evolution inside every tier.
-- **Alchemy look** for every screen (gold frames, star chart); every screen closes with **Escape**
+- **Alchemy look** for every screen (gold frames, star chart; replaced in 0.10.9); every screen closes with **Escape**
   and has an **X**.
 
 ## Three fusion tiers (v0.7.0)
@@ -664,6 +684,9 @@ on the live server, and anything that lags gets reworked until it runs smooth.
 - **Not tested yet:** a real server restart with fusions in party and PC (the check was run directly), the 3-type picker with a real Nimmermore Soul/Astral mon, a real battle with both parts
   mega, the full Nimmerland pack, a dedicated server with 2+ players, throwing the Chimera Ball, the
   switch-over on Es's real world copy, Iris shaders.
+- **0.10.9, 2027-01-01:** real client, 1920x1080 at GUI scale 3, few mods: Lab empty and with Charizard + Kallista, Rayquaza + Joltik and
+  Wailord + Pikachu, one Chimera Fusion with its animation, album and viewer. Every body stands in the middle, nothing cut off. Median per
+  picture of the Lab as before (105.5 and 105.8 ms without a graphics card, measured before the centring). Not tested: the full pack, a dedicated server.
 - **0.10.8, 2026-12-31:** real client with its own server, Create 6.0.10, Create Aeronautics 1.3.3 and Sable 2.0.7 (as in pack v12),
   old and new build side by side. A Physics Assembler on each of the six parts (all four directions), and on a glued deck
   whose glue touches one side part. Old: one part taken every time, five phantom blocks on the player's side, no item from

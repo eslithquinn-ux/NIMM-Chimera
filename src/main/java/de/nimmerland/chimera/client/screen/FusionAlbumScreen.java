@@ -122,7 +122,8 @@ public class FusionAlbumScreen extends Screen {
     /** Without the game's blur: on a PC with weak graphics it takes longer than everything else on this screen. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderTransparentBackground(graphics);
+        Holo.textScale = 1F;
+        Holo.background(graphics, width, height);
     }
 
     @Override
@@ -144,16 +145,16 @@ public class FusionAlbumScreen extends Screen {
     }
 
     private void renderList(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.fill(listX - 1, listTop - 1, listX + listWidth + 1, listTop + listRows * ROW + 1, 0xFF555555);
-        graphics.fill(listX, listTop, listX + listWidth, listTop + listRows * ROW, 0xFF1E1E1E);
+        graphics.fill(listX - 1, listTop - 1, listX + listWidth + 1, listTop + listRows * ROW + 1, Holo.EDGE);
+        graphics.fill(listX, listTop, listX + listWidth, listTop + listRows * ROW, Holo.WELL);
         for (int row = 0; row < listRows && scroll + row < shown.size(); row++) {
             Entry entry = shown.get(scroll + row);
             int y = listTop + row * ROW;
             boolean hovered = mouseX >= listX && mouseX < listX + listWidth && mouseY >= y && mouseY < y + ROW;
             if (entry == selected) {
-                graphics.fill(listX, y, listX + listWidth, y + ROW, 0xFF3A3A60);
+                graphics.fill(listX, y, listX + listWidth, y + ROW, Holo.HOVER);
             } else if (hovered) {
-                graphics.fill(listX, y, listX + listWidth, y + ROW, 0xFF2A2A2A);
+                graphics.fill(listX, y, listX + listWidth, y + ROW, Holo.ROW);
             }
             Component name = Component.literal(entry.name);
             FusionScreenLayout.fitted(graphics, font, name, listWidth - 6, listX + 3, y + 2,
@@ -164,7 +165,7 @@ public class FusionAlbumScreen extends Screen {
             int trackHeight = listRows * ROW;
             int thumb = Math.max(8, trackHeight * listRows / shown.size());
             int thumbY = listTop + (trackHeight - thumb) * scroll / Math.max(1, shown.size() - listRows);
-            graphics.fill(listX + listWidth - 2, thumbY, listX + listWidth, thumbY + thumb, 0xFF888888);
+            graphics.fill(listX + listWidth - 2, thumbY, listX + listWidth, thumbY + thumb, Holo.PANEL_EDGE);
         }
     }
 

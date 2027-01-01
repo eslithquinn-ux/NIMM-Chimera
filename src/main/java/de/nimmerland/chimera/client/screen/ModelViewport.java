@@ -21,10 +21,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL11;
 
 import java.io.File;
 import java.io.IOException;
@@ -46,6 +48,10 @@ final class ModelViewport {
     private static final float FIT = 0.85F;
     private static final float PROFILE_SCALE = 20F;
     private static final int MODEL_LIGHT = 15;
+    /** Side of the small picture that shows where a model really is (see look). */
+    private static final int LOOK = 256;
+    /** How much wider than its box a model on a platform may be. */
+    private static final float SPARE = 1.12F;
     private static final float MIN_ZOOM = 0.25F;
     private static final float MAX_ZOOM = 5F;
     private static final float YAW = 30;
@@ -54,8 +60,10 @@ final class ModelViewport {
     // Cámara: giro, zoom y desplazamiento (píxeles)
     /** Chimera Lab screen: it draws its own rounded glass box, so no grey frame here. */
     private boolean frame = true;
-    /** How much of the box the model's bounding sphere fills (the Lab's round frames use more: the sphere is loose). */
+    /** How much of the box the model fills. */
     private float fit = FIT;
+    /** Chimera Lab: the feet always touch the same height (the platform), however low or tall the model is. */
+    private boolean standing;
     private final Quaternionf turn = start();
     private float zoom = 1;
     private float panX;
@@ -71,6 +79,8 @@ final class ModelViewport {
     private String fitKey;
     private Vector3f fitCenter = new Vector3f();
     private float fitRadius = 1;
+    /** Half the height that can be seen from the starting camera, in blocks. */
+    private float fitHeight = 1;
 
     /**
      * Pinta el modelo en la caja cuadrada (x, y, lado box).
@@ -84,8 +94,10 @@ final class ModelViewport {
         return this;
     }
 
-    ModelViewport withFit(float value) {
+    /** Chimera Lab: stands on the lower edge of the part of the box that it may fill. */
+    ModelViewport standing(float value) {
         fit = value;
+        standing = true;
         return this;
     }
 
@@ -102,26 +114,28 @@ final class ModelViewport {
                 int box, float partialTick, Runnable before, Runnable after, boolean silhouette) {
         state.setCurrentAspects(model.getAspects());
         if (frame) {
-            graphics.fill(x - 1, y - 1, x + box + 1, y + box + 1, 0xFF555555);
-            graphics.fill(x, y, x + box, y + box, 0xFF1E1E1E);
+            graphics.fill(x - 1, y - 1, x + box + 1, y + box + 1, Holo.EDGE);
+            graphics.fill(x, y, x + box, y + box, Holo.WELL);
         }
+        graphics.flush();
         measure(model, state, fitExtra);
 
         Quaternionf rotation = new Quaternionf(turn);
         // Píxeles por bloque para que el modelo quepa; drawProfilePokemon escala además x20 (el "20F" de abajo)
         float pixels = box * fit / (2 * fitRadius) * zoom;
         middleX = x + box / 2F;
-        middleY = y + box / 2F;
+        middleY = y + box / 2F + (standing ? box * fit / 2 * (1 - fitHeight / fitRadius) : 0);
         side = box;
         radius = pixels * fitRadius;
         // El centro del modelo, ya girado, en el centro de la caja
         Vector3f center = rotation.transform(new Vector3f(fitCenter));
 
         // Lo que se salga de la caja no se pinta
-        graphics.enableScissor(x, y, x + box, y + box);
+        int spare = standing ? Math.round(box * (SPARE - 1) / 2) : 0;
+        graphics.enableScissor(x - spare, y, x + box + spare, y + box);
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate(x + box / 2.0 + panX, y + box / 2.0 + panY, 0);
+        pose.translate(middleX + panX, middleY + panY, 0);
         float scale = pixels / PROFILE_SCALE;
         pose.scale(scale, scale, scale);
         pose.translate(-center.x * PROFILE_SCALE, -center.y * PROFILE_SCALE, -center.z * PROFILE_SCALE);
@@ -149,6 +163,7 @@ final class ModelViewport {
     void renderAt(GuiGraphics graphics, RenderablePokemon model, FloatingState state, float centerX, float centerY,
                   float size, float yaw, float partialTick) {
         state.setCurrentAspects(model.getAspects());
+        graphics.flush();
         measure(model, state, "");
         Quaternionf rotation = QuaternionUtilsKt.fromEulerXYZDegrees(new Quaternionf(), new Vector3f(PITCH, yaw, 0F));
         draw(graphics.pose(), model, state, rotation, centerX, centerY, size / (2 * fitRadius), false, partialTick);
@@ -231,6 +246,7 @@ final class ModelViewport {
         fitKey = key;
         fitCenter = new Vector3f();
         fitRadius = 1;
+        fitHeight = 1;
         // El mismo que pedirá drawProfilePokemon (con cabeza sobre cuerpo, el del cuerpo: ver VaryingModelRepositoryMixin)
         PosableModel poser = VaryingModelRepository.INSTANCE.getPoser(model.getSpecies().getResourceIdentifier(), state);
         if (!((Object) poser.getRootPart() instanceof ModelPart root)) {
@@ -260,6 +276,122 @@ final class ModelViewport {
         float halfY = (box[4] - box[1]) / 2F;
         float halfZ = (box[5] - box[2]) / 2F;
         fitRadius = Math.max(0.05F, Math.max(halfY, (float) Math.sqrt(halfX * halfX + halfZ * halfZ)));
+        fitHeight = fitRadius;
+        look(model, state);
+    }
+
+    /**
+     * Es (2027-01-01): "i want all pokemon perfectly centered based on their model and size". The box of all cubes
+     * (above) also counts hidden parts, see-through texture and the pose the model was built in, so a Charizard stood
+     * left of the middle. So the model is drawn twice into a small picture, from the front and from the side, and the
+     * painted pixels say where it really is. Only when the model changes, never every frame.
+     */
+    private void look(RenderablePokemon model, FloatingState state) {
+        Quaternionf front = start();
+        Quaternionf side = QuaternionUtilsKt.fromEulerXYZDegrees(new Quaternionf(), new Vector3f(PITCH, YAW + 90, 0F));
+        seen(model, state, front); // the first drawing only brings the model into its pose
+        float[] a = null;
+        float[] b = null;
+        for (int i = 0; i < 3; i++) {
+            a = seen(model, state, front);
+            b = seen(model, state, side);
+            if (a == null || b == null) {
+                return; // nothing painted: the box of the cubes has to do
+            }
+            if (a[4] == 0 && b[4] == 0) {
+                break;
+            }
+            fitRadius *= 2; // it reaches out of the picture: look again from further away
+        }
+        // Three lengths along three directions give the point: across and down in front, across from the side
+        Vector3f across = front.conjugate(new Quaternionf()).transform(new Vector3f(1, 0, 0));
+        Vector3f down = front.conjugate(new Quaternionf()).transform(new Vector3f(0, 1, 0));
+        Vector3f deep = side.conjugate(new Quaternionf()).transform(new Vector3f(1, 0, 0));
+        Vector3f move = new Vector3f(a[5], (a[1] + a[3]) / 2, b[5]);
+        new Matrix3f(across, down, deep).transpose().invert().transform(move);
+        fitCenter.add(move);
+        fitHeight = Math.max(0.02F, (a[3] - a[1]) / 2);
+        float width = Math.max(a[2] - a[5], a[5] - a[0]);
+        float depth = Math.max(b[2] - b[5], b[5] - b[0]);
+        // On the platform the side only shows after turning, and there is a little room left and right
+        fitRadius = Math.max(fitHeight, standing ? Math.max(width / SPARE, depth * 0.7F) : Math.max(width, depth));
+    }
+
+    /** First and last line that holds more than a stray spark (the tip of a flame must not push the model aside). */
+    private static int[] ends(int[] lines) {
+        int most = 0;
+        for (int n : lines) {
+            most = Math.max(most, n);
+        }
+        int enough = Math.max(1, most / 30);
+        int first = -1;
+        int last = -1;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i] >= enough) {
+                first = first < 0 ? i : first;
+                last = i;
+            }
+        }
+        return first < 0 ? null : new int[] {first, last};
+    }
+
+    /**
+     * Left, top, right and bottom of what is painted, in blocks from fitCenter, then 1 if it touches the edge, and last
+     * the middle of the body from left to right.
+     */
+    private float[] seen(RenderablePokemon model, FloatingState state, Quaternionf rotation) {
+        Matrix4f oldProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        VertexSorting oldSorting = RenderSystem.getVertexSorting();
+        boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        TextureTarget target = new TextureTarget(LOOK, LOOK, true, Minecraft.ON_OSX);
+        try {
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            target.setClearColor(0F, 0F, 0F, 0F);
+            target.clear(Minecraft.ON_OSX);
+            target.bindWrite(true);
+            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0F, LOOK, LOOK, 0F, 1000F, 21000F),
+                    VertexSorting.ORTHOGRAPHIC_Z);
+            float pixels = LOOK * 0.9F / (2 * fitRadius);
+            draw(new PoseStack(), model, state, new Quaternionf(rotation) /* Cobblemon turns it around */, LOOK / 2F, LOOK / 2F, pixels, false, 0F);
+            int[] columns = new int[LOOK];
+            int[] rows = new int[LOOK];
+            try (NativeImage image = new NativeImage(LOOK, LOOK, false)) {
+                RenderSystem.bindTexture(target.getColorTextureId());
+                image.downloadTexture(0, false);
+                for (int py = 0; py < LOOK; py++) {
+                    for (int px = 0; px < LOOK; px++) {
+                        if ((image.getPixelRGBA(px, LOOK - 1 - py) >>> 24) > 40) {
+                            columns[px]++;
+                            rows[py]++;
+                        }
+                    }
+                }
+            }
+            int[] wide = ends(columns);
+            int[] high = ends(rows);
+            if (wide == null || high == null) {
+                return null;
+            }
+            // The body counts more than a thin tail or a wing tip: every column by the square of what is painted in it
+            double sum = 0;
+            double weight = 0;
+            for (int px = wide[0]; px <= wide[1]; px++) {
+                double w = (double) columns[px] * columns[px];
+                sum += w * (px + 0.5);
+                weight += w;
+            }
+            boolean edge = wide[0] == 0 || high[0] == 0 || wide[1] == LOOK - 1 || high[1] == LOOK - 1;
+            return new float[] {(wide[0] - LOOK / 2F) / pixels, (high[0] - LOOK / 2F) / pixels,
+                    (wide[1] + 1 - LOOK / 2F) / pixels, (high[1] + 1 - LOOK / 2F) / pixels, edge ? 1 : 0,
+                    (float) (sum / weight - LOOK / 2F) / pixels};
+        } finally {
+            RenderSystem.setProjectionMatrix(oldProjection, oldSorting);
+            target.destroyBuffers();
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+            if (scissor) {
+                GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            }
+        }
     }
 
     // ---- Ratón ----

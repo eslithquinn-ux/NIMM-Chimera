@@ -109,7 +109,7 @@ public class FusionConfirmScreen extends FusionScreenBase {
 
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.confirm.swap"), button -> swapped = !swapped)
                 .bounds(centerX - 60, swapY, 120, FusionScreenLayout.BUTTON)
-                .build());
+                .build(HoloButton::new));
 
         int leftX = centerX - OPTION_WIDTH - GAP / 2;
         int rightX = centerX + GAP / 2;
@@ -118,20 +118,20 @@ public class FusionConfirmScreen extends FusionScreenBase {
         natureAButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
             natureFromB = false;
             refreshOptionLabels();
-        }).bounds(leftX, natureY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.natureEffectA())).build());
+        }).bounds(leftX, natureY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.natureEffectA())).build(HoloButton::new));
         natureBButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
             natureFromB = true;
             refreshOptionLabels();
-        }).bounds(rightX, natureY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.natureEffectB())).build());
+        }).bounds(rightX, natureY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.natureEffectB())).build(HoloButton::new));
 
         abilityAButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
             abilityFromB = false;
             refreshOptionLabels();
-        }).bounds(leftX, abilityY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.abilityDescriptionA())).build());
+        }).bounds(leftX, abilityY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.abilityDescriptionA())).build(HoloButton::new));
         abilityBButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
             abilityFromB = true;
             refreshOptionLabels();
-        }).bounds(rightX, abilityY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.abilityDescriptionB())).build());
+        }).bounds(rightX, abilityY, OPTION_WIDTH, FusionScreenLayout.BUTTON).tooltip(Tooltip.create(data.abilityDescriptionB())).build(HoloButton::new));
 
         Component accept = Component.translatable(data.reverse() ? "gui.fusionmon.reverse.accept" : "gui.fusionmon.confirm.accept");
         addRenderableWidget(Button.builder(accept, button -> {
@@ -144,10 +144,10 @@ public class FusionConfirmScreen extends FusionScreenBase {
                             new FusionChoicePayload(true, swapped, natureFromB, abilityFromB)));
                 })
                 .bounds(leftX, acceptY, OPTION_WIDTH, FusionScreenLayout.BUTTON)
-                .build());
+                .build(HoloButton::new));
         addRenderableWidget(Button.builder(Component.translatable("gui.fusionmon.confirm.cancel"), button -> answer(this::sendCancel))
                 .bounds(rightX, acceptY, OPTION_WIDTH, FusionScreenLayout.BUTTON)
-                .build());
+                .build(HoloButton::new));
 
         refreshOptionLabels();
     }

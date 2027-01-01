@@ -22,9 +22,9 @@ import java.util.List;
  */
 final class FusionScreenLayout {
 
-    static final int WHITE = 0xFFFFFF;
-    static final int GRAY = 0xAAAAAA;
-    static final int YELLOW = 0xFFFF55;
+    static final int WHITE = 0xEDE9FE;
+    static final int GRAY = 0xB3ADD6;
+    static final int YELLOW = 0xFFE296;
     static final int MARGIN = 4;
     static final int LINE = 10;
     static final int BUTTON = 20;
@@ -205,7 +205,7 @@ final class FusionScreenLayout {
             graphics.drawString(font, Component.translatable(STAT_KEYS[i]), x, rowY, GRAY);
             int barX = x + labelWidth + 4;
             int barY = rowY + (font.lineHeight - STAT_BAR_HEIGHT) / 2 - 1;
-            graphics.fill(barX, barY, barX + barWidth, barY + STAT_BAR_HEIGHT, 0xFF333333);
+            graphics.fill(barX, barY, barX + barWidth, barY + STAT_BAR_HEIGHT, Holo.WELL);
             if (hidden) {
                 graphics.drawString(font, "?", barX + barWidth + 4, rowY, GRAY);
                 continue;

@@ -90,9 +90,9 @@ public final class FusionStationScreen extends Screen {
     private boolean picked;
     private int nextRequest;
 
-    private final ModelViewport headViewport = new ModelViewport().withoutFrame().withFit(1.3F);
-    private final ModelViewport fusionViewport = new ModelViewport().withoutFrame().withFit(1.35F);
-    private final ModelViewport bodyViewport = new ModelViewport().withoutFrame().withFit(1.3F);
+    private final ModelViewport headViewport = new ModelViewport().withoutFrame().standing(0.94F);
+    private final ModelViewport fusionViewport = new ModelViewport().withoutFrame().standing(0.94F);
+    private final ModelViewport bodyViewport = new ModelViewport().withoutFrame().standing(0.94F);
     private final FloatingState headState = new FloatingState();
     private final FloatingState fusionState = new FloatingState();
     private final FloatingState bodyState = new FloatingState();
@@ -905,9 +905,7 @@ public final class FusionStationScreen extends Screen {
         float lx = leftX + 15 * u;
         float ly = y(21);
         long now = System.currentTimeMillis();
-        Holo.stroke(g, Holo.hexagon(lx, ly, 10 * u, 30), true, 0.9F, Holo.FRAME, 2F);
-        Holo.stroke(g, Holo.hexagon(lx, ly, 6.5F * u, now / 40F % 360), true, 0.6F, Holo.VIOLET, 0);
-        Holo.stroke(g, Holo.ellipse(lx, ly, 3 * u, 3 * u, 16), true, 0.6F, Holo.GOLD, 1F);
+        StageArt.logo(g, lx, ly, 10 * u, u, now);
         Holo.draw(g, font, title.getString(), Holo.TITLE, leftX + 32 * u, y(9), Holo.GOLD, 1.5F, -1);
         Holo.draw(g, font, Component.translatable("gui.nimm_chimera.station.subtitle").getString(), Holo.XS,
                 leftX + 33 * u, y(9) + Holo.height(Holo.TITLE) + 2, Holo.SOFT, 1.2F, -1);
@@ -922,7 +920,7 @@ public final class FusionStationScreen extends Screen {
                     Holo.XS, 0.6F);
             float cw = Math.max(70 * u, Math.max(label, Holo.width(font, money, Holo.M, 0.5F)) + 27 * u);
             float cx = right - 20 * u - cw;
-            Holo.panel(g, cx, y(8), cw, 25 * v, 4 * u, 2 | 8, Holo.GOLD);
+            Holo.panel(g, cx, y(8), cw, 25 * v, 4 * u, Holo.GOLD);
             if (free) {
                 Holo.draw(g, font, money, Holo.SB, cx + cw / 2, y(8) + (25 * v - Holo.height(Holo.SB)) / 2,
                         Holo.MINT, 0.8F, 0);
@@ -936,119 +934,56 @@ public final class FusionStationScreen extends Screen {
         }
 
         // Panels
-        Holo.panel(g, leftX, y(47), leftW, 268 * v, 6 * u, 2 | 8, Holo.FRAME);
-        Holo.header(g, font, leftX + 7 * u, y(53), leftW - 14 * u,
+        Holo.panel(g, leftX, y(47), leftW, 268 * v, 6 * u, Holo.PANEL_EDGE);
+        Holo.header(g, font, leftX + 7 * u, y(51.3F), leftW - 14 * u,
                 Component.translatable("gui.nimm_chimera.station.party").getString(),
                 Math.min(6, entries.size()) + " / 6", Holo.GOLD);
-        Holo.panel(g, rightX, y(47), rightW, 268 * v, 6 * u, 1 | 4, Holo.FRAME);
-        Holo.header(g, font, rightX + 9 * u, y(53), rightW - 18 * u,
+        Holo.panel(g, rightX, y(47), rightW, 268 * v, 6 * u, Holo.PANEL_EDGE);
+        Holo.header(g, font, rightX + 9 * u, y(51.3F), rightW - 18 * u,
                 Component.translatable("gui.nimm_chimera.station.analysis").getString(),
                 null, Holo.GOLD);
 
         renderStageBack(g);
+        // Behind the widgets, so the solid cards never cover their Donor and Base buttons
+        renderParty(g, mouseX, mouseY, partialTick);
 
         // Server name (text: also sends out the shapes drawn so far, before the widgets)
         Holo.draw(g, font, "Nimmerland SMP", Holo.XS, centerX, y(350), Holo.SOFT, 2.5F, 0);
     }
 
-    /** Holographic pads, light cones, the transmutation circle and the links: everything behind the models. */
+    /** Holographic pads, light cones, and the transmutation circle: everything behind the models. */
     private void renderStageBack(GuiGraphics g) {
         boolean ready = headMon() != null && bodyMon() != null;
         long now = System.currentTimeMillis();
-        float spin = (float) ((now % 600000L) / 1000.0 * (ready ? 0.5 : 0.15));
 
-        pad(g, headCx, podY, Holo.VIOLET, headMon() != null, spin);
-        pad(g, bodyCx, podY, Holo.BLUE, bodyMon() != null, -spin);
-
-        // links from the pads to the circle
-        int segments = 24;
-        for (int side = 0; side < 2; side++) {
-            float sx = side == 0 ? headCx : bodyCx;
-            int color = side == 0 ? Holo.VIOLET : Holo.BLUE;
-            boolean lit = side == 0 ? headMon() != null : bodyMon() != null;
-            float[] pts = new float[(segments + 1) * 2];
-            for (int i = 0; i <= segments; i++) {
-                float t = i / (float) segments;
-                pts[i * 2] = sx + (centerX - sx) * t;
-                pts[i * 2 + 1] = podY + 8 * u + (circleY - 12 * u - podY - 8 * u) * t
-                        - (float) Math.sin(t * Math.PI) * 18 * u;
-            }
-            Holo.stroke(g, pts, false, Holo.px() * 1.5F, Holo.alpha(color, lit ? 0.6F : 0.2F), lit ? 1.5F : 0);
-            if (lit) {
-                // a pulse running down the link
-                float t = (now % 1600L) / 1600F;
-                int i = Math.min(segments, (int) (t * segments));
-                Holo.fill(g, Holo.diamond(pts[i * 2], pts[i * 2 + 1], 1.8F * u), color);
-            }
-        }
+        pad(g, headCx, podY, Holo.VIOLET, headMon() != null);
+        pad(g, bodyCx, podY, Holo.BLUE, bodyMon() != null);
 
         // the big circle, in perspective (ellipses), with a light cone rising from it
         float rx = 97 * u;
         float ry = 24 * u;
-        int base = ready ? Holo.FRAME : Holo.alpha(Holo.FRAME, 0.5F);
         Holo.glow(g, centerX, circleY - 60 * u, 90 * u, 110 * u, ready ? 0x2A78C8FF : 0x1478C8FF);
         Holo.fill(g, new float[] {centerX - rx * 0.86F, circleY, centerX + rx * 0.86F, circleY,
                 centerX + rx * 0.4F, circleY - 175 * u, centerX - rx * 0.4F, circleY - 175 * u},
                 Holo.alpha(0xFF78C8FF, ready ? 0.12F : 0.05F), 0x0078C8FF, circleY, circleY - 175 * u, false);
         Holo.glow(g, centerX, circleY, rx * 0.8F, ry * 0.9F, ready ? 0x5550C8FF : 0x2850C8FF);
-        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx, ry, 72), true, 0.9F, base, 2.5F);
-        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.93F, ry * 0.93F, 72), true, Holo.px(),
-                Holo.alpha(Holo.BLUE, 0.5F), 0);
-        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.78F, ry * 0.78F, 64), true, 0.7F,
-                Holo.alpha(Holo.VIOLET, 0.85F), 1.5F);
-        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.55F, ry * 0.55F, 48), true, 0.6F,
-                Holo.alpha(Holo.GOLD, 0.75F), 0);
-        Holo.stroke(g, Holo.ellipse(centerX, circleY, rx * 0.3F, ry * 0.3F, 32), true, 0.6F,
-                Holo.alpha(Holo.BLUE, 0.6F), 0);
-        // two counter-turning triangles
-        for (int k = 0; k < 2; k++) {
-            float[] tri = new float[6];
-            for (int i = 0; i < 3; i++) {
-                double a = (k == 0 ? spin : -spin) + Math.PI / 2 + i * Math.PI * 2 / 3 + k * Math.PI;
-                tri[i * 2] = centerX + (float) Math.cos(a) * rx * 0.78F;
-                tri[i * 2 + 1] = circleY + (float) Math.sin(a) * ry * 0.78F;
-            }
-            Holo.stroke(g, tri, true, 0.6F, Holo.alpha(k == 0 ? Holo.BLUE : Holo.VIOLET, 0.7F), 1F);
-        }
-        // runes and nodes around the rim
-        for (int i = 0; i < 24; i++) {
-            double a = spin * 0.6 + i * Math.PI / 12;
-            float x = centerX + (float) Math.cos(a) * rx * 0.865F;
-            float yy = circleY + (float) Math.sin(a) * ry * 0.865F;
-            boolean big = i % 3 == 0;
-            Holo.fill(g, Holo.diamond(x, yy, (big ? 1.8F : 1.1F) * u), big ? Holo.GOLD : Holo.alpha(Holo.BLUE, 0.9F));
-        }
-        for (int i = 0; i < 6; i++) {
-            double a = -spin * 0.4 + Math.PI / 6 + i * Math.PI / 3;
-            float x = centerX + (float) Math.cos(a) * rx;
-            float yy = circleY + (float) Math.sin(a) * ry;
-            Holo.fill(g, Holo.hexagon(x, yy, 2.4F * u, 30), 0xFF080A18);
-            Holo.stroke(g, Holo.hexagon(x, yy, 2.4F * u, 30), true, 0.5F, Holo.FRAME, 1.2F);
-        }
+        StageArt.circle(g, centerX, circleY, rx, ry, u, ready, now);
     }
 
-    private void pad(GuiGraphics g, float cx, float cy, int color, boolean lit, float spin) {
+    private void pad(GuiGraphics g, float cx, float cy, int color, boolean lit) {
         float rx = 39 * u;
         float ry = 10 * u;
         Holo.fill(g, new float[] {cx - rx * 0.92F, cy, cx + rx * 0.92F, cy, cx + rx * 0.62F, cy - 80 * u,
                 cx - rx * 0.62F, cy - 80 * u}, Holo.alpha(color, lit ? 0.12F : 0.04F), color & 0xFFFFFF, cy,
                 cy - 80 * u, false);
         Holo.glow(g, cx, cy, rx * 0.85F, ry * 0.9F, Holo.alpha(color, lit ? 0.35F : 0.12F));
-        Holo.stroke(g, Holo.ellipse(cx, cy, rx, ry, 48), true, 0.7F, Holo.alpha(color, lit ? 0.95F : 0.4F), 2F);
-        Holo.stroke(g, Holo.ellipse(cx, cy, rx * 0.72F, ry * 0.72F, 40), true, Holo.px(),
-                Holo.alpha(color, lit ? 0.5F : 0.2F), 0);
-        for (int i = 0; i < 8; i++) {
-            double a = spin + i * Math.PI / 4;
-            Holo.fill(g, Holo.diamond(cx + (float) Math.cos(a) * rx * 0.86F, cy + (float) Math.sin(a) * ry * 0.86F,
-                    0.9F * u), Holo.alpha(color, lit ? 0.9F : 0.3F));
-        }
+        StageArt.pad(g, cx, cy, rx, ry, u, color, lit, cx > centerX, System.currentTimeMillis());
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         hoverInfo = null;
         super.render(g, mouseX, mouseY, partialTick);
-        renderParty(g, mouseX, mouseY, partialTick);
         renderStage(g, mouseX, mouseY, partialTick);
         renderAnalysis(g, mouseX, mouseY);
         for (var child : children()) {
@@ -1086,7 +1021,7 @@ public final class FusionStationScreen extends Screen {
             int edge = asHead ? Holo.VIOLET : asBody ? Holo.BLUE : edit || entry.fusion() ? Holo.GOLD : Holo.EDGE;
             boolean lit = asHead || asBody || edit;
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-            Holo.fill(g, shape, lit ? Holo.alpha(edge, 0.16F) : hover ? 0xA0182046 : Holo.ROW);
+            Holo.fill(g, shape, lit ? Holo.lerp(Holo.ROW, edge, 0.22F) : hover ? Holo.ROW_HOVER : Holo.ROW);
             Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(edge, lit ? 1F : 0.55F), lit ? 2F : 0);
 
             // head portrait in a hexagon
@@ -1094,7 +1029,7 @@ public final class FusionStationScreen extends Screen {
             float pcx = x + 4 * u + pr * 0.87F;
             float pcy = y + h / 2;
             float[] hex = Holo.hexagon(pcx, pcy, pr, 30);
-            Holo.fill(g, hex, 0xE0080A18);
+            Holo.fill(g, hex, Holo.WELL);
             if (drawPortraits) {
                 portrait(g, entry, pcx, pcy, pr, partialTick, hover || lit);
             }
@@ -1164,13 +1099,6 @@ public final class FusionStationScreen extends Screen {
                 podBox, partialTick, false, Holo.BLUE);
         viewer(g, fusionViewport, fusion, fusionState, centerX, circleY - fusionBox / 2 + 4 * u, fusionBox,
                 partialTick, hidden, Holo.MINT);
-
-        // hologram scan line moving up and down over the fusion
-        if (fusion != null) {
-            float t = (System.currentTimeMillis() % 3000L) / 3000F;
-            float sy = circleY - 10 * u - (float) (0.5 - 0.5 * Math.cos(t * Math.PI * 2)) * fusionBox * 0.9F;
-            Holo.line(g, centerX - 70 * u, sy, centerX + 70 * u, sy, Holo.px(), Holo.alpha(Holo.BLUE, 0.35F), 2.5F);
-        }
 
         // roles and names under the pads
         float ly = podY + 14 * u;
@@ -1334,7 +1262,7 @@ public final class FusionStationScreen extends Screen {
         StationPreviewPayload preview = preview();
         boolean hidden = preview != null && !preview.preview().discovered();
 
-        Holo.draw(g, font, tr("gui.nimm_chimera.station.mode"), Holo.XS, x0, y(61.5F), Holo.DIM, 1.2F, -1);
+        Holo.draw(g, font, tr("gui.nimm_chimera.station.mode"), Holo.XS, x0, y(62.3F), Holo.DIM, 1.2F, -1);
 
         // genome
         Holo.draw(g, font, tr("gui.nimm_chimera.station.genome_label"), Holo.XS, x0, y(85.5F), Holo.DIM, 1.2F, -1);
@@ -1367,7 +1295,7 @@ public final class FusionStationScreen extends Screen {
         }
 
         // body parts
-        Holo.divider(g, x0, y(113), xw, Holo.GOLD);
+        Holo.divider(g, x0, y(113), xw);
         Holo.draw(g, font, tr("gui.nimm_chimera.station.parts"), Holo.SB, x0, y(117), Holo.GOLD, 1.6F, -1);
         Holo.draw(g, font, tr("gui.nimm_chimera.station.from"), Holo.XS, x0 + xw, y(118), Holo.DIM, 1.2F, 1);
         if (head != null && body != null) {
@@ -1380,7 +1308,7 @@ public final class FusionStationScreen extends Screen {
                 int color = row.source() == 0 ? Holo.VIOLET : row.source() == 1 ? Holo.BLUE : Holo.MINT;
                 boolean hover = inside(mouseX, mouseY, x0, ry, xw, rh);
                 Holo.fill(g, new float[] {x0, ry, x0 + xw, ry, x0 + xw, ry + rh, x0, ry + rh},
-                        hover ? 0xB0182452 : Holo.ROW);
+                        hover ? Holo.ROW_HOVER : Holo.ROW);
                 Holo.line(g, x0 + 0.6F, ry, x0 + 0.6F, ry + rh, 1.2F, color, 1.5F);
                 float ty = ry + (rh - Holo.height(Holo.SB)) / 2 + 0.3F;
                 float pw = 76 * u * (1 + (roomy - 1) * 0.7F);
@@ -1417,7 +1345,7 @@ public final class FusionStationScreen extends Screen {
         }
 
         // base stats: donor, base, fusion
-        Holo.divider(g, x0, y(199), xw, Holo.GOLD);
+        Holo.divider(g, x0, y(199), xw);
         Holo.draw(g, font, tr("gui.nimm_chimera.station.stats"), Holo.SB, x0, y(203), Holo.GOLD, 1.6F, -1);
         float lx = x0 + xw;
         String[] legend = {tr("gui.nimm_chimera.station.fusion_short"), role(true), role(false)};
@@ -1443,7 +1371,7 @@ public final class FusionStationScreen extends Screen {
             float rowH = 7 * v;
             Holo.draw(g, font, names[i], Holo.XS, x0, sy + (rowH - Holo.height(Holo.XS)) / 2, Holo.SOFT, 0.6F, -1);
             Holo.fill(g, new float[] {barX, sy, barX + barW, sy, barX + barW, sy + rowH, barX, sy + rowH},
-                    0x8C141A36);
+                    Holo.WELL);
             float[][] bars = {{hs[i], 0.6F * v, 1.4F * v}, {bs[i], 2.4F * v, 1.4F * v}};
             int[] colors = {Holo.VIOLET, Holo.BLUE};
             for (int k = 0; k < 2; k++) {
@@ -1466,14 +1394,14 @@ public final class FusionStationScreen extends Screen {
             } else if (fs.isEmpty()) {
                 number = "";
             }
-            Holo.draw(g, font, number, Holo.SB, x0 + xw, sy + (rowH - Holo.height(Holo.SB)) / 2, Holo.TEXT, 0.3F, 1);
+            Holo.draw(g, font, number, Holo.S, x0 + xw, sy + (rowH - Holo.height(Holo.S)) / 2, Holo.TEXT, 0.3F, 1);
             if (inside(mouseX, mouseY, x0, sy, xw, rowH) && head != null && body != null) {
                 hoverInfo = Component.translatable("gui.nimm_chimera.station.stat.tip", names[i], hs[i], bs[i],
                         number.isEmpty() ? "?" : number);
             }
             sy += 7.8F * v;
         }
-        Holo.divider(g, x0, y(267), xw, Holo.GOLD);
+        Holo.divider(g, x0, y(267), xw);
     }
 
     /**
@@ -1506,7 +1434,7 @@ public final class FusionStationScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
         float[] shape = Holo.cut(bx, by, bw, bh, 3 * u, 1 | 4);
-        Holo.fill(g, shape, 0xE60A0E20);
+        Holo.fill(g, shape, Holo.BAR);
         Holo.stroke(g, shape, true, Holo.px() * 1.5F, Holo.alpha(frame, 0.8F), 1.5F);
         Holo.line(g, bx + 0.8F, by + 2 * u, bx + 0.8F, by + bh - 2 * u, 1.2F, frame, 1.5F);
         float ly = by + 2.5F * u;
