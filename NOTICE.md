@@ -12,7 +12,7 @@ NIMM Chimera is its own mod, made for Nimmerland SMP. Its graft, texture and fus
   `network/OpenStationPayload.java`, the v0.4 files `block/`, `economy/`, `compat/pf/`, `item/ChimeraBall.java`,
   `item/ChimeraTooltipBlockItem.java`, `client/screen/ChimeraUi.java`, the v0.5
   files `client/LabRenderer.java`, `network/LabFxPayload.java`, the v0.6 files `client/screen/Holo.java`,
-  `client/screen/HoloButton.java`, `client/screen/StageArt.java`, the v0.7 files `client/screen/TierAnimation.java`,
+  `client/screen/HoloButton.java`, `client/screen/StageArt.java`, `client/screen/Look.java`, the v0.7 files `client/screen/TierAnimation.java`,
   `fusion/FusionFacts.java`, `fusion/FusionLoadCheck.java`, the v0.8 files `fusion/FusionCorruption.java`,
   `client/FusionGlitch.java`, `client/texture/CorruptedPixels.java`, the v0.9 files `client/texture/RolePalette.java`,
   `client/texture/GreyParticleSprites.java`, `client/FusionParticles.java`, `client/FusionStorm.java`,

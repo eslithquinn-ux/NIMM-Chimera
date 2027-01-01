@@ -6,7 +6,7 @@
 
 Fuse two of your Pokémon into a new one, with its own look, types, stats and name.
 
-`0.10.10-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
+`0.10.11-alpha` · `Minecraft 1.21.1` · `NeoForge 21.1.265+` · `Cobblemon 1.8.4` · `Client + server`
 
 > [!WARNING]
 > This is an alpha. Don't put it on a live server yet, and back up your world before you try it.

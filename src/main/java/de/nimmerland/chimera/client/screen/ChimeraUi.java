@@ -147,8 +147,8 @@ final class ChimeraUi {
 
     /** A round soul frame: dark disc + coloured ring with a gold inner line and a diamond on top. */
     static void soul(GuiGraphics g, int cx, int cy, int r, int accent, boolean lit) {
-        blit(g, DISC, cx - r, cy - r, r * 2, r * 2, 0xEE080814, 64);
-        blit(g, RING, cx - r, cy - r, r * 2, r * 2, alpha(accent, lit ? 1F : 0.45F), 64);
+        blit(g, DISC, cx - r, cy - r, r * 2, r * 2, Look.area(0xEE080814), 64);
+        blit(g, RING, cx - r, cy - r, r * 2, r * 2, Look.line(alpha(accent, lit ? 1F : 0.45F)), 64);
         diamond(g, cx, cy - r, 2, lit ? accent : alpha(accent, 0.5F));
     }
 
