@@ -270,6 +270,7 @@ final class Holo {
 
     private static void segment(VertexConsumer v, Matrix4f m, float x1, float y1, float x2, float y2, float w,
                                 int color, float glow) {
+        color = Look.line(color);
         float aa = px();
         float half = w / 2;
         int clear = color & 0xFFFFFF;
@@ -320,6 +321,7 @@ final class Holo {
         int steps = Math.max(2, (int) Math.ceil(Math.abs(turn) / (Math.PI / 8)));
         float half = w / 2;
         float aa = px();
+        color = Look.line(color);
         int clear = color & 0xFFFFFF;
         for (int k = 0; k < steps; k++) {
             double t0 = from + turn * k / steps;
@@ -347,6 +349,8 @@ final class Holo {
 
     /** Fills a convex shape with a gradient: c0 at a0 to c1 at a1 along x (horizontal) or y. */
     static void fill(GuiGraphics g, float[] pts, int c0, int c1, float a0, float a1, boolean horizontal) {
+        c0 = Look.area(c0);
+        c1 = Look.area(c1);
         VertexConsumer v = buffer(g);
         Matrix4f m = g.pose().last().pose();
         int n = pts.length / 2;

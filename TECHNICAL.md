@@ -3,6 +3,13 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.11: the Storybook look
+
+- NIMM Core 0.14.0 has a second look for all screens, chosen in the phone under NimmSettings. The Lab follows it: `client/screen/Look.java` asks Core's `Storybook.fill` for the colour of every line and area that
+  `Holo` and `ChimeraUi` draw past the game's own `GuiGraphics`. Everything else Core recolours by itself.
+- Without NIMM Core, with an older one, or in the night look every colour stays as it was. Client only, the server can stay on 0.10.9.
+- 0.10.10 is the version with the fixed ears.
+
 ## What's new in v0.10.9: new look of the screens
 
 - **One look for all Nimmerland windows** (Es, 2026-12-31): Lab, album, viewer, inspector and confirm screens use night violet panels with
