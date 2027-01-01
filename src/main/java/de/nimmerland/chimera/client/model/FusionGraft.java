@@ -998,15 +998,18 @@ public final class FusionGraft {
                 // file is the snout when it stands, and ears grew out of its nose
                 ModelStance donorStance = ModelStance.of(headModel);
                 ModelStance baseStance = ModelStance.of(bodyModel);
-                // A skull its idle animation shrinks to nothing (Hatterene) can't be measured standing: file pose
-                if (donorStance == null || baseStance == null
-                        || Math.abs(poseAlong(baseStance, crownSkull.path).determinant()) < 1e-9F
-                        || Math.abs(poseAlong(donorStance, donorExtras.skull.path).determinant()) < 1e-9F) {
+                if (donorStance == null || baseStance == null) {
+                    // A model without an idle animation stands as its file has it
                     donorStance = null;
                     baseStance = null;
                 }
-                crowns = placeCrowns(donorExtras, baseExtras, head, baseHead, donorRules, donorStance, baseStance);
-                crownRestInverse = poseAlong(baseStance, crownSkull.path).invert();
+                // A skull its idle animation shrinks to nothing (Hatterene) can't be measured: no good spot for any
+                // piece, so none is placed (Es, 2027-01-01: if there is no good placement, leave the part out)
+                if (Math.abs(poseAlong(baseStance, crownSkull.path).determinant()) >= 1e-9F
+                        && Math.abs(poseAlong(donorStance, donorExtras.skull.path).determinant()) >= 1e-9F) {
+                    crowns = placeCrowns(donorExtras, baseExtras, head, baseHead, donorRules, donorStance, baseStance);
+                    crownRestInverse = poseAlong(baseStance, crownSkull.path).invert();
+                }
             } else {
                 for (HeadBone piece : donorExtras.accessories) {
                     String category = category(name(piece));
@@ -2082,18 +2085,42 @@ public final class FusionGraft {
             // from that (Lucario_2.0's ears hang from a pivot low inside the head, their cubes stand on top of it), so
             // placing the pivot left the ears floating above a small head like Greninja's
             Vector3f anchor = anchor(donorStance, piece, from, pivot);
-            // A little outside the skull is fine (ears and horns often start at its edge)
+            // A piece made to float near the head (MissingNo's halo behind it, his >_ sign above it) keeps floating
+            // there, its gap measured in skull sizes. A piece further from its own skull than that has no spot on the
+            // base's head it belongs to: left out rather than guessed (Es, 2027-01-01: if there is no good placement,
+            // don't place that part at all)
+            if (!nearSkull(anchor, from, FLOAT_NEAR)) {
+                continue;
+            }
             Vector3f target = new Vector3f(
-                    remap(anchor.x, from, to, 0, -0.25F, 1.25F),
-                    remap(anchor.y, from, to, 1, -0.25F, 1.25F),
-                    remap(anchor.z, from, to, 2, -0.25F, 1.25F));
+                    remap(anchor.x, from, to, 0, -FLOAT_NEAR, 1 + FLOAT_NEAR),
+                    remap(anchor.y, from, to, 1, -FLOAT_NEAR, 1 + FLOAT_NEAR),
+                    remap(anchor.z, from, to, 2, -FLOAT_NEAR, 1 + FLOAT_NEAR));
             Vector3f placed = target.sub(new Vector3f(anchor).sub(pivot).mul(scale));
             Matrix4f matrix = new Matrix4f().translation(placed)
                     .rotate(rest.getNormalizedRotation(new Quaternionf()))
                     .scale(scale);
+            if (!matrix.isFinite()) {
+                continue;
+            }
             crowns.add(new Crown(category, piece, matrix));
         }
         return crowns;
+    }
+
+    /** How far from its skull a floating head piece (a halo) may hover and still be placed, in skull sizes. */
+    private static final float FLOAT_NEAR = 1.5F;
+
+    /** Whether a point lies in a box grown by margin times its size on every side. */
+    private static boolean nearSkull(Vector3f point, float[] box, float margin) {
+        for (int axis = 0; axis < 3; axis++) {
+            float size = box[axis + 3] - box[axis];
+            float value = point.get(axis);
+            if (value < box[axis] - margin * size - 1e-4F || value > box[axis + 3] + margin * size + 1e-4F) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
