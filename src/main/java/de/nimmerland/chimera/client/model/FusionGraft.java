@@ -993,8 +993,23 @@ public final class FusionGraft {
             if (baseHead != null) {
                 HeadExtras baseExtras = EXTRAS.computeIfAbsent(baseHead.part, part -> findExtras(baseHead));
                 crownSkull = baseExtras.skull;
-                crowns = placeCrowns(donorExtras, baseExtras, head, baseHead, donorRules);
-                crownRestInverse = restAlong(crownSkull.path).invert();
+                // Measured with both Pokémon standing (see ModelStance), not in their model files' pose: Charizard's
+                // file has its face pointing up (its idle animation tips it forward), so "on top of the head" in the
+                // file is the snout when it stands, and ears grew out of its nose
+                ModelStance donorStance = ModelStance.of(headModel);
+                ModelStance baseStance = ModelStance.of(bodyModel);
+                if (donorStance == null || baseStance == null) {
+                    // A model without an idle animation stands as its file has it
+                    donorStance = null;
+                    baseStance = null;
+                }
+                // A skull its idle animation shrinks to nothing (Hatterene) can't be measured: no good spot for any
+                // piece, so none is placed (Es, 2027-01-01: if there is no good placement, leave the part out)
+                if (Math.abs(poseAlong(baseStance, crownSkull.path).determinant()) >= 1e-9F
+                        && Math.abs(poseAlong(donorStance, donorExtras.skull.path).determinant()) >= 1e-9F) {
+                    crowns = placeCrowns(donorExtras, baseExtras, head, baseHead, donorRules, donorStance, baseStance);
+                    crownRestInverse = poseAlong(baseStance, crownSkull.path).invert();
+                }
             } else {
                 for (HeadBone piece : donorExtras.accessories) {
                     String category = category(name(piece));
@@ -2035,19 +2050,21 @@ public final class FusionGraft {
     }
 
     /**
-     * NIMM Chimera: places the donor's head features on the base's skull (see Crown). Both skulls are measured in their
-     * models' rest poses (the pose the model file gives, before any animation), so the result doesn't depend on what
-     * either model was doing when the fusion was first drawn. Each feature keeps its spot relative to its skull,
+     * NIMM Chimera: places the donor's head features on the base's skull (see Crown). Both skulls are measured with their
+     * Pokémon standing still (ModelStance, the first moment of the idle animation; the model file's pose only if a
+     * model can't be posed), so the result doesn't depend on what either model was doing when the fusion was first
+     * drawn, and a head that the file models facing up (Charizard) counts as facing forward, as it is seen. Each feature keeps its spot relative to its skull,
      * stretched to the base's skull, its own rest angle, and the size of the base's head against the donor's.
      */
     private static List<Crown> placeCrowns(HeadExtras donor, HeadExtras base, HeadBone donorHead, HeadBone baseHead,
-                                           ChimeraAnatomy.Rules donorRules) {
+                                           ChimeraAnatomy.Rules donorRules, ModelStance donorStance,
+                                           ModelStance baseStance) {
         List<Crown> crowns = new ArrayList<>();
         if (donor.accessories.isEmpty()) {
             return crowns;
         }
-        float[] from = restBox(donor.skull);
-        float[] to = restBox(base.skull);
+        float[] from = poseBox(donorStance, donor.skull);
+        float[] to = poseBox(baseStance, base.skull);
         if (from[0] > from[3] || to[0] > to[3]) {
             return crowns;
         }
@@ -2058,19 +2075,77 @@ public final class FusionGraft {
             if (category == null) {
                 continue;
             }
-            Matrix4f rest = restAlong(piece.path);
+            Matrix4f rest = poseAlong(donorStance, piece.path);
+            if (Math.abs(rest.determinant()) < 1e-9F) {
+                // Shrunk to nothing while the donor stands: it has no angle to keep (and doesn't show on it either)
+                continue;
+            }
             Vector3f pivot = rest.getTranslation(new Vector3f());
-            // A little outside the skull is fine (ears and horns often start at its edge)
-            Vector3f placed = new Vector3f(
-                    remap(pivot.x, from, to, 0, -0.25F, 1.25F),
-                    remap(pivot.y, from, to, 1, -0.25F, 1.25F),
-                    remap(pivot.z, from, to, 2, -0.25F, 1.25F));
+            // Where the piece meets the skull: the point of its cubes nearest the skull's middle. Its pivot can be far
+            // from that (Lucario_2.0's ears hang from a pivot low inside the head, their cubes stand on top of it), so
+            // placing the pivot left the ears floating above a small head like Greninja's
+            Vector3f anchor = anchor(donorStance, piece, from, pivot);
+            // A piece made to float near the head (MissingNo's halo behind it, his >_ sign above it) keeps floating
+            // there, its gap measured in skull sizes. A piece further from its own skull than that has no spot on the
+            // base's head it belongs to: left out rather than guessed (Es, 2027-01-01: if there is no good placement,
+            // don't place that part at all)
+            if (!nearSkull(anchor, from, FLOAT_NEAR)) {
+                continue;
+            }
+            Vector3f target = new Vector3f(
+                    remap(anchor.x, from, to, 0, -FLOAT_NEAR, 1 + FLOAT_NEAR),
+                    remap(anchor.y, from, to, 1, -FLOAT_NEAR, 1 + FLOAT_NEAR),
+                    remap(anchor.z, from, to, 2, -FLOAT_NEAR, 1 + FLOAT_NEAR));
+            Vector3f placed = target.sub(new Vector3f(anchor).sub(pivot).mul(scale));
             Matrix4f matrix = new Matrix4f().translation(placed)
                     .rotate(rest.getNormalizedRotation(new Quaternionf()))
                     .scale(scale);
+            if (!matrix.isFinite()) {
+                continue;
+            }
             crowns.add(new Crown(category, piece, matrix));
         }
         return crowns;
+    }
+
+    /** How far from its skull a floating head piece (a halo) may hover and still be placed, in skull sizes. */
+    private static final float FLOAT_NEAR = 1.5F;
+
+    /** Whether a point lies in a box grown by margin times its size on every side. */
+    private static boolean nearSkull(Vector3f point, float[] box, float margin) {
+        for (int axis = 0; axis < 3; axis++) {
+            float size = box[axis + 3] - box[axis];
+            float value = point.get(axis);
+            if (value < box[axis] - margin * size - 1e-4F || value > box[axis + 3] + margin * size + 1e-4F) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The point of a piece's cubes (with its children's) nearest the middle of the skull box, in the model, standing
+     * (see poseAlong); the pivot if the piece has no cubes.
+     */
+    private static Vector3f anchor(ModelStance stance, HeadBone piece, float[] skull, Vector3f pivot) {
+        float[] own = boxInOwnFrame(piece.part, path -> true);
+        if (own[0] > own[3]) {
+            return new Vector3f(pivot);
+        }
+        Matrix4f matrix = poseAlong(stance, piece.path);
+        float[] box = emptyBox();
+        for (int corner = 0; corner < 8; corner++) {
+            include(box, matrix.transformPosition(new Vector3f(
+                    own[(corner & 1) == 0 ? 0 : 3],
+                    own[(corner & 2) == 0 ? 1 : 4],
+                    own[(corner & 4) == 0 ? 2 : 5])));
+        }
+        Vector3f anchor = new Vector3f();
+        for (int axis = 0; axis < 3; axis++) {
+            float middle = (skull[axis] + skull[axis + 3]) / 2;
+            anchor.setComponent(axis, Math.clamp(middle, box[axis], box[axis + 3]));
+        }
+        return anchor;
     }
 
     /** Draws the donor's head features on the base's skull, following it as it moves (see Crown). */
@@ -2112,6 +2187,50 @@ public final class FusionGraft {
             }
         }
         return new Matrix4f(stack.last().pose());
+    }
+
+    /**
+     * Like matrixAlong, with the model standing (see ModelStance); without a stance, in the rest pose (restAlong).
+     * Puts the whole model in its stance for a moment: only for fitting, once per graft.
+     */
+    private static Matrix4f poseAlong(ModelStance stance, List<ModelPart> path) {
+        if (stance == null) {
+            return restAlong(path);
+        }
+        Matrix4f[] out = new Matrix4f[1];
+        stance.during(() -> out[0] = matrixAlong(path));
+        return out[0];
+    }
+
+    /** Box of a bone's own cubes in its model, standing (see poseAlong). */
+    private static float[] poseBox(ModelStance stance, HeadBone bone) {
+        if (stance == null) {
+            return restBox(bone);
+        }
+        float[][] out = new float[1][];
+        stance.during(() -> out[0] = solidBoxInModel(bone));
+        return out[0];
+    }
+
+    /**
+     * Box of a bone's own cubes with volume, in the model as it is now. Flat planes don't count: Greninja's skull has a
+     * paper-thin fin standing up from it, and with it in the box the donor's ears floated above its head. A skull of
+     * nothing but planes falls back to all its cubes.
+     */
+    private static float[] solidBoxInModel(HeadBone bone) {
+        float[] own = solidOwnBox(bone.part);
+        if (own[0] > own[3]) {
+            return boxInModel(bone);
+        }
+        float[] box = emptyBox();
+        Matrix4f matrix = matrixAlong(bone.path);
+        for (int corner = 0; corner < 8; corner++) {
+            include(box, matrix.transformPosition(new Vector3f(
+                    own[(corner & 1) == 0 ? 0 : 3],
+                    own[(corner & 2) == 0 ? 1 : 4],
+                    own[(corner & 4) == 0 ? 2 : 5])));
+        }
+        return box;
     }
 
     /** Box of a bone's own cubes in its model, in the rest pose (see restAlong). */

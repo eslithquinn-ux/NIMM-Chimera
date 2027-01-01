@@ -3,6 +3,28 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.10: ears and horns in the right place
+
+Found while testing Lucario_2.0 fusions (Es, 2027-01-01: "yes pls fix it"): when a fusion keeps the base's own head, the donor's
+head pieces (`placeCrowns` in `FusionGraft`) landed in the wrong place. On Charizard they stuck out of the snout (Lucario_2.0,
+Pikachu, Eevee), Lucario's black head pieces stood up on top, and on Greninja Lucario_2.0's ears floated above the head.
+
+- **Measured standing, not in the file's pose.** Both skulls and every piece were measured in the pose of the model file. Many
+  files are only put upright by the idle animation: Charizard's head is modelled facing up (snout at +Y, horns hanging down), so
+  "on top of the skull" in the file is the snout once it stands. Now everything is measured in `ModelStance` (the first moment of
+  the idle animation), like the rest of the graft since 0.10.3. The inverse of the base skull's standing matrix takes it from
+  there to the current frame. A skull or piece that the idle animation shrinks to nothing (Hatterene) falls back to the file's
+  pose, or the piece is left out; without that, Skwovet + Hatterene drew NaN.
+- **Only solid cubes make the skull box** (`solidBoxInModel`): Greninja's skull has a paper-thin fin standing 4 pixels above it.
+- **Placed where the piece touches the head** (`anchor`): the point of the piece's cubes nearest the middle of the skull is
+  mapped onto the base's skull, not the pivot. Lucario_2.0's ears hang from a pivot low inside his head and stand far above it.
+- **No good spot, no piece** (Es, 2027-01-01: "if the mod cannot find a good placement it shouldn't place that part at
+  all"). A piece whose contact point lies more than 1.5 skull sizes from its own skull (`FLOAT_NEAR`, `nearSkull`) is left
+  out instead of being pulled onto the head. So is every piece when a skull can't be measured standing (Hatterene), and
+  any piece whose matrix isn't finite. Pieces made to float near the head keep their gap, in skull sizes: MissingNo's
+  >_ sign now hovers above the fusion's head as it does on him. Before, it was pulled down onto the head.
+- All of it runs once per graft while fitting; nothing new per frame, nothing on the server.
+
 ## What's new in v0.10.9: new look of the screens
 
 - **One look for all Nimmerland windows** (Es, 2026-12-31): Lab, album, viewer, inspector and confirm screens use night violet panels with
@@ -697,6 +719,16 @@ on the live server, and anything that lags gets reworked until it runs smooth.
   dedicated server with several players, a ship under way.
 - **0.10.4, 2026-12-30:** the Lab's hover texts in the real client with the full players' pack.
 - **0.10.7, 2026-12-31:** real client, the Lab at 640x480, 854x480 and 1024x768, empty and with Garchomp + Crabominable: no words touch.
+- **0.10.10, 2027-01-01 (cloud test client, Chimera + Cobblemon + Mega Showdown + Nimmermore main with the new
+  Lucario_2.0 fix file):** Chaos, Legendary, filmed front and side with the old and new build. Fixed: Lucario_2.0 + Charizard
+  (seeds 2, 4, 5), Pikachu + Charizard (2), Eevee + Charizard (1), Lucario + Charizard (1), Lucario_2.0 + Greninja (2, 3).
+  Unchanged and still right: Lucario_2.0 + Garchomp, Pikachu + Garchomp, Lucario + Venusaur, Charizard + Pikachu, Absol + Eevee.
+  Mass test (624 random pairs in every pose and attack): 624 fine, no NaN (the first try found Skwovet + Hatterene, fixed).
+  Drawing speed, 60 fusions, median per fusion: old build 274 to 394 us over two runs, new 289 to 347 us over two runs: the same
+  within this machine's noise, as expected (no per-frame change). `./gradlew build` passes. With "no good spot, no piece":
+  mass test of 924 pairs, all fine, no NaN. Only floating pieces were beyond the old quarter-skull margin (MissingNo's
+  halo and >_ sign, a spirit ball); they are now kept at their real gap. Filmed Shedinja, MissingNo admin and the
+  Charizard pairs old and new: only the >_ sign moved.
 - **0.10.6, 2026-12-31:** real client, windows of 1280x720 at GUI scale 1, 2 and 3, 854x480 and 1024x768: dragged right and down, zoomed in
   and out at the edge, short and long names, the biggest silhouettes (Blastoise + Crabominable), four donor parts, empty screen: nothing covered or cut.
   At 640x480 the smallest labels touched, fixed in 0.10.7. The Lab with the
