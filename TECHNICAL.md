@@ -3,6 +3,10 @@
 How Chimera works in detail, for developers and pack makers: engine, look, fix files, performance and tests.
 For normal use, the [README](README.md) is enough.
 
+## What's new in v0.10.12: words fit in the fusion viewer
+
+`SpeciesInspectorScreen` makes long words smaller instead of cutting them or letting them touch, and the size button says "Size: grow soft". Client only, nothing else changed.
+
 ## What's new in v0.10.11: the Storybook look
 
 - NIMM Core 0.14.0 has a second look for all screens, chosen in the phone under NimmSettings. The Lab follows it: `client/screen/Look.java` asks Core's `Storybook.fill` for the colour of every line and area that

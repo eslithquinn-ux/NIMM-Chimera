@@ -186,7 +186,35 @@ public class SpeciesInspectorScreen extends Screen {
         // A la derecha, lo que se sabe de la especie
         int x = MARGIN + box + 8;
         int panel = width - x - MARGIN;
-        int y = boxTop;
+        float size = infoSize(panel, boxBottom - boxTop);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, boxTop, 0);
+        graphics.pose().scale(size, size, 1);
+        info(graphics, (int) (panel / size));
+        graphics.pose().popPose();
+    }
+
+    private String sizedFor = "";
+    private float sized = 1;
+
+    /** How small the writing has to be so that all of it ends above the buttons. Only looked up again when something changed. */
+    private float infoSize(int panel, int room) {
+        SpeciesReview.Entry entry = review.get(key(current));
+        String now = key(current) + view + panel + "x" + room + (entry == null ? "" : entry.status() + entry.note());
+        if (!now.equals(sizedFor)) {
+            sizedFor = now;
+            sized = 1;
+            while (sized > 0.5F && info(null, (int) (panel / sized)) * sized > room) {
+                sized -= 0.05F;
+            }
+        }
+        return sized;
+    }
+
+    /** What is known about the species, from 0, 0 on. Without {@code graphics} it is only measured. Returns its height. */
+    private int info(@org.jetbrains.annotations.Nullable GuiGraphics graphics, int panel) {
+        int x = 0;
+        int y = 0;
         y = text(graphics, Component.literal(String.format("#%04d ", current.getNationalPokedexNumber()))
                 .append(current.getTranslatedName()).append("  (" + key(current) + ")"), x, y, panel, YELLOW);
         y = reviewLine(graphics, x, y, panel);
@@ -235,13 +263,15 @@ public class SpeciesInspectorScreen extends Screen {
         y = text(graphics, Component.translatable("gui.fusionmon.inspect.progress", review.count(SpeciesReview.Status.OK)
                 + review.count(SpeciesReview.Status.WRONG), species.size(), review.count(SpeciesReview.Status.WRONG),
                 countMatching()), x, y, panel, GRAY);
-        text(graphics, Component.translatable("gui.fusionmon.inspect.help"), x, y, panel, GRAY);
+        return text(graphics, Component.translatable("gui.fusionmon.inspect.help"), x, y, panel, GRAY);
     }
 
     /** Escribe un texto partido en líneas que caben en el ancho; devuelve la y de debajo. */
     private int text(GuiGraphics graphics, Component text, int x, int y, int width, int color) {
         for (FormattedCharSequence line : font.split(text, width)) {
-            graphics.drawString(font, line, x, y, color);
+            if (graphics != null) {
+                graphics.drawString(font, line, x, y, color);
+            }
             y += LINE;
         }
         return y;

@@ -73,7 +73,7 @@
   "gui.fusionmon.dex.align.base": "Attach: base",
   "gui.fusionmon.dex.size.exact": "Size: exact",
   "gui.fusionmon.dex.size.soft": "Size: soft",
-  "gui.fusionmon.dex.size.soft_up": "Size: soft when growing",
+  "gui.fusionmon.dex.size.soft_up": "Size: grow soft",
   "gui.fusionmon.dex.title": "Fusion viewer",
   "gui.fusionmon.dex.head": "Head",
   "gui.fusionmon.dex.body": "Body",
